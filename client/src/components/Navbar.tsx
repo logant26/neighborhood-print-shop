@@ -21,6 +21,7 @@ export default function Navbar({ cartItemCount = 0, isAuthenticated = false, onC
     { href: "/", label: "Home" },
     { href: "/wholesale", label: "Wholesale Orders" },
     { href: "/shop", label: "Shop Retail" },
+    { href: "/custom-stores", label: "Create Store" },
     { href: "/about", label: "About" },
     { href: "/contact", label: "Contact" },
   ];
@@ -31,9 +32,9 @@ export default function Navbar({ cartItemCount = 0, isAuthenticated = false, onC
         <div className="flex items-center justify-between gap-4 h-16">
           <Link href="/" className="flex items-center gap-2">
             <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
-              <span className="text-primary-foreground font-bold text-sm">CA</span>
+              <span className="text-primary-foreground font-bold text-sm">NP</span>
             </div>
-            <span className="font-semibold text-lg hidden sm:block" data-testid="text-logo">Custom Apparel Co</span>
+            <span className="font-semibold text-lg hidden sm:block" data-testid="text-logo">Neighborhood Print Shop</span>
           </Link>
 
           <div className="hidden md:flex items-center gap-1">

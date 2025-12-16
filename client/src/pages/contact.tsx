@@ -29,9 +29,9 @@ export default function Contact() {
   };
 
   const contactInfo = [
-    { icon: Mail, label: "Email", value: "hello@customapparelco.com" },
+    { icon: Mail, label: "Email", value: "hello@neighborhoodprintshop.com" },
     { icon: Phone, label: "Phone", value: "(555) 123-4567" },
-    { icon: MapPin, label: "Address", value: "123 Print Street, Apparel City, ST 12345" },
+    { icon: MapPin, label: "Address", value: "123 Print Street, Your Neighborhood, ST 12345" },
     { icon: Clock, label: "Hours", value: "Mon-Fri 9AM-6PM EST" },
   ];
 

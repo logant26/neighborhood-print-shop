@@ -11,12 +11,12 @@ export default function Hero() {
           <div className="space-y-8">
             <div className="space-y-4">
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight" data-testid="text-hero-title">
-                Custom Apparel
-                <span className="text-primary block">Made Easy</span>
+                Neighborhood
+                <span className="text-primary block">Print Shop</span>
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground max-w-lg" data-testid="text-hero-subtitle">
-                Premium screen printing and embroidery for businesses and individuals. 
-                Quality craftsmanship, competitive pricing, fast turnaround.
+                Premium screen printing and embroidery with purpose. All proceeds support 
+                Home Front ministries' Gospel education and training programs.
               </p>
             </div>
 

@@ -12,7 +12,7 @@ const services = [
     icon: PenTool,
     title: "Embroidery",
     description: "Professional embroidery for a premium, textured finish. Ideal for logos, polos, and corporate apparel.",
-    features: ["Complex designs", "Premium threads", "3D puff available"],
+    features: ["Complex designs", "Premium threads", "Durable stitching"],
   },
   {
     icon: Palette,

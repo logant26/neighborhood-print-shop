@@ -33,13 +33,13 @@ export default function Footer() {
           <div className="col-span-2">
             <div className="flex items-center gap-2 mb-4">
               <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
-                <span className="text-primary-foreground font-bold text-sm">CA</span>
+                <span className="text-primary-foreground font-bold text-sm">NP</span>
               </div>
-              <span className="font-semibold text-lg">Custom Apparel Co</span>
+              <span className="font-semibold text-lg">Neighborhood Print Shop</span>
             </div>
             <p className="text-sm text-muted-foreground mb-4 max-w-xs">
-              Premium custom apparel with screen printing and embroidery services. 
-              Quality craftsmanship since 2010.
+              Premium custom apparel with screen printing and embroidery. All proceeds 
+              support Home Front ministries' Gospel education and training programs.
             </p>
             <div className="flex items-center gap-3">
               <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-facebook">
@@ -97,7 +97,7 @@ export default function Footer() {
         <Separator className="my-8" />
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-          <p data-testid="text-copyright">© {currentYear} Custom Apparel Co. All rights reserved.</p>
+          <p data-testid="text-copyright">© {currentYear} Neighborhood Print Shop. All rights reserved.</p>
           <div className="flex items-center gap-4">
             <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link>

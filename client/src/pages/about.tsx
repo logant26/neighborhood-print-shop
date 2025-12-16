@@ -15,9 +15,9 @@ export default function About() {
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h1 className="text-3xl md:text-4xl font-bold mb-2" data-testid="text-about-title">About Custom Apparel Co</h1>
+            <h1 className="text-3xl md:text-4xl font-bold mb-2" data-testid="text-about-title">About Neighborhood Print Shop</h1>
             <p className="text-lg text-muted-foreground">
-              Your trusted partner for premium custom apparel since 2010.
+              Custom apparel with a purpose - supporting Gospel education and training.
             </p>
           </div>
         </div>
@@ -28,18 +28,18 @@ export default function About() {
               <h2 className="text-2xl font-bold mb-4">Our Story</h2>
               <div className="space-y-4 text-muted-foreground">
                 <p>
-                  Founded in 2010, Custom Apparel Co began as a small screen printing shop 
-                  with a simple mission: provide high-quality custom apparel at fair prices 
-                  with exceptional customer service.
+                  Neighborhood Print Shop exists to serve our community through quality 
+                  custom apparel while supporting a greater mission. Every order you place 
+                  directly supports Home Front ministries.
                 </p>
                 <p>
-                  Over the years, we've grown from a two-person operation into a full-service 
-                  custom apparel provider, serving businesses, schools, sports teams, and 
-                  organizations across the country.
+                  Home Front ministries equips our neighbors with the Gospel through education 
+                  and training programs. When you order from us, you're not just getting 
+                  great apparel - you're investing in lives and communities.
                 </p>
                 <p>
-                  Today, we combine state-of-the-art printing technology with old-fashioned 
-                  attention to detail, ensuring every order meets our exacting standards.
+                  We combine professional-grade printing technology with a heart for service, 
+                  ensuring every order meets our quality standards while furthering our mission.
                 </p>
               </div>
             </div>
