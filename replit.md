@@ -1,0 +1,85 @@
+# Neighborhood Print Shop
+
+## Overview
+
+This is a custom apparel e-commerce platform for "Neighborhood Print Shop" - a screen printing and embroidery business. The platform supports three distinct customer paths:
+
+1. **Wholesale Orders** - Bulk custom apparel orders with a step-by-step order builder and quote calculator
+2. **Retail Shop** - Curated pre-designed products ready to purchase
+3. **Custom Stores** - Fundraising store creation for organizations
+
+All proceeds support Home Front ministries' Gospel education and training programs.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter (lightweight React router)
+- **State Management**: TanStack React Query for server state, React useState for local state
+- **UI Components**: shadcn/ui component library built on Radix UI primitives
+- **Styling**: Tailwind CSS with custom theme configuration and CSS variables for theming (light/dark mode support)
+- **Build Tool**: Vite with custom plugins for Replit integration
+
+### Backend Architecture
+- **Framework**: Express.js with TypeScript
+- **Server**: Node.js with HTTP server supporting both API routes and static file serving
+- **Development**: Vite dev server with HMR integration for client-side development
+- **Production**: ESBuild bundles server code, Vite builds client assets
+
+### Data Storage
+- **ORM**: Drizzle ORM with PostgreSQL dialect
+- **Database**: PostgreSQL (requires DATABASE_URL environment variable)
+- **Schema Location**: `shared/schema.ts` for main schema, `shared/models/auth.ts` for auth-related tables
+- **Migrations**: Drizzle Kit with output to `./migrations` directory
+
+### Authentication
+- **Strategy**: Replit Auth via OpenID Connect (OIDC)
+- **Session Storage**: PostgreSQL-backed sessions using connect-pg-simple
+- **Passport Integration**: passport with openid-client strategy
+- **User Management**: Automatic user upsert on authentication
+
+### Project Structure
+```
+├── client/src/          # React frontend application
+│   ├── components/      # Reusable UI components
+│   ├── pages/           # Route page components
+│   ├── hooks/           # Custom React hooks
+│   └── lib/             # Utilities and configuration
+├── server/              # Express backend
+│   ├── replit_integrations/  # Replit-specific auth integration
+│   └── routes.ts        # API route definitions
+├── shared/              # Shared types and schemas
+│   ├── schema.ts        # Drizzle database schema
+│   └── models/          # Domain-specific models
+└── migrations/          # Database migrations
+```
+
+### Key Design Patterns
+- **Monorepo Structure**: Client and server code colocated with shared types
+- **Path Aliases**: `@/` for client source, `@shared/` for shared modules
+- **Component Examples**: Each custom component has an example file in `components/examples/`
+- **Storage Interface**: Abstract IStorage interface for data access layer (currently MemStorage, easily swappable to DB)
+
+## External Dependencies
+
+### Third-Party Services
+- **Replit Auth**: OpenID Connect authentication via Replit's identity provider
+- **PostgreSQL**: Primary database (provisioned through Replit)
+
+### Key NPM Packages
+- **UI Framework**: @radix-ui/* components, shadcn/ui patterns
+- **Forms**: react-hook-form with @hookform/resolvers, zod validation
+- **Data Fetching**: @tanstack/react-query
+- **Database**: drizzle-orm, pg (PostgreSQL driver)
+- **Session**: express-session, connect-pg-simple
+- **Auth**: passport, openid-client
+
+### Environment Variables Required
+- `DATABASE_URL` - PostgreSQL connection string
+- `SESSION_SECRET` - Secret for session encryption
+- `ISSUER_URL` - OIDC issuer (defaults to Replit)
+- `REPL_ID` - Replit application identifier
