@@ -1,28 +1,87 @@
+import { useState } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "@/lib/theme";
+import Navbar from "@/components/Navbar";
+import CartSidebar from "@/components/CartSidebar";
+import Home from "@/pages/home";
+import Shop from "@/pages/shop";
+import Wholesale from "@/pages/wholesale";
+import About from "@/pages/about";
+import Contact from "@/pages/contact";
 import NotFound from "@/pages/not-found";
 
-function Router() {
+// todo: remove mock functionality
+const initialCartItems = [
+  { id: 1, name: "Classic Cotton Tee", price: 24.99, quantity: 2, size: "L", color: "Black" },
+];
+
+function Router({ onAddToCart }: { onAddToCart: () => void }) {
   return (
     <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
+      <Route path="/" component={Home} />
+      <Route path="/shop">
+        <Shop onAddToCart={onAddToCart} />
+      </Route>
+      <Route path="/wholesale" component={Wholesale} />
+      <Route path="/about" component={About} />
+      <Route path="/contact" component={Contact} />
       <Route component={NotFound} />
     </Switch>
   );
 }
 
 function App() {
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartItems, setCartItems] = useState(initialCartItems);
+
+  const handleUpdateQuantity = (id: number, quantity: number) => {
+    setCartItems(items => items.map(item => 
+      item.id === id ? { ...item, quantity } : item
+    ));
+  };
+
+  const handleRemoveItem = (id: number) => {
+    setCartItems(items => items.filter(item => item.id !== id));
+  };
+
+  const handleAddToCart = () => {
+    // In a real app, this would add a specific item
+    // For now, just increment existing item quantity
+    setCartItems(items => {
+      if (items.length > 0) {
+        return items.map((item, i) => i === 0 ? { ...item, quantity: item.quantity + 1 } : item);
+      }
+      return items;
+    });
+    setCartOpen(true);
+  };
+
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <ThemeProvider>
+        <TooltipProvider>
+          <div className="min-h-screen bg-background">
+            <Navbar
+              cartItemCount={cartItems.reduce((sum, item) => sum + item.quantity, 0)}
+              isAuthenticated={false}
+              onCartClick={() => setCartOpen(true)}
+            />
+            <Router onAddToCart={handleAddToCart} />
+            <CartSidebar
+              isOpen={cartOpen}
+              onClose={() => setCartOpen(false)}
+              items={cartItems}
+              onUpdateQuantity={handleUpdateQuantity}
+              onRemoveItem={handleRemoveItem}
+            />
+          </div>
+          <Toaster />
+        </TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

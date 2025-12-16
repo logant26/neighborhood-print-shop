@@ -1,0 +1,352 @@
+import { useState } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash } from "lucide-react";
+
+interface OrderBuilderProps {
+  onQuoteUpdate?: (data: {
+    garment: string;
+    garmentCost: number;
+    quantity: number;
+    locations: number;
+    colors: number;
+  }) => void;
+}
+
+const garments = [
+  { id: "gildan-5000", name: "Gildan Heavy Cotton Tee", cost: 4.50, category: "T-Shirts" },
+  { id: "next-level-3600", name: "Next Level Cotton Crew", cost: 5.75, category: "T-Shirts" },
+  { id: "bella-3001", name: "Bella+Canvas Unisex Jersey", cost: 6.25, category: "T-Shirts" },
+  { id: "gildan-18500", name: "Gildan Heavy Blend Hoodie", cost: 14.50, category: "Hoodies" },
+  { id: "champion-s700", name: "Champion Powerblend Hoodie", cost: 22.00, category: "Hoodies" },
+  { id: "port-k500", name: "Port Authority Silk Touch Polo", cost: 12.00, category: "Polos" },
+];
+
+const printLocations = [
+  { id: "front-center", label: "Front Center" },
+  { id: "back-center", label: "Back Center" },
+  { id: "left-chest", label: "Left Chest" },
+  { id: "right-chest", label: "Right Chest" },
+  { id: "left-sleeve", label: "Left Sleeve" },
+  { id: "right-sleeve", label: "Right Sleeve" },
+];
+
+export default function OrderBuilder({ onQuoteUpdate }: OrderBuilderProps) {
+  const [step, setStep] = useState(1);
+  const [selectedGarment, setSelectedGarment] = useState<string>("");
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  const [colorCount, setColorCount] = useState(1);
+  const [quantities, setQuantities] = useState<Record<string, number>>({
+    S: 0, M: 0, L: 0, XL: 0, "2XL": 0, "3XL": 0,
+  });
+  const [designFile, setDesignFile] = useState<string | null>(null);
+
+  const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
+  const selectedGarmentData = garments.find(g => g.id === selectedGarment);
+
+  const updateQuote = () => {
+    if (selectedGarmentData && onQuoteUpdate) {
+      onQuoteUpdate({
+        garment: selectedGarmentData.name,
+        garmentCost: selectedGarmentData.cost,
+        quantity: totalQuantity,
+        locations: selectedLocations.length,
+        colors: colorCount,
+      });
+    }
+  };
+
+  const toggleLocation = (id: string) => {
+    setSelectedLocations(prev => 
+      prev.includes(id) ? prev.filter(l => l !== id) : [...prev, id]
+    );
+    setTimeout(updateQuote, 0);
+  };
+
+  const renderStep = () => {
+    switch (step) {
+      case 1:
+        return (
+          <div className="space-y-6">
+            <div>
+              <Label className="text-base font-medium">Select Garment Type</Label>
+              <p className="text-sm text-muted-foreground mb-4">Choose from our catalog of premium blanks</p>
+              <div className="grid gap-3">
+                {garments.map((garment) => (
+                  <div
+                    key={garment.id}
+                    className={`flex items-center justify-between p-4 rounded-lg border cursor-pointer transition-colors ${
+                      selectedGarment === garment.id ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
+                    }`}
+                    onClick={() => {
+                      setSelectedGarment(garment.id);
+                      setTimeout(updateQuote, 0);
+                    }}
+                    data-testid={`garment-${garment.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 bg-muted rounded flex items-center justify-center">
+                        <Shirt className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <div className="font-medium">{garment.name}</div>
+                        <div className="text-sm text-muted-foreground">{garment.category}</div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-semibold">${garment.cost.toFixed(2)}</div>
+                      <div className="text-xs text-muted-foreground">per unit</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+
+      case 2:
+        return (
+          <div className="space-y-6">
+            <div>
+              <Label className="text-base font-medium">Upload Your Design</Label>
+              <p className="text-sm text-muted-foreground mb-4">Upload your logo or artwork (PNG, JPG, AI, EPS, PDF)</p>
+              <div
+                className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
+                  designFile ? 'border-primary bg-primary/5' : 'hover:border-primary/50 hover:bg-muted/30'
+                }`}
+                onClick={() => {
+                  setDesignFile("design-uploaded.png");
+                  console.log("Design upload triggered");
+                }}
+                data-testid="dropzone-design"
+              >
+                {designFile ? (
+                  <div className="space-y-2">
+                    <div className="h-16 w-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
+                      <Check className="h-8 w-8 text-primary" />
+                    </div>
+                    <p className="font-medium">Design Uploaded</p>
+                    <p className="text-sm text-muted-foreground">{designFile}</p>
+                    <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setDesignFile(null); }}>
+                      Replace Design
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <Upload className="h-12 w-12 text-muted-foreground mx-auto" />
+                    <p className="font-medium">Drag and drop your design here</p>
+                    <p className="text-sm text-muted-foreground">or click to browse files</p>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="bg-muted/50 rounded-lg p-4">
+              <p className="text-sm font-medium mb-2">Need help with your design?</p>
+              <p className="text-sm text-muted-foreground">Our design team can help you create or refine your artwork at no extra cost.</p>
+            </div>
+          </div>
+        );
+
+      case 3:
+        return (
+          <div className="space-y-6">
+            <div>
+              <Label className="text-base font-medium">Print Locations</Label>
+              <p className="text-sm text-muted-foreground mb-4">Select where you want your design printed</p>
+              <div className="grid grid-cols-2 gap-3">
+                {printLocations.map((location) => (
+                  <div
+                    key={location.id}
+                    className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                      selectedLocations.includes(location.id) ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
+                    }`}
+                    onClick={() => toggleLocation(location.id)}
+                    data-testid={`location-${location.id}`}
+                  >
+                    <Checkbox checked={selectedLocations.includes(location.id)} />
+                    <span className="text-sm">{location.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-base font-medium">Colors in Design</Label>
+              <p className="text-sm text-muted-foreground mb-4">How many ink colors are in your design?</p>
+              <Select value={colorCount.toString()} onValueChange={(v) => { setColorCount(parseInt(v)); setTimeout(updateQuote, 0); }}>
+                <SelectTrigger className="w-full" data-testid="select-colors">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <SelectItem key={n} value={n.toString()}>{n} color{n > 1 ? 's' : ''}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        );
+
+      case 4:
+        return (
+          <div className="space-y-6">
+            <div>
+              <Label className="text-base font-medium">Quantity by Size</Label>
+              <p className="text-sm text-muted-foreground mb-4">Enter the quantity for each size</p>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                {Object.entries(quantities).map(([size, qty]) => (
+                  <div key={size} className="space-y-1">
+                    <Label className="text-xs text-center block">{size}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={qty}
+                      onChange={(e) => {
+                        setQuantities(prev => ({ ...prev, [size]: parseInt(e.target.value) || 0 }));
+                        setTimeout(updateQuote, 0);
+                      }}
+                      className="text-center"
+                      data-testid={`input-qty-${size}`}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 p-3 bg-muted/50 rounded-lg flex items-center justify-between">
+                <span className="text-sm">Total Units:</span>
+                <Badge variant="secondary" data-testid="badge-total-qty">{totalQuantity}</Badge>
+              </div>
+            </div>
+
+            {totalQuantity > 0 && totalQuantity < 12 && (
+              <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 text-sm text-amber-700 dark:text-amber-400">
+                Minimum order quantity is 12 units. Please add more items to proceed.
+              </div>
+            )}
+          </div>
+        );
+
+      case 5:
+        return (
+          <div className="space-y-6">
+            <div className="text-center py-8">
+              <div className="h-20 w-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Check className="h-10 w-10 text-primary" />
+              </div>
+              <h3 className="text-xl font-semibold mb-2">Order Summary</h3>
+              <p className="text-muted-foreground">Review your order details below</p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <Shirt className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">Garment</span>
+                </div>
+                <span className="font-medium">{selectedGarmentData?.name}</span>
+              </div>
+              <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <Hash className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">Quantity</span>
+                </div>
+                <span className="font-medium">{totalQuantity} units</span>
+              </div>
+              <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">Print Locations</span>
+                </div>
+                <span className="font-medium">{selectedLocations.length}</span>
+              </div>
+              <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <Palette className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">Design Colors</span>
+                </div>
+                <span className="font-medium">{colorCount}</span>
+              </div>
+            </div>
+          </div>
+        );
+    }
+  };
+
+  const stepTitles = [
+    { icon: Shirt, label: "Garment" },
+    { icon: Upload, label: "Design" },
+    { icon: MapPin, label: "Details" },
+    { icon: Hash, label: "Quantity" },
+    { icon: Check, label: "Review" },
+  ];
+
+  const canProceed = () => {
+    switch (step) {
+      case 1: return !!selectedGarment;
+      case 2: return true;
+      case 3: return selectedLocations.length > 0;
+      case 4: return totalQuantity >= 12;
+      case 5: return true;
+      default: return false;
+    }
+  };
+
+  return (
+    <Card data-testid="card-order-builder">
+      <CardHeader>
+        <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
+          {stepTitles.map((s, i) => (
+            <div key={i} className={`flex items-center gap-2 ${i + 1 === step ? 'text-primary' : i + 1 < step ? 'text-muted-foreground' : 'text-muted-foreground/50'}`}>
+              <div className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium ${
+                i + 1 === step ? 'bg-primary text-primary-foreground' : i + 1 < step ? 'bg-primary/20 text-primary' : 'bg-muted'
+              }`}>
+                {i + 1 < step ? <Check className="h-4 w-4" /> : i + 1}
+              </div>
+              <span className="hidden sm:inline text-sm">{s.label}</span>
+            </div>
+          ))}
+        </div>
+        <Progress value={(step / 5) * 100} className="h-2" />
+        <CardTitle className="mt-4">Step {step}: {stepTitles[step - 1].label}</CardTitle>
+        <CardDescription>Complete each step to build your custom order</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {renderStep()}
+
+        <div className="flex items-center justify-between gap-4 pt-4 border-t">
+          <Button
+            variant="outline"
+            onClick={() => setStep(s => Math.max(1, s - 1))}
+            disabled={step === 1}
+            data-testid="button-prev-step"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
+          {step < 5 ? (
+            <Button
+              onClick={() => { setStep(s => Math.min(5, s + 1)); updateQuote(); }}
+              disabled={!canProceed()}
+              data-testid="button-next-step"
+            >
+              Next
+              <ArrowRight className="h-4 w-4 ml-2" />
+            </Button>
+          ) : (
+            <Button
+              onClick={() => console.log("Submit order")}
+              data-testid="button-submit-order"
+            >
+              Submit Order Request
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
