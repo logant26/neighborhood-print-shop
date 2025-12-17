@@ -43,7 +43,7 @@ export default function DualPathCards() {
                 </li>
                 <li className="flex items-center gap-2">
                   <Truck className="h-3.5 w-3.5 text-primary flex-shrink-0" />
-                  <span>5-7 day turnaround</span>
+                  <span>7-9 day turnaround</span>
                 </li>
               </ul>
               <Link href="/wholesale">

@@ -36,19 +36,9 @@ export default function Hero() {
               </Link>
             </div>
 
-            <div className="flex items-center gap-6 pt-4">
-              <div className="text-center">
-                <div className="text-2xl font-bold" data-testid="text-stat-orders">10K+</div>
-                <div className="text-sm text-muted-foreground">Orders Completed</div>
-              </div>
-              <div className="h-8 w-px bg-border" />
-              <div className="text-center">
-                <div className="text-2xl font-bold" data-testid="text-stat-rating">4.9</div>
-                <div className="text-sm text-muted-foreground">Customer Rating</div>
-              </div>
-              <div className="h-8 w-px bg-border" />
-              <div className="text-center">
-                <div className="text-2xl font-bold" data-testid="text-stat-turnaround">5-7</div>
+            <div className="flex items-center gap-3 pt-4">
+              <div className="text-center px-4 py-2 bg-primary/10 rounded-lg">
+                <div className="text-2xl font-bold" data-testid="text-stat-turnaround">7-9</div>
                 <div className="text-sm text-muted-foreground">Day Turnaround</div>
               </div>
             </div>
