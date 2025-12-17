@@ -35,8 +35,7 @@ export default function Navbar({ cartItemCount = 0, isAuthenticated = false, onC
             <img 
               src={logoImage} 
               alt="Neighborhood Print Shop" 
-              className="h-10 object-contain"
-              style={{ filter: theme === 'dark' ? 'brightness(0) invert(1)' : 'invert(27%) sepia(95%) saturate(1800%) hue-rotate(199deg) brightness(94%) contrast(92%)' }}
+              className="h-10 object-contain logo-blue dark:invert dark:brightness-100"
             />
           </Link>
 

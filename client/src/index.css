@@ -197,6 +197,11 @@
  */
 @layer utilities {
 
+  /* Logo color filter - converts black logo to primary blue */
+  .logo-blue {
+    filter: invert(27%) sepia(95%) saturate(1800%) hue-rotate(199deg) brightness(94%) contrast(92%);
+  }
+
   /* Hide ugly search cancel button in Chrome until we can style it properly */
   input[type="search"]::-webkit-search-cancel-button {
     @apply hidden;
