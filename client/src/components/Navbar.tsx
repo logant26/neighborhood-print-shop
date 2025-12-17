@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Menu, ShoppingCart, User, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/lib/theme";
-import logoImage from "@assets/nps_logo_clean.png";
+import logoImage from "@assets/Untitled-18_1765993529377.png";
 
 interface NavbarProps {
   cartItemCount?: number;
@@ -35,7 +35,7 @@ export default function Navbar({ cartItemCount = 0, isAuthenticated = false, onC
             <img 
               src={logoImage} 
               alt="Neighborhood Print Shop" 
-              className="h-10 object-contain logo-blue dark:invert dark:brightness-100"
+              className="h-10 object-contain dark:brightness-0 dark:invert"
             />
           </Link>
 
