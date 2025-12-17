@@ -15,12 +15,12 @@ export default function Hero() {
                 <span className="text-primary block">Print Shop</span>
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground max-w-lg" data-testid="text-hero-subtitle">
-                Premium screen printing and embroidery with purpose. All proceeds support 
-                Home Front ministries' Gospel education and training programs.
+                Premium screen printing and embroidery services with a purpose. All proceeds support 
+                Home Front Ministries that serves refugees and immigrants.
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex flex-col sm:flex-row gap-4 mt-4">
               <Link href="/wholesale">
                 <Button size="lg" className="w-full sm:w-auto gap-2" data-testid="button-start-wholesale">
                   <Shirt className="h-5 w-5" />

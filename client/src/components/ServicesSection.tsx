@@ -6,7 +6,7 @@ const services = [
     icon: Printer,
     title: "Screen Printing",
     description: "High-quality screen printing for vibrant, long-lasting prints. Perfect for bulk orders with bold designs.",
-    features: ["Up to 8 colors", "Photo-realistic prints", "Specialty inks available"],
+    features: ["Digital Printing available", "No screen fees", "12 piece minimum order"],
   },
   {
     icon: PenTool,
@@ -17,8 +17,8 @@ const services = [
   {
     icon: Palette,
     title: "Design Services",
-    description: "Need help with your design? Our in-house team can create or optimize your artwork at no extra cost.",
-    features: ["Free design help", "Mockup previews", "Vector conversion"],
+    description: "Need help with your design? Our in-house team can create or optimize your artwork.",
+    features: ["Design help", "Mockup previews", "Vector conversion"],
   },
 ];
 
@@ -29,8 +29,7 @@ export default function ServicesSection() {
         <div className="text-center mb-12">
           <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-services-title">Our Services</h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            From screen printing to embroidery, we offer a complete range of customization options
-            to bring your vision to life.
+            From custom shirts to embroidered bags, we offer a complete range of customization options to bring your vision to life.
           </p>
         </div>
 

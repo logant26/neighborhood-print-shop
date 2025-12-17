@@ -11,9 +11,7 @@ export default function MissionBanner() {
           <div className="max-w-2xl">
             <h3 className="text-xl font-semibold mb-2" data-testid="text-mission-title">Apparel With Purpose</h3>
             <p className="text-muted-foreground" data-testid="text-mission-description">
-              All proceeds from Neighborhood Print Shop support Home Front ministries, 
-              equipping our neighbors with the Gospel through education and training programs. 
-              Every order you place helps make a difference in our community.
+              All proceeds from Neighborhood Print Shop support Home Front ministries. Home Front equips our neighbors with the Gospel through education and training programs. Every order you place helps make a difference in our community.
             </p>
           </div>
         </div>
