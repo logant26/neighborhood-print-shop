@@ -32,7 +32,12 @@ export default function Navbar({ cartItemCount = 0, isAuthenticated = false, onC
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4 h-16">
           <Link href="/" className="flex items-center gap-2">
-            <img src={logoImage} alt="Neighborhood Print Shop" className="h-10 object-contain dark:invert" />
+            <img 
+              src={logoImage} 
+              alt="Neighborhood Print Shop" 
+              className="h-10 object-contain brightness-0 saturate-100 dark:brightness-0 dark:invert"
+              style={{ filter: theme === 'dark' ? 'brightness(0) invert(1)' : 'brightness(0) saturate(100%) invert(32%) sepia(93%) saturate(1350%) hue-rotate(196deg) brightness(95%) contrast(93%)' }}
+            />
           </Link>
 
           <div className="hidden md:flex items-center gap-1">
