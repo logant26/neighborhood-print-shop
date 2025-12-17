@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Menu, ShoppingCart, User, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/lib/theme";
-import logoImage from "@assets/generated_images/community_shirt_logo_design.png";
+import logoImage from "@assets/nps_logo_clean.png";
 
 interface NavbarProps {
   cartItemCount?: number;
@@ -32,8 +32,7 @@ export default function Navbar({ cartItemCount = 0, isAuthenticated = false, onC
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4 h-16">
           <Link href="/" className="flex items-center gap-2">
-            <img src={logoImage} alt="Neighborhood Print Shop" className="w-8 h-8 object-contain" />
-            <span className="font-semibold text-lg hidden sm:block" data-testid="text-logo">Neighborhood Print Shop</span>
+            <img src={logoImage} alt="Neighborhood Print Shop" className="h-10 object-contain dark:invert" />
           </Link>
 
           <div className="hidden md:flex items-center gap-1">

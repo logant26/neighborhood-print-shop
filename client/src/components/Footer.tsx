@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Separator } from "@/components/ui/separator";
 import { SiFacebook, SiInstagram, SiX } from "react-icons/si";
-import logoImage from "@assets/generated_images/community_shirt_logo_design.png";
+import logoImage from "@assets/nps_logo_clean.png";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -33,8 +33,7 @@ export default function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
           <div className="col-span-2">
             <div className="flex items-center gap-2 mb-4">
-              <img src={logoImage} alt="Neighborhood Print Shop" className="w-8 h-8 object-contain" />
-              <span className="font-semibold text-lg">Neighborhood Print Shop</span>
+              <img src={logoImage} alt="Neighborhood Print Shop" className="h-12 object-contain dark:invert" />
             </div>
             <p className="text-sm text-muted-foreground mb-4 max-w-xs">
               Premium custom apparel with screen printing and embroidery. All proceeds 
