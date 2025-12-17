@@ -51,8 +51,8 @@ export default function Hero() {
                   <span className="text-green-600 text-lg">✓</span>
                 </div>
                 <div>
-                  <div className="font-medium text-sm">Free Design Help</div>
-                  <div className="text-xs text-muted-foreground">Our team can help</div>
+                  <div className="font-medium text-sm">Need Help?</div>
+                  <div className="text-xs text-muted-foreground">Contact us</div>
                 </div>
               </div>
             </div>
