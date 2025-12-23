@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Shirt, Store } from "lucide-react";
+import heroLogo from "@assets/Untitled-1ss8_1766498562387.png";
 
 export default function Hero() {
   return (
@@ -39,11 +40,12 @@ export default function Hero() {
           </div>
 
           <div className="relative hidden lg:block">
-            <div className="aspect-square bg-gradient-to-br from-primary/20 to-accent/30 rounded-2xl flex items-center justify-center">
-              <div className="text-center space-y-4 p-8">
-                <Shirt className="h-32 w-32 mx-auto text-primary/60" />
-                <p className="text-muted-foreground text-sm">Your custom designs here</p>
-              </div>
+            <div className="aspect-square bg-card border rounded-2xl flex items-center justify-center p-8">
+              <img 
+                src={heroLogo} 
+                alt="Neighborhood Print Shop" 
+                className="max-w-full max-h-full object-contain"
+              />
             </div>
             <div className="absolute -bottom-4 -right-4 bg-card border rounded-xl p-4 shadow-lg">
               <div className="flex items-center gap-3">
