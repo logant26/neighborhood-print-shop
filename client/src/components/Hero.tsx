@@ -1,14 +1,13 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Shirt, Store } from "lucide-react";
-import heroLogo from "@assets/Untitled-1ss8_1766498562387.png";
 
 export default function Hero() {
   return (
     <section className="relative bg-gradient-to-br from-primary/5 via-background to-accent/10 py-16 md:py-24 overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(var(--primary),0.1),transparent_50%)]" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
+        <div className="max-w-3xl">
           <div className="space-y-8">
             <div className="space-y-4">
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight" data-testid="text-hero-title">
@@ -37,27 +36,6 @@ export default function Hero() {
               </Link>
             </div>
 
-          </div>
-
-          <div className="relative hidden lg:block">
-            <div className="aspect-square bg-card border rounded-2xl flex items-center justify-center p-8">
-              <img 
-                src={heroLogo} 
-                alt="Neighborhood Print Shop" 
-                className="max-w-full max-h-full object-contain"
-              />
-            </div>
-            <div className="absolute -bottom-4 -right-4 bg-card border rounded-xl p-4 shadow-lg">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-green-500/20 flex items-center justify-center">
-                  <span className="text-green-600 text-lg">✓</span>
-                </div>
-                <div>
-                  <div className="font-medium text-sm">Need Help?</div>
-                  <div className="text-xs text-muted-foreground">Contact us</div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </div>
