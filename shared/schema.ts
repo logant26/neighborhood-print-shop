@@ -1,18 +1,126 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
+export { users, sessions } from "./models/auth";
+
+export const retailProducts = pgTable("retail_products", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  category: text("category").notNull(),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  imageUrl: text("image_url"),
+  sizes: text("sizes").array(),
+  colors: text("colors").array(),
+  inStock: boolean("in_stock").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertRetailProductSchema = createInsertSchema(retailProducts, {
+  price: z.coerce.string(),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertRetailProduct = z.infer<typeof insertRetailProductSchema>;
+export type RetailProduct = typeof retailProducts.$inferSelect;
+
+export const wholesaleOrders = pgTable("wholesale_orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id"),
+  contactName: text("contact_name").notNull(),
+  contactEmail: text("contact_email").notNull(),
+  contactPhone: text("contact_phone"),
+  organizationName: text("organization_name"),
+  status: text("status").notNull().default("quote"),
+  garmentStyle: text("garment_style").notNull(),
+  garmentColor: text("garment_color").notNull(),
+  garmentCost: decimal("garment_cost", { precision: 10, scale: 2 }).notNull(),
+  quantity: integer("quantity").notNull(),
+  printLocations: jsonb("print_locations").notNull(),
+  totalPrintColors: integer("total_print_colors").notNull(),
+  laborCost: decimal("labor_cost", { precision: 10, scale: 2 }).notNull(),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  profitMargin: decimal("profit_margin", { precision: 5, scale: 2 }).notNull().default("35.00"),
+  totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull(),
+  pricePerItem: decimal("price_per_item", { precision: 10, scale: 2 }).notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const insertWholesaleOrderSchema = createInsertSchema(wholesaleOrders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertWholesaleOrder = z.infer<typeof insertWholesaleOrderSchema>;
+export type WholesaleOrder = typeof wholesaleOrders.$inferSelect;
+
+export const customStores = pgTable("custom_stores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id"),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  description: text("description"),
+  logoUrl: text("logo_url"),
+  organizationName: text("organization_name"),
+  contactEmail: text("contact_email").notNull(),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCustomStoreSchema = createInsertSchema(customStores, {
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date(),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertCustomStore = z.infer<typeof insertCustomStoreSchema>;
+export type CustomStore = typeof customStores.$inferSelect;
+
+export const customStoreProducts = pgTable("custom_store_products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  storeId: varchar("store_id").notNull(),
+  productName: text("product_name").notNull(),
+  productDescription: text("product_description"),
+  baseCost: decimal("base_cost", { precision: 10, scale: 2 }).notNull(),
+  sellingPrice: decimal("selling_price", { precision: 10, scale: 2 }).notNull(),
+  sizes: text("sizes").array(),
+  colors: text("colors").array(),
+  imageUrl: text("image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCustomStoreProductSchema = createInsertSchema(customStoreProducts, {
+  baseCost: z.coerce.string(),
+  sellingPrice: z.coerce.string(),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertCustomStoreProduct = z.infer<typeof insertCustomStoreProductSchema>;
+export type CustomStoreProduct = typeof customStoreProducts.$inferSelect;
+
+export const quoteRequestSchema = z.object({
+  garmentStyle: z.string().min(1, "Garment style is required"),
+  garmentColor: z.string().min(1, "Garment color is required"),
+  garmentCost: z.number().positive("Garment cost must be positive"),
+  quantity: z.number().int().min(12, "Minimum order is 12 pieces"),
+  printLocations: z.array(z.object({
+    location: z.string(),
+    colors: z.number().int().min(1).max(8),
+  })).min(1, "At least one print location is required"),
+  contactName: z.string().min(1, "Contact name is required"),
+  contactEmail: z.string().email("Valid email is required"),
+  contactPhone: z.string().optional(),
+  organizationName: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
