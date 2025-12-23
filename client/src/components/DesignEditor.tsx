@@ -16,15 +16,11 @@ import {
   Crown, Shield, Award, Flame, Zap, Target, 
   Music, Camera, Gamepad2, Palette, Brush, Sparkles,
   Upload, Layers, ChevronUp, ChevronDown, Eye, EyeOff,
-  Users, Hash, RotateCcw, FlipHorizontal, Sun, Moon,
+  Users, Hash, Shirt, RotateCcw, FlipHorizontal, Sun, Moon,
   GraduationCap, Trophy, PartyPopper, Briefcase, Building2, Coffee,
   Dumbbell, Bike, Mountain, Waves, Plane, Utensils,
   Gift, Cake, Baby, Dog, Cat, Leaf
 } from "lucide-react";
-
-import shirtFrontImage from "@assets/stock_images/plain_blank_t-shirt__00561717.jpg";
-import shirtBackImage from "@assets/stock_images/plain_blank_t-shirt__2ed016d8.jpg";
-import shirtSleeveImage from "@assets/stock_images/t-shirt_sleeve_close_15385c59.jpg";
 
 interface DesignElement {
   id: string;
@@ -687,30 +683,24 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                 onClick={() => setSelectedElement(null)}
               >
                 <div className="relative">
-                  <img 
-                    src={
-                      printArea === "front" ? shirtFrontImage :
-                      printArea === "back" ? shirtBackImage :
-                      shirtSleeveImage
-                    }
-                    alt={`Shirt ${printArea} view`}
-                    className="absolute left-1/2 -translate-x-1/2 object-contain pointer-events-none"
+                  <Shirt 
+                    className="absolute left-1/2 -translate-x-1/2" 
                     style={{ 
-                      width: 500 * (zoom / 100), 
-                      height: 420 * (zoom / 100),
-                      top: -50 * (zoom / 100),
-                      filter: shirtColor !== "#FFFFFF" ? `drop-shadow(0 0 0 ${shirtColor})` : undefined,
+                      width: 480 * (zoom / 100), 
+                      height: 400 * (zoom / 100),
+                      top: -40 * (zoom / 100),
+                      color: shirtColor,
+                      fill: shirtColor,
+                      stroke: shirtColor === "#FFFFFF" ? "#E5E7EB" : "transparent",
                     }}
-                    draggable={false}
                   />
                   <div
                     ref={canvasRef}
-                    className="relative rounded-lg"
+                    className="relative rounded shadow-sm border border-dashed border-gray-400/50"
                     style={{ 
                       width: 400 * (zoom / 100), 
                       height: 320 * (zoom / 100),
-                      backgroundColor: 'rgba(255,255,255,0.1)',
-                      border: '2px dashed rgba(128,128,128,0.3)',
+                      backgroundColor: 'transparent',
                     }}
                     onMouseMove={handleCanvasMouseMove}
                     onMouseUp={handleCanvasMouseUp}
