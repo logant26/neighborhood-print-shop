@@ -14,9 +14,10 @@ interface OrderBuilderProps {
     garment: string;
     garmentCost: number;
     quantity: number;
-    locations: number;
+    locations: { location: string; colors: number }[];
     colors: number;
   }) => void;
+  onSubmit?: () => void;
 }
 
 const garments = [
@@ -37,7 +38,7 @@ const printLocations = [
   { id: "right-sleeve", label: "Right Sleeve" },
 ];
 
-export default function OrderBuilder({ onQuoteUpdate }: OrderBuilderProps) {
+export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderProps) {
   const [step, setStep] = useState(1);
   const [selectedGarment, setSelectedGarment] = useState<string>("");
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
@@ -56,7 +57,10 @@ export default function OrderBuilder({ onQuoteUpdate }: OrderBuilderProps) {
         garment: selectedGarmentData.name,
         garmentCost: selectedGarmentData.cost,
         quantity: totalQuantity,
-        locations: selectedLocations.length,
+        locations: selectedLocations.map(loc => ({ 
+          location: printLocations.find(p => p.id === loc)?.label || loc, 
+          colors: colorCount 
+        })),
         colors: colorCount,
       });
     }
@@ -339,7 +343,7 @@ export default function OrderBuilder({ onQuoteUpdate }: OrderBuilderProps) {
             </Button>
           ) : (
             <Button
-              onClick={() => console.log("Submit order")}
+              onClick={() => onSubmit?.()}
               data-testid="button-submit-order"
             >
               Submit Order Request
