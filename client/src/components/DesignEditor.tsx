@@ -684,10 +684,11 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
               >
                 <div className="relative">
                   <Shirt 
-                    className="absolute -top-8 left-1/2 -translate-x-1/2" 
+                    className="absolute left-1/2 -translate-x-1/2" 
                     style={{ 
-                      width: 340 * (zoom / 100), 
-                      height: 260 * (zoom / 100),
+                      width: 480 * (zoom / 100), 
+                      height: 400 * (zoom / 100),
+                      top: -40 * (zoom / 100),
                       color: shirtColor,
                       fill: shirtColor,
                       stroke: shirtColor === "#FFFFFF" ? "#E5E7EB" : "transparent",
@@ -697,8 +698,8 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                     ref={canvasRef}
                     className="relative rounded shadow-sm border border-dashed border-gray-400/50"
                     style={{ 
-                      width: 300 * (zoom / 100), 
-                      height: 200 * (zoom / 100),
+                      width: 400 * (zoom / 100), 
+                      height: 320 * (zoom / 100),
                       backgroundColor: 'transparent',
                     }}
                     onMouseMove={handleCanvasMouseMove}
