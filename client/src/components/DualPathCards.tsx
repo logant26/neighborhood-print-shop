@@ -46,7 +46,7 @@ export default function DualPathCards() {
                   <span>7-9 day turnaround</span>
                 </li>
               </ul>
-              <Link href="/wholesale">
+              <Link href="/wholesale" className="block pt-2">
                 <Button className="w-full gap-2" data-testid="button-wholesale-cta">
                   Start Order
                   <ArrowRight className="h-4 w-4" />
@@ -84,8 +84,8 @@ export default function DualPathCards() {
                   <span>Ships in 2-3 days</span>
                 </li>
               </ul>
-              <Link href="/shop">
-                <Button variant="outline" className="w-full gap-2" data-testid="button-retail-cta">
+              <Link href="/shop" className="block pt-2">
+                <Button className="w-full gap-2" data-testid="button-retail-cta">
                   Browse Shop
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -122,7 +122,7 @@ export default function DualPathCards() {
                   <span>We print & ship</span>
                 </li>
               </ul>
-              <Link href="/custom-stores">
+              <Link href="/custom-stores" className="block pt-2">
                 <Button className="w-full gap-2" data-testid="button-custom-stores-cta">
                   Create Store
                   <ArrowRight className="h-4 w-4" />
