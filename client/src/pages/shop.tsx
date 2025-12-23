@@ -1,23 +1,11 @@
-import { useState } from "react";
+import { useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import ProductGrid from "@/components/ProductGrid";
 import Footer from "@/components/Footer";
 import { useToast } from "@/hooks/use-toast";
-
-// todo: remove mock functionality
-const mockProducts = [
-  { id: 1, name: "Classic Cotton Tee", price: 24.99, colors: ["#000", "#FFF", "#1E40AF"], sizes: ["S", "M", "L", "XL"], category: "T-Shirts", isNew: true },
-  { id: 2, name: "Premium Hoodie", price: 49.99, colors: ["#000", "#374151", "#1E40AF"], sizes: ["S", "M", "L", "XL", "2XL"], category: "Hoodies" },
-  { id: 3, name: "Performance Polo", price: 34.99, colors: ["#FFF", "#1E40AF", "#166534"], sizes: ["S", "M", "L", "XL"], category: "Polos" },
-  { id: 4, name: "Vintage Crewneck", price: 39.99, colors: ["#78716C", "#292524", "#FFF"], sizes: ["S", "M", "L", "XL"], category: "Sweatshirts", isNew: true },
-  { id: 5, name: "Fitted Cap", price: 19.99, colors: ["#000", "#1E40AF", "#DC2626"], sizes: ["One Size"], category: "Hats" },
-  { id: 6, name: "Sport Tank", price: 22.99, colors: ["#000", "#FFF", "#DC2626"], sizes: ["S", "M", "L", "XL"], category: "T-Shirts" },
-  { id: 7, name: "Quarter-Zip Pullover", price: 44.99, colors: ["#374151", "#1E40AF"], sizes: ["S", "M", "L", "XL", "2XL"], category: "Sweatshirts" },
-  { id: 8, name: "Embroidered Dad Hat", price: 24.99, colors: ["#000", "#FFF", "#166534"], sizes: ["One Size"], category: "Hats" },
-  { id: 9, name: "Relaxed Fit Tee", price: 27.99, colors: ["#F5F5DC", "#000", "#8B4513"], sizes: ["S", "M", "L", "XL", "2XL"], category: "T-Shirts" },
-  { id: 10, name: "Zip-Up Hoodie", price: 54.99, colors: ["#000", "#1F2937", "#7C3AED"], sizes: ["S", "M", "L", "XL"], category: "Hoodies", isNew: true },
-  { id: 11, name: "Lightweight Jacket", price: 64.99, colors: ["#000", "#1E40AF"], sizes: ["S", "M", "L", "XL"], category: "Outerwear" },
-  { id: 12, name: "Trucker Hat", price: 21.99, colors: ["#000", "#FFF"], sizes: ["One Size"], category: "Hats" },
-];
+import { apiRequest } from "@/lib/queryClient";
+import type { RetailProduct } from "@shared/schema";
+import { Loader2 } from "lucide-react";
 
 interface ShopProps {
   onAddToCart?: () => void;
@@ -26,8 +14,38 @@ interface ShopProps {
 export default function Shop({ onAddToCart }: ShopProps) {
   const { toast } = useToast();
 
+  const seedMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/products/seed"),
+  });
+
+  const { data, isLoading, refetch } = useQuery<{ success: boolean; products: RetailProduct[] }>({
+    queryKey: ["/api/products"],
+  });
+
+  useEffect(() => {
+    if (data?.products?.length === 0 && !seedMutation.isPending) {
+      seedMutation.mutate(undefined, {
+        onSuccess: () => {
+          refetch();
+        },
+      });
+    }
+  }, [data?.products]);
+
+  const products = (data?.products || []).map((p, index) => ({
+    id: index + 1,
+    dbId: p.id,
+    name: p.name,
+    price: Number(p.price),
+    colors: p.colors || [],
+    sizes: p.sizes || [],
+    category: p.category,
+    isNew: index < 3,
+    description: p.description,
+  }));
+
   const handleAddToCart = (id: number) => {
-    const product = mockProducts.find(p => p.id === id);
+    const product = products.find(p => p.id === id);
     toast({
       title: "Added to cart",
       description: `${product?.name} has been added to your cart.`,
@@ -47,7 +65,13 @@ export default function Shop({ onAddToCart }: ShopProps) {
           </div>
         </div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <ProductGrid products={mockProducts} onAddToCart={handleAddToCart} />
+          {isLoading || seedMutation.isPending ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <ProductGrid products={products} onAddToCart={handleAddToCart} />
+          )}
         </div>
       </main>
       <Footer />

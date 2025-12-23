@@ -137,6 +137,38 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/products/seed", async (req, res) => {
+    try {
+      const existingProducts = await storage.getRetailProducts();
+      if (existingProducts.length > 0) {
+        return res.json({ success: true, message: "Products already seeded", count: existingProducts.length });
+      }
+
+      const sampleProducts = [
+        { name: "Classic Cotton Tee", description: "Premium 100% cotton t-shirt with custom screen print", category: "T-Shirts", price: "24.99", sizes: ["S", "M", "L", "XL"], colors: ["#000000", "#FFFFFF", "#1E40AF"], inStock: true },
+        { name: "Premium Hoodie", description: "Heavyweight fleece hoodie with embroidered logo", category: "Hoodies", price: "49.99", sizes: ["S", "M", "L", "XL", "2XL"], colors: ["#000000", "#374151", "#1E40AF"], inStock: true },
+        { name: "Performance Polo", description: "Moisture-wicking polo with custom embroidery", category: "Polos", price: "34.99", sizes: ["S", "M", "L", "XL"], colors: ["#FFFFFF", "#1E40AF", "#166534"], inStock: true },
+        { name: "Vintage Crewneck", description: "Soft-washed crewneck sweatshirt with distressed print", category: "Sweatshirts", price: "39.99", sizes: ["S", "M", "L", "XL"], colors: ["#78716C", "#292524", "#FFFFFF"], inStock: true },
+        { name: "Fitted Cap", description: "Structured cap with embroidered design", category: "Hats", price: "19.99", sizes: ["One Size"], colors: ["#000000", "#1E40AF", "#DC2626"], inStock: true },
+        { name: "Sport Tank", description: "Lightweight tank top perfect for athletics", category: "T-Shirts", price: "22.99", sizes: ["S", "M", "L", "XL"], colors: ["#000000", "#FFFFFF", "#DC2626"], inStock: true },
+        { name: "Quarter-Zip Pullover", description: "Classic quarter-zip with subtle embroidery", category: "Sweatshirts", price: "44.99", sizes: ["S", "M", "L", "XL", "2XL"], colors: ["#374151", "#1E40AF"], inStock: true },
+        { name: "Embroidered Dad Hat", description: "Relaxed fit hat with custom embroidery", category: "Hats", price: "24.99", sizes: ["One Size"], colors: ["#000000", "#FFFFFF", "#166534"], inStock: true },
+        { name: "Relaxed Fit Tee", description: "Oversized tee with vintage-style print", category: "T-Shirts", price: "27.99", sizes: ["S", "M", "L", "XL", "2XL"], colors: ["#F5F5DC", "#000000", "#8B4513"], inStock: true },
+        { name: "Zip-Up Hoodie", description: "Full-zip hoodie with front and back print", category: "Hoodies", price: "54.99", sizes: ["S", "M", "L", "XL"], colors: ["#000000", "#1F2937", "#7C3AED"], inStock: true },
+        { name: "Lightweight Jacket", description: "Water-resistant jacket with embroidered logo", category: "Outerwear", price: "64.99", sizes: ["S", "M", "L", "XL"], colors: ["#000000", "#1E40AF"], inStock: true },
+        { name: "Trucker Hat", description: "Mesh-back trucker cap with screen print", category: "Hats", price: "21.99", sizes: ["One Size"], colors: ["#000000", "#FFFFFF"], inStock: true },
+      ];
+
+      for (const product of sampleProducts) {
+        await storage.createRetailProduct(product);
+      }
+
+      res.json({ success: true, message: "Products seeded successfully", count: sampleProducts.length });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to seed products" });
+    }
+  });
+
   app.get("/api/stores", async (req, res) => {
     try {
       const stores = await storage.getCustomStores();
