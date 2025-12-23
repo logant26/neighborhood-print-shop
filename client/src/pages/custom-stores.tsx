@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,9 +10,10 @@ import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import Footer from "@/components/Footer";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 import { 
   Store, Calendar, DollarSign, Package, ArrowRight, ArrowLeft, 
-  Check, Users, Clock, Shirt, Plus, Trash2, Settings
+  Check, Users, Clock, Shirt, Plus, Trash2, Settings, Loader2
 } from "lucide-react";
 
 interface StoreProduct {
@@ -58,11 +60,68 @@ export default function CustomStores() {
     setProducts(products.map(p => p.id === id ? { ...p, yourPrice: price } : p));
   };
 
+  const createStoreMutation = useMutation({
+    mutationFn: async () => {
+      const today = new Date();
+      const endDate = new Date(storeData.endDate);
+      
+      const storeResponse = await apiRequest("POST", "/api/stores", {
+        name: storeData.storeName,
+        slug: storeData.storeUrl,
+        description: storeData.description || undefined,
+        contactEmail: storeData.contactEmail,
+        startDate: today.toISOString(),
+        endDate: endDate.toISOString(),
+        isActive: true,
+      });
+      
+      const storeResult = await storeResponse.json();
+      
+      if (!storeResult.success || !storeResult.store) {
+        throw new Error("Failed to create store");
+      }
+      
+      for (const product of products) {
+        await apiRequest("POST", `/api/stores/${storeResult.store.id}/products`, {
+          productName: product.name,
+          productDescription: `${product.name} - Sizes: ${product.sizes.join(", ")}`,
+          baseCost: String(product.basePrice),
+          sellingPrice: String(product.yourPrice),
+          sizes: product.sizes,
+        });
+      }
+      
+      return storeResult.store;
+    },
+    onSuccess: (store) => {
+      toast({
+        title: "Store Created Successfully",
+        description: `Your store "${store.name}" is now live! Share the link with your customers.`,
+      });
+      setStep(1);
+      setStoreData({
+        storeName: "",
+        storeUrl: "",
+        description: "",
+        endDate: "",
+        contactEmail: "",
+        contactPhone: "",
+      });
+      setProducts([
+        { id: 1, name: "Gildan Heavy Cotton Tee", basePrice: 8.50, yourPrice: 15.00, sizes: ["S", "M", "L", "XL", "2XL"] },
+      ]);
+    },
+    onError: () => {
+      toast({
+        title: "Error Creating Store",
+        description: "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = () => {
-    toast({
-      title: "Store Request Submitted",
-      description: "We'll review your store and get back to you within 24 hours.",
-    });
+    createStoreMutation.mutate();
   };
 
   const stepTitles = [
@@ -414,8 +473,19 @@ export default function CustomStores() {
                         <ArrowRight className="h-4 w-4 ml-2" />
                       </Button>
                     ) : (
-                      <Button onClick={handleSubmit} data-testid="button-submit-store">
-                        Submit Store Request
+                      <Button 
+                        onClick={handleSubmit} 
+                        disabled={createStoreMutation.isPending}
+                        data-testid="button-submit-store"
+                      >
+                        {createStoreMutation.isPending ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Creating Store...
+                          </>
+                        ) : (
+                          "Submit Store Request"
+                        )}
                       </Button>
                     )}
                   </div>
