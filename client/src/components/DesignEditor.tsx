@@ -16,11 +16,15 @@ import {
   Crown, Shield, Award, Flame, Zap, Target, 
   Music, Camera, Gamepad2, Palette, Brush, Sparkles,
   Upload, Layers, ChevronUp, ChevronDown, Eye, EyeOff,
-  Users, Hash, Shirt, RotateCcw, FlipHorizontal, Sun, Moon,
+  Users, Hash, RotateCcw, FlipHorizontal, Sun, Moon,
   GraduationCap, Trophy, PartyPopper, Briefcase, Building2, Coffee,
   Dumbbell, Bike, Mountain, Waves, Plane, Utensils,
   Gift, Cake, Baby, Dog, Cat, Leaf
 } from "lucide-react";
+
+import shirtFront from "@assets/stock_images/gildan_5000_plain_wh_939eaf77.jpg";
+import shirtBack from "@assets/stock_images/plain_white_t-shirt__930dce62.jpg";
+import shirtSleeve from "@assets/stock_images/plain_white_t-shirt__fa78002f.jpg";
 
 interface DesignElement {
   id: string;
@@ -377,30 +381,39 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const imageUrl = event.target?.result as string;
-        const newElement: DesignElement = {
-          id: generateId(),
-          type: "image",
-          x: 150,
-          y: 100,
-          width: 100,
-          height: 100,
-          rotation: 0,
-          content: file.name,
-          imageUrl,
-          color: "#000000",
-          visible: true,
-          locked: false,
-          printArea,
-        };
-        updateElements([...elements, newElement]);
-        setSelectedElement(newElement.id);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    
+    const maxSize = 10 * 1024 * 1024;
+    if (file.size > maxSize) {
+      alert("File size must be less than 10MB");
+      return;
     }
+    
+    const isImage = file.type.startsWith("image/") || /\.(png|jpg|jpeg)$/i.test(file.name);
+    const isVectorOrPdf = /\.(ai|eps|pdf)$/i.test(file.name);
+    
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const imageUrl = isImage ? (event.target?.result as string) : undefined;
+      const newElement: DesignElement = {
+        id: generateId(),
+        type: "image",
+        x: 200,
+        y: 160,
+        width: 120,
+        height: 120,
+        rotation: 0,
+        content: file.name,
+        imageUrl,
+        color: "#000000",
+        visible: true,
+        locked: false,
+        printArea,
+      };
+      updateElements([...elements, newElement]);
+      setSelectedElement(newElement.id);
+    };
+    reader.readAsDataURL(file);
   };
 
   const applyTemplate = (template: Template) => {
@@ -683,15 +696,18 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                 onClick={() => setSelectedElement(null)}
               >
                 <div className="relative">
-                  <Shirt 
-                    className="absolute left-1/2 -translate-x-1/2" 
+                  <img 
+                    src={
+                      printArea === "front" ? shirtFront :
+                      printArea === "back" ? shirtBack :
+                      shirtSleeve
+                    }
+                    alt={`Gildan 5000 ${printArea} view`}
+                    className="absolute left-1/2 -translate-x-1/2 object-contain pointer-events-none"
                     style={{ 
                       width: 480 * (zoom / 100), 
                       height: 400 * (zoom / 100),
                       top: -40 * (zoom / 100),
-                      color: shirtColor,
-                      fill: shirtColor,
-                      stroke: shirtColor === "#FFFFFF" ? "#E5E7EB" : "transparent",
                     }}
                   />
                   <div
@@ -748,13 +764,19 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                                 draggable={false}
                               />
                             )}
+                            {el.type === "image" && !el.imageUrl && (
+                              <div className="w-full h-full bg-muted rounded flex flex-col items-center justify-center text-muted-foreground border-2 border-dashed">
+                                <Upload className="h-6 w-6 mb-1" />
+                                <span className="text-xs text-center px-1 truncate w-full">{el.content}</span>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
                       
                       {elements.filter(el => el.printArea === printArea).length === 0 && (
                         <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm">
-                          Add text, clipart, upload image, or choose a template
+                          Add text or upload your design
                         </div>
                       )}
                     </div>
@@ -1095,18 +1117,14 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
         <Card>
           <CardContent className="pt-4">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="grid grid-cols-4 w-full">
+              <TabsList className="grid grid-cols-2 w-full">
                 <TabsTrigger value="text" data-testid="tab-text">
-                  <Type className="h-4 w-4" />
-                </TabsTrigger>
-                <TabsTrigger value="clipart" data-testid="tab-clipart">
-                  <Star className="h-4 w-4" />
+                  <Type className="h-4 w-4 mr-2" />
+                  Add Text
                 </TabsTrigger>
                 <TabsTrigger value="upload" data-testid="tab-upload">
-                  <Upload className="h-4 w-4" />
-                </TabsTrigger>
-                <TabsTrigger value="templates" data-testid="tab-templates">
-                  <Layout className="h-4 w-4" />
+                  <Upload className="h-4 w-4 mr-2" />
+                  Upload Design
                 </TabsTrigger>
               </TabsList>
 
@@ -1143,55 +1161,16 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                 </div>
               </TabsContent>
 
-              <TabsContent value="clipart" className="space-y-4 mt-4">
-                <Input
-                  value={clipartSearch}
-                  onChange={(e) => setClipartSearch(e.target.value)}
-                  placeholder="Search clipart..."
-                  data-testid="input-clipart-search"
-                />
-                <ScrollArea className="h-64">
-                  {clipartCategories.map(category => {
-                    const categoryItems = filteredClipart.filter(c => c.category === category);
-                    if (categoryItems.length === 0) return null;
-                    
-                    return (
-                      <div key={category} className="mb-4">
-                        <Label className="text-xs text-muted-foreground mb-2 block">{category}</Label>
-                        <div className="grid grid-cols-4 gap-2">
-                          {categoryItems.map(item => {
-                            const IconComp = item.icon;
-                            return (
-                              <Button
-                                key={item.id}
-                                variant="outline"
-                                size="icon"
-                                className="h-10 w-10"
-                                onClick={() => addClipartElement(item)}
-                                title={item.name}
-                                data-testid={`clipart-${item.id}`}
-                              >
-                                <IconComp className="h-5 w-5" />
-                              </Button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </ScrollArea>
-              </TabsContent>
-
               <TabsContent value="upload" className="space-y-4 mt-4">
                 <div className="border-2 border-dashed rounded-lg p-6 text-center">
                   <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
                   <p className="text-sm text-muted-foreground mb-2">
-                    Upload your own logo or image
+                    Upload your own logo or design
                   </p>
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept=".png,.jpg,.jpeg,.ai,.eps,.pdf,image/png,image/jpeg,application/pdf,application/postscript,application/illustrator"
                     onChange={handleImageUpload}
                     className="hidden"
                     data-testid="input-file-upload"
@@ -1200,35 +1179,9 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                     Choose File
                   </Button>
                   <p className="text-xs text-muted-foreground mt-2">
-                    PNG, JPG, SVG up to 5MB
+                    PNG, JPG, AI, EPS, or PDF up to 10MB
                   </p>
                 </div>
-              </TabsContent>
-
-              <TabsContent value="templates" className="space-y-4 mt-4">
-                <ScrollArea className="h-72">
-                  <div className="grid grid-cols-2 gap-2">
-                    {templates.map(template => (
-                      <Button
-                        key={template.id}
-                        variant="outline"
-                        className="h-auto p-3 flex flex-col items-center gap-1"
-                        onClick={() => applyTemplate(template)}
-                        data-testid={`template-${template.id}`}
-                      >
-                        <span className="text-xs font-bold truncate w-full text-center">
-                          {template.preview}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {template.name}
-                        </span>
-                        <Badge variant="secondary" className="text-xs">
-                          {template.category}
-                        </Badge>
-                      </Button>
-                    ))}
-                  </div>
-                </ScrollArea>
               </TabsContent>
             </Tabs>
           </CardContent>
