@@ -7,18 +7,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Slider } from "@/components/ui/slider";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { 
   Type, Image, Layout, Trash2, Move, RotateCw, 
   ZoomIn, ZoomOut, Download, Undo, Redo, Copy,
   AlignLeft, AlignCenter, AlignRight, Bold, Italic,
   Star, Heart, Circle, Square, Triangle, Hexagon,
   Crown, Shield, Award, Flame, Zap, Target, 
-  Music, Camera, Gamepad2, Palette, Brush, Sparkles
+  Music, Camera, Gamepad2, Palette, Brush, Sparkles,
+  Upload, Layers, ChevronUp, ChevronDown, Eye, EyeOff,
+  Users, Hash, Shirt, RotateCcw, FlipHorizontal, Sun, Moon,
+  GraduationCap, Trophy, PartyPopper, Briefcase, Building2, Coffee,
+  Dumbbell, Bike, Mountain, Waves, Plane, Utensils,
+  Gift, Cake, Baby, Dog, Cat, Leaf
 } from "lucide-react";
 
 interface DesignElement {
   id: string;
-  type: "text" | "clipart" | "shape";
+  type: "text" | "clipart" | "shape" | "image";
   x: number;
   y: number;
   width: number;
@@ -32,13 +38,26 @@ interface DesignElement {
   textAlign?: string;
   color: string;
   icon?: string;
+  visible: boolean;
+  locked: boolean;
+  arcAngle?: number;
+  shadowEnabled?: boolean;
+  shadowColor?: string;
+  shadowBlur?: number;
+  outlineEnabled?: boolean;
+  outlineColor?: string;
+  outlineWidth?: number;
+  imageUrl?: string;
+  printArea: PrintArea;
 }
+
+type PrintArea = "front" | "back" | "left-sleeve" | "right-sleeve";
 
 interface Template {
   id: string;
   name: string;
   category: string;
-  elements: Omit<DesignElement, "id">[];
+  elements: Omit<DesignElement, "id" | "visible" | "locked" | "printArea">[];
   preview: string;
 }
 
@@ -49,7 +68,7 @@ const clipartItems = [
   { id: "square", icon: Square, name: "Square", category: "Shapes" },
   { id: "triangle", icon: Triangle, name: "Triangle", category: "Shapes" },
   { id: "hexagon", icon: Hexagon, name: "Hexagon", category: "Shapes" },
-  { id: "crown", icon: Crown, name: "Crown", category: "Icons" },
+  { id: "crown", icon: Crown, name: "Royalty", category: "Icons" },
   { id: "shield", icon: Shield, name: "Shield", category: "Icons" },
   { id: "award", icon: Award, name: "Award", category: "Icons" },
   { id: "flame", icon: Flame, name: "Flame", category: "Icons" },
@@ -61,6 +80,25 @@ const clipartItems = [
   { id: "palette", icon: Palette, name: "Art", category: "Lifestyle" },
   { id: "brush", icon: Brush, name: "Brush", category: "Lifestyle" },
   { id: "sparkles", icon: Sparkles, name: "Sparkles", category: "Effects" },
+  { id: "trophy", icon: Trophy, name: "Trophy", category: "Sports" },
+  { id: "dumbbell", icon: Dumbbell, name: "Fitness", category: "Sports" },
+  { id: "bike", icon: Bike, name: "Cycling", category: "Sports" },
+  { id: "mountain", icon: Mountain, name: "Hiking", category: "Sports" },
+  { id: "waves", icon: Waves, name: "Swimming", category: "Sports" },
+  { id: "graduation", icon: GraduationCap, name: "Graduation", category: "Education" },
+  { id: "building", icon: Building2, name: "School", category: "Education" },
+  { id: "briefcase", icon: Briefcase, name: "Business", category: "Work" },
+  { id: "coffee", icon: Coffee, name: "Coffee", category: "Work" },
+  { id: "party", icon: PartyPopper, name: "Party", category: "Events" },
+  { id: "gift", icon: Gift, name: "Gift", category: "Events" },
+  { id: "cake", icon: Cake, name: "Birthday", category: "Events" },
+  { id: "plane", icon: Plane, name: "Travel", category: "Travel" },
+  { id: "utensils", icon: Utensils, name: "Food", category: "Lifestyle" },
+  { id: "baby", icon: Baby, name: "Baby", category: "Family" },
+  { id: "dog", icon: Dog, name: "Dog", category: "Animals" },
+  { id: "cat", icon: Cat, name: "Cat", category: "Animals" },
+  { id: "leaf", icon: Leaf, name: "Nature", category: "Nature" },
+  { id: "sun", icon: Sun, name: "Sun", category: "Nature" },
 ];
 
 const fontFamilies = [
@@ -71,6 +109,11 @@ const fontFamilies = [
   "Verdana",
   "Impact",
   "Comic Sans MS",
+  "Trebuchet MS",
+  "Palatino",
+  "Garamond",
+  "Tahoma",
+  "Lucida Console",
 ];
 
 const templates: Template[] = [
@@ -134,13 +177,97 @@ const templates: Template[] = [
       { type: "text", x: 150, y: 140, width: 200, height: 25, rotation: 0, content: "STATEMENT", fontSize: 18, fontFamily: "Arial", textAlign: "center", color: "#6B7280" },
     ],
   },
+  {
+    id: "jersey-number",
+    name: "Jersey Back",
+    category: "Sports",
+    preview: "00",
+    elements: [
+      { type: "text", x: 150, y: 60, width: 200, height: 30, rotation: 0, content: "PLAYER NAME", fontSize: 20, fontFamily: "Impact", fontWeight: "bold", textAlign: "center", color: "#1E40AF" },
+      { type: "text", x: 150, y: 120, width: 150, height: 80, rotation: 0, content: "00", fontSize: 72, fontFamily: "Impact", fontWeight: "bold", textAlign: "center", color: "#1E40AF" },
+    ],
+  },
+  {
+    id: "family-reunion",
+    name: "Family Reunion",
+    category: "Events",
+    preview: "THE SMITHS",
+    elements: [
+      { type: "text", x: 150, y: 50, width: 200, height: 35, rotation: 0, content: "THE SMITHS", fontSize: 26, fontFamily: "Georgia", fontWeight: "bold", textAlign: "center", color: "#166534" },
+      { type: "text", x: 150, y: 90, width: 200, height: 25, rotation: 0, content: "Family Reunion", fontSize: 18, fontFamily: "Georgia", fontStyle: "italic", textAlign: "center", color: "#374151" },
+      { type: "text", x: 150, y: 130, width: 200, height: 25, rotation: 0, content: "Summer 2024", fontSize: 16, fontFamily: "Arial", textAlign: "center", color: "#6B7280" },
+      { type: "clipart", x: 150, y: 170, width: 40, height: 40, rotation: 0, content: "heart", icon: "heart", color: "#DC2626" },
+    ],
+  },
+  {
+    id: "corporate-logo",
+    name: "Corporate",
+    category: "Business",
+    preview: "COMPANY",
+    elements: [
+      { type: "clipart", x: 150, y: 60, width: 50, height: 50, rotation: 0, content: "briefcase", icon: "briefcase", color: "#1F2937" },
+      { type: "text", x: 150, y: 120, width: 200, height: 35, rotation: 0, content: "COMPANY NAME", fontSize: 22, fontFamily: "Arial", fontWeight: "bold", textAlign: "center", color: "#1F2937" },
+      { type: "text", x: 150, y: 155, width: 200, height: 20, rotation: 0, content: "Established 2024", fontSize: 12, fontFamily: "Arial", textAlign: "center", color: "#6B7280" },
+    ],
+  },
+  {
+    id: "graduation",
+    name: "Graduation",
+    category: "Education",
+    preview: "CLASS OF",
+    elements: [
+      { type: "clipart", x: 150, y: 50, width: 60, height: 60, rotation: 0, content: "graduation", icon: "graduation", color: "#7C3AED" },
+      { type: "text", x: 150, y: 115, width: 200, height: 30, rotation: 0, content: "CLASS OF 2024", fontSize: 24, fontFamily: "Impact", fontWeight: "bold", textAlign: "center", color: "#7C3AED" },
+      { type: "text", x: 150, y: 155, width: 200, height: 25, rotation: 0, content: "High School Name", fontSize: 16, fontFamily: "Georgia", textAlign: "center", color: "#374151" },
+    ],
+  },
+  {
+    id: "5k-run",
+    name: "5K Run/Walk",
+    category: "Sports",
+    preview: "5K RUN",
+    elements: [
+      { type: "text", x: 150, y: 50, width: 200, height: 45, rotation: 0, content: "5K RUN", fontSize: 40, fontFamily: "Impact", fontWeight: "bold", textAlign: "center", color: "#059669" },
+      { type: "text", x: 150, y: 95, width: 200, height: 25, rotation: 0, content: "FOR A CAUSE", fontSize: 18, fontFamily: "Arial", textAlign: "center", color: "#374151" },
+      { type: "clipart", x: 150, y: 145, width: 50, height: 50, rotation: 0, content: "heart", icon: "heart", color: "#DC2626" },
+      { type: "text", x: 150, y: 185, width: 200, height: 20, rotation: 0, content: "City Name - Date", fontSize: 12, fontFamily: "Arial", textAlign: "center", color: "#6B7280" },
+    ],
+  },
+  {
+    id: "birthday-party",
+    name: "Birthday Party",
+    category: "Events",
+    preview: "BIRTHDAY",
+    elements: [
+      { type: "clipart", x: 100, y: 60, width: 40, height: 40, rotation: -15, content: "party", icon: "party", color: "#EC4899" },
+      { type: "clipart", x: 200, y: 60, width: 40, height: 40, rotation: 15, content: "cake", icon: "cake", color: "#F59E0B" },
+      { type: "text", x: 150, y: 110, width: 200, height: 35, rotation: 0, content: "Happy Birthday!", fontSize: 26, fontFamily: "Comic Sans MS", fontWeight: "bold", textAlign: "center", color: "#7C3AED" },
+      { type: "text", x: 150, y: 155, width: 200, height: 30, rotation: 0, content: "NAME", fontSize: 22, fontFamily: "Comic Sans MS", textAlign: "center", color: "#EC4899" },
+    ],
+  },
 ];
 
 const colorPalette = [
   "#000000", "#FFFFFF", "#EF4444", "#F97316", "#F59E0B", "#EAB308",
   "#84CC16", "#22C55E", "#10B981", "#14B8A6", "#06B6D4", "#0EA5E9",
   "#3B82F6", "#6366F1", "#8B5CF6", "#A855F7", "#D946EF", "#EC4899",
-  "#F43F5E", "#78716C", "#374151", "#1F2937",
+  "#F43F5E", "#78716C", "#374151", "#1F2937", "#7C3AED", "#DC2626",
+  "#166534", "#0D9488", "#0369A1", "#4338CA", "#9333EA", "#BE185D",
+];
+
+const shirtColors = [
+  { name: "White", value: "#FFFFFF" },
+  { name: "Black", value: "#1F2937" },
+  { name: "Navy", value: "#1E3A5F" },
+  { name: "Red", value: "#DC2626" },
+  { name: "Royal Blue", value: "#2563EB" },
+  { name: "Forest Green", value: "#166534" },
+  { name: "Maroon", value: "#7F1D1D" },
+  { name: "Gray", value: "#6B7280" },
+  { name: "Orange", value: "#EA580C" },
+  { name: "Purple", value: "#7C3AED" },
+  { name: "Gold", value: "#CA8A04" },
+  { name: "Pink", value: "#EC4899" },
 ];
 
 interface DesignEditorProps {
@@ -157,8 +284,16 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
   const [history, setHistory] = useState<DesignElement[][]>([[]]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [printArea, setPrintArea] = useState<PrintArea>("front");
+  const [shirtColor, setShirtColor] = useState("#FFFFFF");
+  const [showLayers, setShowLayers] = useState(true);
+  const [namesNumbersEnabled, setNamesNumbersEnabled] = useState(false);
+  const [namesNumbersList, setNamesNumbersList] = useState<{name: string; number: string}[]>([
+    { name: "", number: "" }
+  ]);
 
   const addToHistory = useCallback((newElements: DesignElement[]) => {
     const newHistory = history.slice(0, historyIndex + 1);
@@ -205,6 +340,16 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
       fontStyle: "normal",
       textAlign: "center",
       color: "#000000",
+      visible: true,
+      locked: false,
+      arcAngle: 0,
+      shadowEnabled: false,
+      shadowColor: "#000000",
+      shadowBlur: 4,
+      outlineEnabled: false,
+      outlineColor: "#FFFFFF",
+      outlineWidth: 2,
+      printArea,
     };
     updateElements([...elements, newElement]);
     setSelectedElement(newElement.id);
@@ -222,17 +367,52 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
       content: clipart.id,
       icon: clipart.id,
       color: "#000000",
+      visible: true,
+      locked: false,
+      printArea,
     };
     updateElements([...elements, newElement]);
     setSelectedElement(newElement.id);
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const imageUrl = event.target?.result as string;
+        const newElement: DesignElement = {
+          id: generateId(),
+          type: "image",
+          x: 150,
+          y: 100,
+          width: 100,
+          height: 100,
+          rotation: 0,
+          content: file.name,
+          imageUrl,
+          color: "#000000",
+          visible: true,
+          locked: false,
+          printArea,
+        };
+        updateElements([...elements, newElement]);
+        setSelectedElement(newElement.id);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const applyTemplate = (template: Template) => {
     const newElements = template.elements.map(el => ({
       ...el,
       id: generateId(),
+      visible: true,
+      locked: false,
+      printArea,
     }));
-    updateElements(newElements);
+    const otherAreaElements = elements.filter(el => el.printArea !== printArea);
+    updateElements([...otherAreaElements, ...newElements]);
     setSelectedElement(null);
   };
 
@@ -264,10 +444,25 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
     }
   };
 
+  const moveElementInStack = (id: string, direction: "up" | "down") => {
+    const index = elements.findIndex(el => el.id === id);
+    if (index === -1) return;
+    
+    const newElements = [...elements];
+    if (direction === "up" && index < elements.length - 1) {
+      [newElements[index], newElements[index + 1]] = [newElements[index + 1], newElements[index]];
+    } else if (direction === "down" && index > 0) {
+      [newElements[index], newElements[index - 1]] = [newElements[index - 1], newElements[index]];
+    }
+    updateElements(newElements);
+  };
+
   const handleCanvasMouseDown = (e: React.MouseEvent, elementId: string) => {
     e.stopPropagation();
-    setSelectedElement(elementId);
     const element = elements.find(el => el.id === elementId);
+    if (element?.locked) return;
+    
+    setSelectedElement(elementId);
     if (element && canvasRef.current) {
       const rect = canvasRef.current.getBoundingClientRect();
       const scale = zoom / 100;
@@ -281,6 +476,9 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
 
   const handleCanvasMouseMove = (e: React.MouseEvent) => {
     if (isDragging && selectedElement && canvasRef.current) {
+      const element = elements.find(el => el.id === selectedElement);
+      if (element?.locked) return;
+      
       const rect = canvasRef.current.getBoundingClientRect();
       const scale = zoom / 100;
       const newX = (e.clientX - rect.left) / scale - dragOffset.x;
@@ -308,21 +506,157 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
     item.category.toLowerCase().includes(clipartSearch.toLowerCase())
   );
 
+  const clipartCategories = Array.from(new Set(clipartItems.map(c => c.category)));
+
   const getClipartIcon = (iconId: string) => {
     const item = clipartItems.find(c => c.id === iconId);
     return item?.icon;
   };
 
+  const getTextStyle = (el: DesignElement): React.CSSProperties => {
+    const style: React.CSSProperties = {
+      fontSize: el.fontSize,
+      fontFamily: el.fontFamily,
+      fontWeight: el.fontWeight,
+      fontStyle: el.fontStyle,
+      textAlign: el.textAlign as any,
+      color: el.color,
+      width: '100%',
+      height: '100%',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: el.textAlign === 'left' ? 'flex-start' : el.textAlign === 'right' ? 'flex-end' : 'center',
+      whiteSpace: 'nowrap',
+      overflow: 'visible',
+    };
+    
+    if (el.shadowEnabled) {
+      style.textShadow = `2px 2px ${el.shadowBlur || 4}px ${el.shadowColor || '#000000'}`;
+    }
+    
+    if (el.outlineEnabled) {
+      style.WebkitTextStroke = `${el.outlineWidth || 2}px ${el.outlineColor || '#FFFFFF'}`;
+    }
+    
+    return style;
+  };
+
+  const addNamesNumbersRow = () => {
+    setNamesNumbersList([...namesNumbersList, { name: "", number: "" }]);
+  };
+
+  const updateNamesNumbers = (index: number, field: "name" | "number", value: string) => {
+    const updated = [...namesNumbersList];
+    updated[index][field] = value;
+    setNamesNumbersList(updated);
+  };
+
+  const removeNamesNumbersRow = (index: number) => {
+    if (namesNumbersList.length > 1) {
+      setNamesNumbersList(namesNumbersList.filter((_, i) => i !== index));
+    }
+  };
+
+  const applyNamesNumbers = () => {
+    const validEntries = namesNumbersList.filter(item => item.name.trim() || item.number.trim());
+    if (validEntries.length === 0) return;
+    
+    const firstEntry = validEntries[0];
+    const newElements: DesignElement[] = [];
+    
+    if (firstEntry.name.trim()) {
+      newElements.push({
+        id: generateId(),
+        type: "text",
+        x: 150,
+        y: 60,
+        width: 200,
+        height: 30,
+        rotation: 0,
+        content: firstEntry.name.toUpperCase(),
+        fontSize: 20,
+        fontFamily: "Impact",
+        fontWeight: "bold",
+        fontStyle: "normal",
+        textAlign: "center",
+        color: "#000000",
+        visible: true,
+        locked: false,
+        printArea: "back",
+      });
+    }
+    
+    if (firstEntry.number.trim()) {
+      newElements.push({
+        id: generateId(),
+        type: "text",
+        x: 150,
+        y: 120,
+        width: 150,
+        height: 80,
+        rotation: 0,
+        content: firstEntry.number,
+        fontSize: 72,
+        fontFamily: "Impact",
+        fontWeight: "bold",
+        fontStyle: "normal",
+        textAlign: "center",
+        color: "#000000",
+        visible: true,
+        locked: false,
+        printArea: "back",
+      });
+    }
+    
+    if (newElements.length > 0) {
+      updateElements([...elements, ...newElements]);
+      setPrintArea("back");
+      setSelectedElement(newElements[0].id);
+    }
+  };
+
+  const handlePrintAreaChange = (area: PrintArea) => {
+    if (selectedElement) {
+      const selectedEl = elements.find(el => el.id === selectedElement);
+      if (selectedEl && selectedEl.printArea !== area) {
+        setSelectedElement(null);
+      }
+    }
+    setPrintArea(area);
+  };
+
+  const printAreaLabels: Record<PrintArea, string> = {
+    "front": "Front",
+    "back": "Back", 
+    "left-sleeve": "Left Sleeve",
+    "right-sleeve": "Right Sleeve",
+  };
+
   return (
-    <div className="grid lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-2 space-y-4">
+    <div className="grid lg:grid-cols-4 gap-6">
+      <div className="lg:col-span-3 space-y-4">
         <Card>
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between gap-4 flex-wrap">
-              <CardTitle className="flex items-center gap-2">
-                <Palette className="h-5 w-5" />
-                Design Canvas
-              </CardTitle>
+              <div className="flex items-center gap-4">
+                <CardTitle className="flex items-center gap-2">
+                  <Palette className="h-5 w-5" />
+                  Design Canvas
+                </CardTitle>
+                <div className="flex gap-1">
+                  {(["front", "back", "left-sleeve", "right-sleeve"] as PrintArea[]).map((area) => (
+                    <Button
+                      key={area}
+                      size="sm"
+                      variant={printArea === area ? "default" : "outline"}
+                      onClick={() => handlePrintAreaChange(area)}
+                      data-testid={`button-print-area-${area}`}
+                    >
+                      {printAreaLabels[area]}
+                    </Button>
+                  ))}
+                </div>
+              </div>
               <div className="flex items-center gap-2">
                 <Button size="icon" variant="ghost" onClick={undo} disabled={historyIndex === 0} data-testid="button-undo">
                   <Undo className="h-4 w-4" />
@@ -343,87 +677,185 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
             </div>
           </CardHeader>
           <CardContent>
-            <div 
-              className="border-2 border-dashed rounded-lg bg-muted/30 flex items-center justify-center p-4 overflow-hidden"
-              onClick={() => setSelectedElement(null)}
-            >
-              <div
-                ref={canvasRef}
-                className="relative bg-white rounded shadow-sm"
-                style={{ 
-                  width: 300 * (zoom / 100), 
-                  height: 200 * (zoom / 100),
-                  transform: `scale(1)`,
-                }}
-                onMouseMove={handleCanvasMouseMove}
-                onMouseUp={handleCanvasMouseUp}
-                onMouseLeave={handleCanvasMouseUp}
-                data-testid="design-canvas"
+            <div className="flex gap-4">
+              <div 
+                className="flex-1 border-2 border-dashed rounded-lg bg-muted/30 flex items-center justify-center p-4 overflow-hidden"
+                onClick={() => setSelectedElement(null)}
               >
-                <div 
-                  className="absolute inset-0"
-                  style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top left' }}
-                >
-                  {elements.map((el) => {
-                    const IconComponent = el.type === "clipart" ? getClipartIcon(el.icon || "") : null;
-                    
-                    return (
-                      <div
-                        key={el.id}
-                        className={`absolute cursor-move ${selectedElement === el.id ? 'ring-2 ring-primary ring-offset-2' : ''}`}
-                        style={{
-                          left: el.x - el.width / 2,
-                          top: el.y - el.height / 2,
-                          width: el.width,
-                          height: el.height,
-                          transform: `rotate(${el.rotation}deg)`,
-                        }}
-                        onMouseDown={(e) => handleCanvasMouseDown(e, el.id)}
-                        data-testid={`element-${el.id}`}
-                      >
-                        {el.type === "text" && (
+                <div className="relative">
+                  <Shirt 
+                    className="absolute -top-8 left-1/2 -translate-x-1/2" 
+                    style={{ 
+                      width: 340 * (zoom / 100), 
+                      height: 260 * (zoom / 100),
+                      color: shirtColor,
+                      fill: shirtColor,
+                      stroke: shirtColor === "#FFFFFF" ? "#E5E7EB" : "transparent",
+                    }}
+                  />
+                  <div
+                    ref={canvasRef}
+                    className="relative rounded shadow-sm border border-dashed border-gray-400/50"
+                    style={{ 
+                      width: 300 * (zoom / 100), 
+                      height: 200 * (zoom / 100),
+                      backgroundColor: 'transparent',
+                    }}
+                    onMouseMove={handleCanvasMouseMove}
+                    onMouseUp={handleCanvasMouseUp}
+                    onMouseLeave={handleCanvasMouseUp}
+                    data-testid="design-canvas"
+                  >
+                    <div 
+                      className="absolute inset-0"
+                      style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top left' }}
+                    >
+                      {elements.filter(el => el.visible && el.printArea === printArea).map((el) => {
+                        const IconComponent = el.type === "clipart" ? getClipartIcon(el.icon || "") : null;
+                        
+                        return (
                           <div
+                            key={el.id}
+                            className={`absolute ${el.locked ? 'cursor-not-allowed' : 'cursor-move'} ${selectedElement === el.id ? 'ring-2 ring-primary ring-offset-2' : ''}`}
                             style={{
-                              fontSize: el.fontSize,
-                              fontFamily: el.fontFamily,
-                              fontWeight: el.fontWeight,
-                              fontStyle: el.fontStyle,
-                              textAlign: el.textAlign as any,
-                              color: el.color,
-                              width: '100%',
-                              height: '100%',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: el.textAlign === 'left' ? 'flex-start' : el.textAlign === 'right' ? 'flex-end' : 'center',
-                              whiteSpace: 'nowrap',
-                              overflow: 'visible',
+                              left: el.x - el.width / 2,
+                              top: el.y - el.height / 2,
+                              width: el.width,
+                              height: el.height,
+                              transform: `rotate(${el.rotation}deg)`,
+                              opacity: el.locked ? 0.7 : 1,
                             }}
+                            onMouseDown={(e) => handleCanvasMouseDown(e, el.id)}
+                            data-testid={`element-${el.id}`}
                           >
-                            {el.content}
+                            {el.type === "text" && (
+                              <div style={getTextStyle(el)}>
+                                {el.content}
+                              </div>
+                            )}
+                            {el.type === "clipart" && IconComponent && (
+                              <IconComponent 
+                                className="w-full h-full" 
+                                style={{ color: el.color }}
+                              />
+                            )}
+                            {el.type === "image" && el.imageUrl && (
+                              <img 
+                                src={el.imageUrl} 
+                                alt={el.content}
+                                className="w-full h-full object-contain"
+                                draggable={false}
+                              />
+                            )}
                           </div>
-                        )}
-                        {el.type === "clipart" && IconComponent && (
-                          <IconComponent 
-                            className="w-full h-full" 
-                            style={{ color: el.color }}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                  
-                  {elements.length === 0 && (
-                    <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm">
-                      Add text, clipart, or choose a template to start designing
+                        );
+                      })}
+                      
+                      {elements.filter(el => el.printArea === printArea).length === 0 && (
+                        <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm">
+                          Add text, clipart, upload image, or choose a template
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
+              
+              {showLayers && (
+                <Card className="w-48 flex-shrink-0">
+                  <CardHeader className="py-2 px-3">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Layers className="h-4 w-4" />
+                      Layers
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-2">
+                    <ScrollArea className="h-40">
+                      <div className="space-y-1">
+                        {[...elements].filter(el => el.printArea === printArea).reverse().map((el, idx) => (
+                          <div 
+                            key={el.id}
+                            className={`flex items-center gap-1 p-1.5 rounded text-xs cursor-pointer ${selectedElement === el.id ? 'bg-primary/10' : 'hover-elevate'}`}
+                            onClick={() => setSelectedElement(el.id)}
+                            data-testid={`layer-${el.id}`}
+                          >
+                            <Button 
+                              size="icon" 
+                              variant="ghost" 
+                              className="h-5 w-5"
+                              onClick={(e) => { e.stopPropagation(); updateElement(el.id, { visible: !el.visible }); }}
+                              data-testid={`button-visibility-${el.id}`}
+                            >
+                              {el.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                            </Button>
+                            <span className="flex-1 truncate">
+                              {el.type === "text" ? el.content.substring(0, 10) : el.type}
+                            </span>
+                            <div className="flex gap-0.5">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-4 w-4"
+                                onClick={(e) => { e.stopPropagation(); moveElementInStack(el.id, "up"); }}
+                                disabled={idx === 0}
+                                data-testid={`button-layer-up-${el.id}`}
+                              >
+                                <ChevronUp className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-4 w-4"
+                                onClick={(e) => { e.stopPropagation(); moveElementInStack(el.id, "down"); }}
+                                disabled={idx === elements.filter(e => e.printArea === printArea).length - 1}
+                                data-testid={`button-layer-down-${el.id}`}
+                              >
+                                <ChevronDown className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                        {elements.filter(el => el.printArea === printArea).length === 0 && (
+                          <div className="text-xs text-muted-foreground text-center py-4">
+                            No elements yet
+                          </div>
+                        )}
+                      </div>
+                    </ScrollArea>
+                  </CardContent>
+                </Card>
+              )}
             </div>
             
-            <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-              <Move className="h-4 w-4" />
-              <span>Click and drag elements to reposition. Click outside to deselect.</span>
+            <div className="mt-4 flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Move className="h-4 w-4" />
+                <span>Click and drag elements to reposition</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Label className="text-sm">Shirt Color:</Label>
+                <div className="flex gap-1">
+                  {shirtColors.slice(0, 8).map((color) => (
+                    <button
+                      key={color.value}
+                      className={`w-6 h-6 rounded border-2 ${shirtColor === color.value ? 'border-primary' : 'border-muted'}`}
+                      style={{ backgroundColor: color.value }}
+                      onClick={() => setShirtColor(color.value)}
+                      title={color.name}
+                      data-testid={`shirt-color-${color.value.replace('#', '')}`}
+                    />
+                  ))}
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowLayers(!showLayers)}
+                  data-testid="button-toggle-layers"
+                >
+                  <Layers className="h-4 w-4 mr-1" />
+                  {showLayers ? "Hide" : "Show"} Layers
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -434,12 +866,20 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
               <CardTitle className="text-base">Element Properties</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Button size="icon" variant="outline" onClick={() => duplicateElement(selectedEl.id)} data-testid="button-duplicate">
                   <Copy className="h-4 w-4" />
                 </Button>
                 <Button size="icon" variant="outline" onClick={() => deleteElement(selectedEl.id)} data-testid="button-delete">
                   <Trash2 className="h-4 w-4" />
+                </Button>
+                <Button 
+                  size="icon" 
+                  variant={selectedEl.locked ? "default" : "outline"} 
+                  onClick={() => updateElement(selectedEl.id, { locked: !selectedEl.locked })}
+                  data-testid="button-lock"
+                >
+                  {selectedEl.locked ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                 </Button>
                 <div className="flex-1" />
                 <div className="flex items-center gap-2">
@@ -453,7 +893,7 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                     className="w-24"
                     data-testid="slider-rotation"
                   />
-                  <span className="text-sm w-10">{selectedEl.rotation}°</span>
+                  <span className="text-sm w-10">{selectedEl.rotation}</span>
                 </div>
               </div>
 
@@ -495,7 +935,7 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <Button
                       size="icon"
                       variant={selectedEl.fontWeight === "bold" ? "default" : "outline"}
@@ -538,6 +978,71 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                       <AlignRight className="h-4 w-4" />
                     </Button>
                   </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label>Text Shadow</Label>
+                        <Switch
+                          checked={selectedEl.shadowEnabled || false}
+                          onCheckedChange={(checked) => updateElement(selectedEl.id, { shadowEnabled: checked })}
+                          data-testid="switch-shadow"
+                        />
+                      </div>
+                      {selectedEl.shadowEnabled && (
+                        <div className="flex gap-2">
+                          <input
+                            type="color"
+                            value={selectedEl.shadowColor || "#000000"}
+                            onChange={(e) => updateElement(selectedEl.id, { shadowColor: e.target.value })}
+                            className="w-8 h-8 rounded cursor-pointer"
+                            data-testid="input-shadow-color"
+                          />
+                          <Input
+                            type="number"
+                            value={selectedEl.shadowBlur || 4}
+                            onChange={(e) => updateElement(selectedEl.id, { shadowBlur: parseInt(e.target.value) || 4 })}
+                            min={1}
+                            max={20}
+                            className="w-20"
+                            placeholder="Blur"
+                            data-testid="input-shadow-blur"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label>Text Outline</Label>
+                        <Switch
+                          checked={selectedEl.outlineEnabled || false}
+                          onCheckedChange={(checked) => updateElement(selectedEl.id, { outlineEnabled: checked })}
+                          data-testid="switch-outline"
+                        />
+                      </div>
+                      {selectedEl.outlineEnabled && (
+                        <div className="flex gap-2">
+                          <input
+                            type="color"
+                            value={selectedEl.outlineColor || "#FFFFFF"}
+                            onChange={(e) => updateElement(selectedEl.id, { outlineColor: e.target.value })}
+                            className="w-8 h-8 rounded cursor-pointer"
+                            data-testid="input-outline-color"
+                          />
+                          <Input
+                            type="number"
+                            value={selectedEl.outlineWidth || 2}
+                            onChange={(e) => updateElement(selectedEl.id, { outlineWidth: parseInt(e.target.value) || 2 })}
+                            min={1}
+                            max={10}
+                            className="w-20"
+                            placeholder="Width"
+                            data-testid="input-outline-width"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -573,7 +1078,7 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                   <Input
                     type="number"
                     value={selectedEl.height}
-                    onChange={(e) => updateElement(selectedEl.id, { height: parseInt(e.target.value) || 20 })}
+                    onChange={(e) => updateElement(selectedEl.id, { height: parseInt(e.target.value) || 50 })}
                     min={20}
                     max={200}
                     data-testid="input-height"
@@ -585,151 +1090,225 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
         )}
       </div>
 
-      <div>
-        <Card className="sticky top-20">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Design Tools</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
+      <div className="space-y-4">
+        <Card>
+          <CardContent className="pt-4">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="w-full grid grid-cols-3 mx-4 mt-2" style={{ width: 'calc(100% - 2rem)' }}>
+              <TabsList className="grid grid-cols-4 w-full">
                 <TabsTrigger value="text" data-testid="tab-text">
                   <Type className="h-4 w-4" />
                 </TabsTrigger>
                 <TabsTrigger value="clipart" data-testid="tab-clipart">
-                  <Image className="h-4 w-4" />
+                  <Star className="h-4 w-4" />
+                </TabsTrigger>
+                <TabsTrigger value="upload" data-testid="tab-upload">
+                  <Upload className="h-4 w-4" />
                 </TabsTrigger>
                 <TabsTrigger value="templates" data-testid="tab-templates">
                   <Layout className="h-4 w-4" />
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="text" className="p-4 pt-2 space-y-4">
+              <TabsContent value="text" className="space-y-4 mt-4">
                 <div className="space-y-2">
                   <Label>Add Text</Label>
                   <Input
                     value={newText}
                     onChange={(e) => setNewText(e.target.value)}
-                    placeholder="Enter your text..."
+                    placeholder="Enter your text"
                     data-testid="input-new-text"
                   />
+                  <Button onClick={addTextElement} className="w-full" data-testid="button-add-text">
+                    <Type className="h-4 w-4 mr-2" />
+                    Add Text
+                  </Button>
                 </div>
-                <Button className="w-full" onClick={addTextElement} data-testid="button-add-text">
-                  <Type className="h-4 w-4 mr-2" />
-                  Add Text
-                </Button>
-
-                <div className="pt-4 border-t">
+                <div className="space-y-2">
                   <Label className="text-sm text-muted-foreground">Quick Text Styles</Label>
-                  <div className="grid grid-cols-2 gap-2 mt-2">
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => {
-                        setNewText("HEADLINE");
-                        const el: DesignElement = {
-                          id: generateId(),
-                          type: "text",
-                          x: 150, y: 80,
-                          width: 200, height: 50,
-                          rotation: 0,
-                          content: "HEADLINE",
-                          fontSize: 36,
-                          fontFamily: "Impact",
-                          fontWeight: "bold",
-                          textAlign: "center",
-                          color: "#000000",
-                        };
-                        updateElements([...elements, el]);
-                        setSelectedElement(el.id);
-                      }}
-                      data-testid="button-quick-headline"
-                    >
-                      Headline
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" size="sm" onClick={() => { setNewText("TEAM NAME"); addTextElement(); }} data-testid="button-quick-team">
+                      Team Name
                     </Button>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => {
-                        const el: DesignElement = {
-                          id: generateId(),
-                          type: "text",
-                          x: 150, y: 120,
-                          width: 200, height: 30,
-                          rotation: 0,
-                          content: "Subheading",
-                          fontSize: 18,
-                          fontFamily: "Georgia",
-                          fontWeight: "normal",
-                          fontStyle: "italic",
-                          textAlign: "center",
-                          color: "#6B7280",
-                        };
-                        updateElements([...elements, el]);
-                        setSelectedElement(el.id);
-                      }}
-                      data-testid="button-quick-subheading"
-                    >
-                      Subheading
+                    <Button variant="outline" size="sm" onClick={() => { setNewText("EST. 2024"); addTextElement(); }} data-testid="button-quick-est">
+                      Established
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => { setNewText("PLAYER"); addTextElement(); }} data-testid="button-quick-player">
+                      Player Name
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => { setNewText("00"); addTextElement(); }} data-testid="button-quick-number">
+                      Number
                     </Button>
                   </div>
                 </div>
               </TabsContent>
 
-              <TabsContent value="clipart" className="p-4 pt-2 space-y-4">
+              <TabsContent value="clipart" className="space-y-4 mt-4">
                 <Input
-                  placeholder="Search clipart..."
                   value={clipartSearch}
                   onChange={(e) => setClipartSearch(e.target.value)}
+                  placeholder="Search clipart..."
                   data-testid="input-clipart-search"
                 />
                 <ScrollArea className="h-64">
-                  <div className="grid grid-cols-4 gap-2">
-                    {filteredClipart.map((item) => {
-                      const IconComponent = item.icon;
-                      return (
-                        <button
-                          key={item.id}
-                          className="p-3 border rounded-md hover-elevate active-elevate-2 flex flex-col items-center gap-1"
-                          onClick={() => addClipartElement(item)}
-                          title={item.name}
-                          data-testid={`clipart-${item.id}`}
-                        >
-                          <IconComponent className="h-6 w-6" />
-                          <span className="text-xs text-muted-foreground truncate w-full text-center">{item.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {clipartCategories.map(category => {
+                    const categoryItems = filteredClipart.filter(c => c.category === category);
+                    if (categoryItems.length === 0) return null;
+                    
+                    return (
+                      <div key={category} className="mb-4">
+                        <Label className="text-xs text-muted-foreground mb-2 block">{category}</Label>
+                        <div className="grid grid-cols-4 gap-2">
+                          {categoryItems.map(item => {
+                            const IconComp = item.icon;
+                            return (
+                              <Button
+                                key={item.id}
+                                variant="outline"
+                                size="icon"
+                                className="h-10 w-10"
+                                onClick={() => addClipartElement(item)}
+                                title={item.name}
+                                data-testid={`clipart-${item.id}`}
+                              >
+                                <IconComp className="h-5 w-5" />
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </ScrollArea>
               </TabsContent>
 
-              <TabsContent value="templates" className="p-4 pt-2 space-y-4">
-                <div className="text-sm text-muted-foreground mb-2">
-                  Start with a pre-made design
+              <TabsContent value="upload" className="space-y-4 mt-4">
+                <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                  <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Upload your own logo or image
+                  </p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                    data-testid="input-file-upload"
+                  />
+                  <Button onClick={() => fileInputRef.current?.click()} data-testid="button-upload-image">
+                    Choose File
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    PNG, JPG, SVG up to 5MB
+                  </p>
                 </div>
-                <ScrollArea className="h-64">
-                  <div className="space-y-3">
-                    {templates.map((template) => (
-                      <button
+              </TabsContent>
+
+              <TabsContent value="templates" className="space-y-4 mt-4">
+                <ScrollArea className="h-72">
+                  <div className="grid grid-cols-2 gap-2">
+                    {templates.map(template => (
+                      <Button
                         key={template.id}
-                        className="w-full p-3 border rounded-md text-left hover-elevate active-elevate-2"
+                        variant="outline"
+                        className="h-auto p-3 flex flex-col items-center gap-1"
                         onClick={() => applyTemplate(template)}
                         data-testid={`template-${template.id}`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <div className="font-medium text-sm">{template.name}</div>
-                            <div className="text-xs text-muted-foreground">{template.category}</div>
-                          </div>
-                          <Badge variant="secondary">{template.elements.length} elements</Badge>
-                        </div>
-                      </button>
+                        <span className="text-xs font-bold truncate w-full text-center">
+                          {template.preview}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {template.name}
+                        </span>
+                        <Badge variant="secondary" className="text-xs">
+                          {template.category}
+                        </Badge>
+                      </Button>
                     ))}
                   </div>
                 </ScrollArea>
               </TabsContent>
             </Tabs>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="py-3">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              Names & Numbers
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label className="text-sm">Enable personalization</Label>
+              <Switch 
+                checked={namesNumbersEnabled} 
+                onCheckedChange={setNamesNumbersEnabled}
+                data-testid="switch-names-numbers"
+              />
+            </div>
+            {namesNumbersEnabled && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-5 gap-2 text-xs text-muted-foreground">
+                  <span className="col-span-2">Name</span>
+                  <span className="col-span-2">Number</span>
+                  <span></span>
+                </div>
+                {namesNumbersList.map((item, idx) => (
+                  <div key={idx} className="grid grid-cols-5 gap-2">
+                    <Input
+                      className="col-span-2 h-8 text-sm"
+                      value={item.name}
+                      onChange={(e) => updateNamesNumbers(idx, "name", e.target.value)}
+                      placeholder="Name"
+                      data-testid={`input-name-${idx}`}
+                    />
+                    <Input
+                      className="col-span-2 h-8 text-sm"
+                      value={item.number}
+                      onChange={(e) => updateNamesNumbers(idx, "number", e.target.value)}
+                      placeholder="##"
+                      data-testid={`input-number-${idx}`}
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8"
+                      onClick={() => removeNamesNumbersRow(idx)}
+                      disabled={namesNumbersList.length === 1}
+                      data-testid={`button-remove-row-${idx}`}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+                <div className="flex gap-2">
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    onClick={addNamesNumbersRow}
+                    className="flex-1"
+                    data-testid="button-add-name-number"
+                  >
+                    Add Row
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    onClick={applyNamesNumbers}
+                    className="flex-1"
+                    disabled={!namesNumbersList.some(item => item.name.trim() || item.number.trim())}
+                    data-testid="button-apply-names-numbers"
+                  >
+                    Apply to Back
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Creates name and number elements on the back of the shirt
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
