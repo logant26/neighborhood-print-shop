@@ -64,6 +64,16 @@ Preferred communication style: Simple, everyday language.
 - **Component Examples**: Each custom component has an example file in `components/examples/`
 - **Storage Interface**: Abstract IStorage interface for data access layer (currently MemStorage, easily swappable to DB)
 
+## Recent Changes
+
+### December 23, 2025
+- Fixed OrderBuilder component to pass print locations as structured objects with location names and color counts
+- Updated wholesale order submission flow with contact form dialog and proper API integration
+- Added product seeding endpoint (`POST /api/products/seed`) to populate retail catalog with 12 sample products
+- Updated Shop page to fetch products from API with auto-seeding when catalog is empty
+- Connected custom stores creation form to backend API with proper mutation handling
+- Added loading states and toast notifications for all form submissions
+
 ## External Dependencies
 
 ### Third-Party Services
