@@ -11,6 +11,7 @@ import Home from "@/pages/home";
 import Shop from "@/pages/shop";
 import Wholesale from "@/pages/wholesale";
 import CustomStores from "@/pages/custom-stores";
+import Design from "@/pages/design";
 import About from "@/pages/about";
 import Contact from "@/pages/contact";
 import NotFound from "@/pages/not-found";
@@ -28,6 +29,7 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
         <Shop onAddToCart={onAddToCart} />
       </Route>
       <Route path="/wholesale" component={Wholesale} />
+      <Route path="/design" component={Design} />
       <Route path="/custom-stores" component={CustomStores} />
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />

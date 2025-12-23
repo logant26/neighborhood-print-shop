@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import OrderBuilder from "@/components/OrderBuilder";
 import QuoteCalculator from "@/components/QuoteCalculator";
 import Footer from "@/components/Footer";
@@ -16,7 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2 } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Loader2, Palette, ArrowRight } from "lucide-react";
 
 interface OrderData {
   garment: string;
@@ -108,10 +110,28 @@ export default function Wholesale() {
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h1 className="text-3xl md:text-4xl font-bold mb-2" data-testid="text-wholesale-title">Wholesale Custom Orders</h1>
-            <p className="text-lg text-muted-foreground">
-              Build your custom apparel order with our easy step-by-step process.
-            </p>
+            <div className="flex items-start justify-between gap-6 flex-wrap">
+              <div>
+                <h1 className="text-3xl md:text-4xl font-bold mb-2" data-testid="text-wholesale-title">Wholesale Custom Orders</h1>
+                <p className="text-lg text-muted-foreground">
+                  Build your custom apparel order with our easy step-by-step process.
+                </p>
+              </div>
+              <Link href="/design" data-testid="link-design-editor">
+                <Card className="hover-elevate cursor-pointer max-w-xs">
+                  <CardContent className="flex items-center gap-4 p-4">
+                    <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                      <Palette className="h-6 w-6 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-sm">Design Editor</div>
+                      <div className="text-xs text-muted-foreground">Create custom designs with text and clipart</div>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  </CardContent>
+                </Card>
+              </Link>
+            </div>
           </div>
         </div>
 
