@@ -294,7 +294,18 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
     queryKey: ['/api/ss-activewear/products', '5000'],
   });
 
-  const availableColors = ssProductData?.products || [];
+  const fallbackColors: SSProductColor[] = [
+    { colorName: "White", colorCode: "00", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Black", colorCode: "01", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Navy", colorCode: "02", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Red", colorCode: "03", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Royal", colorCode: "04", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Forest Green", colorCode: "05", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Maroon", colorCode: "06", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Sport Grey", colorCode: "07", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+  ];
+
+  const availableColors = ssProductData?.products?.length ? ssProductData.products : fallbackColors;
   const selectedColor = availableColors.find(c => c.colorName === selectedColorName) || availableColors[0];
   
   const getShirtImage = () => {
@@ -302,6 +313,25 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
     if (printArea === 'front') return selectedColor.colorFrontImage;
     if (printArea === 'back') return selectedColor.colorBackImage;
     return selectedColor.colorSideImage;
+  };
+  
+  const colorHexMap: Record<string, string> = {
+    "White": "#FFFFFF",
+    "Black": "#1F2937",
+    "Navy": "#1E3A5F",
+    "Red": "#DC2626",
+    "Royal": "#2563EB",
+    "Forest Green": "#166534",
+    "Maroon": "#7F1D1D",
+    "Sport Grey": "#6B7280",
+    "Orange": "#EA580C",
+    "Purple": "#7C3AED",
+    "Gold": "#CA8A04",
+    "Heliconia": "#EC4899",
+    "Carolina Blue": "#5B9BD5",
+    "Kelly Green": "#22C55E",
+    "Charcoal": "#374151",
+    "Ash Grey": "#9CA3AF",
   };
 
   const addToHistory = useCallback((newElements: DesignElement[]) => {
@@ -725,14 +755,18 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                     />
                   ) : (
                     <div 
-                      className="absolute left-1/2 -translate-x-1/2 bg-muted rounded flex items-center justify-center text-muted-foreground"
+                      className="absolute left-1/2 -translate-x-1/2 rounded-lg flex items-center justify-center"
                       style={{ 
-                        width: 480 * (zoom / 100), 
-                        height: 400 * (zoom / 100),
-                        top: -40 * (zoom / 100),
+                        width: 400 * (zoom / 100), 
+                        height: 380 * (zoom / 100),
+                        top: -30 * (zoom / 100),
+                        backgroundColor: colorHexMap[selectedColorName] || colorHexMap["White"],
+                        border: selectedColorName === "White" ? "1px solid #E5E7EB" : "none",
                       }}
                     >
-                      No image available
+                      <span className="text-xs" style={{ color: selectedColorName === "White" || selectedColorName === "Ash Grey" ? "#374151" : "#FFFFFF" }}>
+                        {selectedColorName} T-Shirt
+                      </span>
                     </div>
                   )}
                   <div
@@ -892,9 +926,7 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                           key={color.colorName}
                           className={`w-6 h-6 rounded border-2 flex-shrink-0 ${selectedColorName === color.colorName ? 'border-primary ring-2 ring-primary' : 'border-muted'}`}
                           style={{ 
-                            backgroundImage: color.colorFrontImage ? `url(${color.colorFrontImage})` : undefined,
-                            backgroundSize: 'cover',
-                            backgroundPosition: 'center',
+                            backgroundColor: colorHexMap[color.colorName] || "#CCCCCC",
                           }}
                           onClick={() => setSelectedColorName(color.colorName)}
                           title={color.colorName}

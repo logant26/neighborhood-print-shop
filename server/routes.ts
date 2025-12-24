@@ -257,18 +257,22 @@ export async function registerRoutes(
 
       const auth = Buffer.from(`${accountNumber}:${apiKey}`).toString('base64');
       
-      const response = await fetch(`${SS_ACTIVEWEAR_BASE_URL}/products/?style=${style}`, {
+      const styleQuery = style === '5000' ? 'G500' : style;
+      const response = await fetch(`${SS_ACTIVEWEAR_BASE_URL}/products?style=${styleQuery}`, {
         headers: {
           'Authorization': `Basic ${auth}`,
-          'Content-Type': 'application/json',
+          'Accept': 'application/json',
         },
       });
 
       if (!response.ok) {
+        const errorText = await response.text();
+        console.error('S&S API response:', response.status, errorText);
         throw new Error(`S&S API error: ${response.status}`);
       }
 
       const data = await response.json();
+      console.log(`S&S API returned ${Array.isArray(data) ? data.length : 0} products for style ${style}`);
       
       const colorMap = new Map<string, SSProductImage>();
       for (const product of data) {
