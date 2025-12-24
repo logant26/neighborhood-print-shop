@@ -4,6 +4,22 @@ import { storage } from "./storage";
 import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema, insertCustomStoreProductSchema } from "@shared/schema";
 import { z } from "zod";
 
+const SS_ACTIVEWEAR_BASE_URL = "https://api.ssactivewear.com/V2";
+const SS_IMAGE_BASE_URL = "https://www.ssactivewear.com/";
+
+interface SSProductImage {
+  styleID: number;
+  styleName: string;
+  colorName: string;
+  colorCode: string;
+  colorFrontImage: string;
+  colorBackImage: string;
+  colorSideImage: string;
+}
+
+let ssProductCache: Map<string, { data: SSProductImage[], timestamp: number }> = new Map();
+const CACHE_TTL = 3600000;
+
 function calculateQuote(data: z.infer<typeof quoteRequestSchema>) {
   const { garmentCost, quantity, printLocations } = data;
   
@@ -219,6 +235,63 @@ export async function registerRoutes(
       } else {
         res.status(500).json({ success: false, error: "Failed to create product" });
       }
+    }
+  });
+
+  app.get("/api/ss-activewear/products/:style", async (req, res) => {
+    try {
+      const { style } = req.params;
+      const cacheKey = `products_${style}`;
+      
+      const cached = ssProductCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+        return res.json({ success: true, products: cached.data });
+      }
+
+      const accountNumber = process.env.SS_ACTIVEWEAR_ACCOUNT_NUMBER;
+      const apiKey = process.env.SS_ACTIVEWEAR_API_KEY;
+      
+      if (!accountNumber || !apiKey) {
+        return res.status(500).json({ success: false, error: "S&S Activewear credentials not configured" });
+      }
+
+      const auth = Buffer.from(`${accountNumber}:${apiKey}`).toString('base64');
+      
+      const response = await fetch(`${SS_ACTIVEWEAR_BASE_URL}/products/?style=${style}`, {
+        headers: {
+          'Authorization': `Basic ${auth}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`S&S API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      
+      const colorMap = new Map<string, SSProductImage>();
+      for (const product of data) {
+        if (!colorMap.has(product.colorName)) {
+          colorMap.set(product.colorName, {
+            styleID: product.styleID,
+            styleName: product.styleName,
+            colorName: product.colorName,
+            colorCode: product.colorCode || '',
+            colorFrontImage: product.colorFrontImage ? `${SS_IMAGE_BASE_URL}${product.colorFrontImage}` : '',
+            colorBackImage: product.colorBackImage ? `${SS_IMAGE_BASE_URL}${product.colorBackImage}` : '',
+            colorSideImage: product.colorSideImage ? `${SS_IMAGE_BASE_URL}${product.colorSideImage}` : '',
+          });
+        }
+      }
+
+      const products = Array.from(colorMap.values());
+      ssProductCache.set(cacheKey, { data: products, timestamp: Date.now() });
+      
+      res.json({ success: true, products });
+    } catch (error) {
+      console.error('S&S Activewear API error:', error);
+      res.status(500).json({ success: false, error: "Failed to fetch products from S&S Activewear" });
     }
   });
 

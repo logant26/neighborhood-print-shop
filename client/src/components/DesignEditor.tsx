@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,12 +19,17 @@ import {
   Users, Hash, RotateCcw, FlipHorizontal, Sun, Moon,
   GraduationCap, Trophy, PartyPopper, Briefcase, Building2, Coffee,
   Dumbbell, Bike, Mountain, Waves, Plane, Utensils,
-  Gift, Cake, Baby, Dog, Cat, Leaf
+  Gift, Cake, Baby, Dog, Cat, Leaf, Loader2
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
-import shirtFront from "@assets/stock_images/gildan_5000_plain_wh_939eaf77.jpg";
-import shirtBack from "@assets/stock_images/plain_white_t-shirt__930dce62.jpg";
-import shirtSleeve from "@assets/stock_images/plain_white_t-shirt__fa78002f.jpg";
+interface SSProductColor {
+  colorName: string;
+  colorCode: string;
+  colorFrontImage: string;
+  colorBackImage: string;
+  colorSideImage: string;
+}
 
 interface DesignElement {
   id: string;
@@ -259,20 +264,6 @@ const colorPalette = [
   "#166534", "#0D9488", "#0369A1", "#4338CA", "#9333EA", "#BE185D",
 ];
 
-const shirtColors = [
-  { name: "White", value: "#FFFFFF" },
-  { name: "Black", value: "#1F2937" },
-  { name: "Navy", value: "#1E3A5F" },
-  { name: "Red", value: "#DC2626" },
-  { name: "Royal Blue", value: "#2563EB" },
-  { name: "Forest Green", value: "#166534" },
-  { name: "Maroon", value: "#7F1D1D" },
-  { name: "Gray", value: "#6B7280" },
-  { name: "Orange", value: "#EA580C" },
-  { name: "Purple", value: "#7C3AED" },
-  { name: "Gold", value: "#CA8A04" },
-  { name: "Pink", value: "#EC4899" },
-];
 
 interface DesignEditorProps {
   onDesignUpdate?: (elements: DesignElement[]) => void;
@@ -292,12 +283,26 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [printArea, setPrintArea] = useState<PrintArea>("front");
-  const [shirtColor, setShirtColor] = useState("#FFFFFF");
+  const [selectedColorName, setSelectedColorName] = useState<string>("White");
   const [showLayers, setShowLayers] = useState(true);
   const [namesNumbersEnabled, setNamesNumbersEnabled] = useState(false);
   const [namesNumbersList, setNamesNumbersList] = useState<{name: string; number: string}[]>([
     { name: "", number: "" }
   ]);
+
+  const { data: ssProductData, isLoading: isLoadingProducts } = useQuery<{ success: boolean; products: SSProductColor[] }>({
+    queryKey: ['/api/ss-activewear/products', '5000'],
+  });
+
+  const availableColors = ssProductData?.products || [];
+  const selectedColor = availableColors.find(c => c.colorName === selectedColorName) || availableColors[0];
+  
+  const getShirtImage = () => {
+    if (!selectedColor) return '';
+    if (printArea === 'front') return selectedColor.colorFrontImage;
+    if (printArea === 'back') return selectedColor.colorBackImage;
+    return selectedColor.colorSideImage;
+  };
 
   const addToHistory = useCallback((newElements: DesignElement[]) => {
     const newHistory = history.slice(0, historyIndex + 1);
@@ -696,20 +701,40 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                 onClick={() => setSelectedElement(null)}
               >
                 <div className="relative">
-                  <img 
-                    src={
-                      printArea === "front" ? shirtFront :
-                      printArea === "back" ? shirtBack :
-                      shirtSleeve
-                    }
-                    alt={`Gildan 5000 ${printArea} view`}
-                    className="absolute left-1/2 -translate-x-1/2 object-contain pointer-events-none"
-                    style={{ 
-                      width: 480 * (zoom / 100), 
-                      height: 400 * (zoom / 100),
-                      top: -40 * (zoom / 100),
-                    }}
-                  />
+                  {isLoadingProducts ? (
+                    <div 
+                      className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center"
+                      style={{ 
+                        width: 480 * (zoom / 100), 
+                        height: 400 * (zoom / 100),
+                        top: -40 * (zoom / 100),
+                      }}
+                    >
+                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : getShirtImage() ? (
+                    <img 
+                      src={getShirtImage()}
+                      alt={`Gildan 5000 ${selectedColorName} ${printArea} view`}
+                      className="absolute left-1/2 -translate-x-1/2 object-contain pointer-events-none"
+                      style={{ 
+                        width: 480 * (zoom / 100), 
+                        height: 400 * (zoom / 100),
+                        top: -40 * (zoom / 100),
+                      }}
+                    />
+                  ) : (
+                    <div 
+                      className="absolute left-1/2 -translate-x-1/2 bg-muted rounded flex items-center justify-center text-muted-foreground"
+                      style={{ 
+                        width: 480 * (zoom / 100), 
+                        height: 400 * (zoom / 100),
+                        top: -40 * (zoom / 100),
+                      }}
+                    >
+                      No image available
+                    </div>
+                  )}
                   <div
                     ref={canvasRef}
                     className="relative rounded shadow-sm border border-dashed border-gray-400/50"
@@ -857,18 +882,28 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
               </div>
               <div className="flex items-center gap-2">
                 <Label className="text-sm">Shirt Color:</Label>
-                <div className="flex gap-1">
-                  {shirtColors.slice(0, 8).map((color) => (
-                    <button
-                      key={color.value}
-                      className={`w-6 h-6 rounded border-2 ${shirtColor === color.value ? 'border-primary' : 'border-muted'}`}
-                      style={{ backgroundColor: color.value }}
-                      onClick={() => setShirtColor(color.value)}
-                      title={color.name}
-                      data-testid={`shirt-color-${color.value.replace('#', '')}`}
-                    />
-                  ))}
-                </div>
+                {isLoadingProducts ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ScrollArea className="max-w-xs">
+                    <div className="flex gap-1">
+                      {availableColors.slice(0, 12).map((color) => (
+                        <button
+                          key={color.colorName}
+                          className={`w-6 h-6 rounded border-2 flex-shrink-0 ${selectedColorName === color.colorName ? 'border-primary ring-2 ring-primary' : 'border-muted'}`}
+                          style={{ 
+                            backgroundImage: color.colorFrontImage ? `url(${color.colorFrontImage})` : undefined,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
+                          }}
+                          onClick={() => setSelectedColorName(color.colorName)}
+                          title={color.colorName}
+                          data-testid={`shirt-color-${color.colorName.replace(/\s+/g, '-').toLowerCase()}`}
+                        />
+                      ))}
+                    </div>
+                  </ScrollArea>
+                )}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -1069,20 +1104,22 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label>Color</Label>
-                <div className="flex flex-wrap gap-1">
-                  {colorPalette.map(color => (
-                    <button
-                      key={color}
-                      className={`w-6 h-6 rounded border-2 ${selectedEl.color === color ? 'border-primary' : 'border-transparent'}`}
-                      style={{ backgroundColor: color }}
-                      onClick={() => updateElement(selectedEl.id, { color })}
-                      data-testid={`color-${color.replace('#', '')}`}
-                    />
-                  ))}
+              {selectedEl.type !== "image" && (
+                <div className="space-y-2">
+                  <Label>Color</Label>
+                  <div className="flex flex-wrap gap-1">
+                    {colorPalette.map(color => (
+                      <button
+                        key={color}
+                        className={`w-6 h-6 rounded border-2 ${selectedEl.color === color ? 'border-primary' : 'border-transparent'}`}
+                        style={{ backgroundColor: color }}
+                        onClick={() => updateElement(selectedEl.id, { color })}
+                        data-testid={`color-${color.replace('#', '')}`}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
