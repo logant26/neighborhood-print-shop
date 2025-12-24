@@ -238,10 +238,10 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/ss-activewear/products/:style", async (req, res) => {
+  app.get("/api/ss-activewear/products/:styleId", async (req, res) => {
     try {
-      const { style } = req.params;
-      const cacheKey = `products_${style}`;
+      const { styleId } = req.params;
+      const cacheKey = `products_${styleId}`;
       
       const cached = ssProductCache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
@@ -257,8 +257,7 @@ export async function registerRoutes(
 
       const auth = Buffer.from(`${accountNumber}:${apiKey}`).toString('base64');
       
-      const styleQuery = style === '5000' ? 'G500' : style;
-      const response = await fetch(`${SS_ACTIVEWEAR_BASE_URL}/products?style=${styleQuery}`, {
+      const response = await fetch(`${SS_ACTIVEWEAR_BASE_URL}/products/?styleID=${styleId}`, {
         headers: {
           'Authorization': `Basic ${auth}`,
           'Accept': 'application/json',
@@ -272,7 +271,7 @@ export async function registerRoutes(
       }
 
       const data = await response.json();
-      console.log(`S&S API returned ${Array.isArray(data) ? data.length : 0} products for style ${style}`);
+      console.log(`S&S API returned ${Array.isArray(data) ? data.length : 0} products for styleID ${styleId}`);
       
       const colorMap = new Map<string, SSProductImage>();
       for (const product of data) {

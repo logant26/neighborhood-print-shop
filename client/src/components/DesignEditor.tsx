@@ -291,7 +291,7 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
   ]);
 
   const { data: ssProductData, isLoading: isLoadingProducts } = useQuery<{ success: boolean; products: SSProductColor[] }>({
-    queryKey: ['/api/ss-activewear/products', '5000'],
+    queryKey: ['/api/ss-activewear/products', '3214'],
   });
 
   const fallbackColors: SSProductColor[] = [
