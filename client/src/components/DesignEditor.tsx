@@ -26,6 +26,7 @@ import { useQuery } from "@tanstack/react-query";
 interface SSProductColor {
   colorName: string;
   colorCode: string;
+  colorHex: string;
   colorFrontImage: string;
   colorBackImage: string;
   colorSideImage: string;
@@ -295,14 +296,14 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
   });
 
   const fallbackColors: SSProductColor[] = [
-    { colorName: "White", colorCode: "00", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Black", colorCode: "01", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Navy", colorCode: "02", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Red", colorCode: "03", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Royal", colorCode: "04", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Forest Green", colorCode: "05", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Maroon", colorCode: "06", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Sport Grey", colorCode: "07", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "White", colorCode: "00", colorHex: "#FFFFFF", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Black", colorCode: "01", colorHex: "#1F2937", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Navy", colorCode: "02", colorHex: "#1E3A5F", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Red", colorCode: "03", colorHex: "#DC2626", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Royal", colorCode: "04", colorHex: "#2563EB", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Forest Green", colorCode: "05", colorHex: "#166534", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Maroon", colorCode: "06", colorHex: "#7F1D1D", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "Sport Grey", colorCode: "07", colorHex: "#6B7280", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
   ];
 
   const availableColors = ssProductData?.products?.length ? ssProductData.products : fallbackColors;
@@ -760,11 +761,11 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                         width: 400 * (zoom / 100), 
                         height: 380 * (zoom / 100),
                         top: -30 * (zoom / 100),
-                        backgroundColor: colorHexMap[selectedColorName] || colorHexMap["White"],
-                        border: selectedColorName === "White" ? "1px solid #E5E7EB" : "none",
+                        backgroundColor: selectedColor?.colorHex || "#FFFFFF",
+                        border: selectedColor?.colorHex === "#FFFFFF" ? "1px solid #E5E7EB" : "none",
                       }}
                     >
-                      <span className="text-xs" style={{ color: selectedColorName === "White" || selectedColorName === "Ash Grey" ? "#374151" : "#FFFFFF" }}>
+                      <span className="text-xs" style={{ color: (selectedColor?.colorHex === "#FFFFFF" || selectedColorName === "Ash Grey") ? "#374151" : "#FFFFFF" }}>
                         {selectedColorName} T-Shirt
                       </span>
                     </div>
@@ -926,7 +927,7 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                           key={color.colorName}
                           className={`w-6 h-6 rounded border-2 flex-shrink-0 ${selectedColorName === color.colorName ? 'border-primary ring-2 ring-primary' : 'border-muted'}`}
                           style={{ 
-                            backgroundColor: colorHexMap[color.colorName] || "#CCCCCC",
+                            backgroundColor: color.colorHex || "#CCCCCC",
                           }}
                           onClick={() => setSelectedColorName(color.colorName)}
                           title={color.colorName}

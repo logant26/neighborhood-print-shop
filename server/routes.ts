@@ -12,6 +12,7 @@ interface SSProductImage {
   styleName: string;
   colorName: string;
   colorCode: string;
+  colorHex: string;
   colorFrontImage: string;
   colorBackImage: string;
   colorSideImage: string;
@@ -281,6 +282,7 @@ export async function registerRoutes(
             styleName: product.styleName,
             colorName: product.colorName,
             colorCode: product.colorCode || '',
+            colorHex: product.color1 || '#CCCCCC',
             colorFrontImage: product.colorFrontImage ? `${SS_IMAGE_BASE_URL}${product.colorFrontImage}` : '',
             colorBackImage: product.colorBackImage ? `${SS_IMAGE_BASE_URL}${product.colorBackImage}` : '',
             colorSideImage: product.colorSideImage ? `${SS_IMAGE_BASE_URL}${product.colorSideImage}` : '',
