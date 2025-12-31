@@ -283,6 +283,9 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [isResizing, setIsResizing] = useState(false);
+  const [resizeCorner, setResizeCorner] = useState<string | null>(null);
+  const [resizeStart, setResizeStart] = useState({ x: 0, y: 0, width: 0, height: 0 });
   const [printArea, setPrintArea] = useState<PrintArea>("front");
   const [selectedColorName, setSelectedColorName] = useState<string>("White");
   const [showLayers, setShowLayers] = useState(true);
@@ -313,7 +316,9 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
     if (!selectedColor) return '';
     if (printArea === 'front') return selectedColor.colorFrontImage;
     if (printArea === 'back') return selectedColor.colorBackImage;
-    return selectedColor.colorSideImage;
+    // Use front image for sleeves since API doesn't have separate sleeve images
+    if (printArea === 'left-sleeve' || printArea === 'right-sleeve') return selectedColor.colorFrontImage;
+    return selectedColor.colorSideImage || selectedColor.colorFrontImage;
   };
   
   const colorHexMap: Record<string, string> = {
@@ -1192,9 +1197,9 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                   <Type className="h-4 w-4 mr-2" />
                   Add Text
                 </TabsTrigger>
-                <TabsTrigger value="upload" data-testid="tab-upload">
-                  <Upload className="h-4 w-4 mr-2" />
-                  Upload Design
+                <TabsTrigger value="upload" className="text-xs" data-testid="tab-upload">
+                  <Upload className="h-4 w-4 mr-1" />
+                  Upload
                 </TabsTrigger>
               </TabsList>
 
