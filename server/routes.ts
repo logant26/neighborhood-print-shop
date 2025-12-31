@@ -16,6 +16,7 @@ interface SSProductImage {
   colorFrontImage: string;
   colorBackImage: string;
   colorSideImage: string;
+  colorDirectSideImage: string;
 }
 
 let ssProductCache: Map<string, { data: SSProductImage[], timestamp: number }> = new Map();
@@ -286,6 +287,7 @@ export async function registerRoutes(
             colorFrontImage: product.colorFrontImage ? `${SS_IMAGE_BASE_URL}${product.colorFrontImage}` : '',
             colorBackImage: product.colorBackImage ? `${SS_IMAGE_BASE_URL}${product.colorBackImage}` : '',
             colorSideImage: product.colorSideImage ? `${SS_IMAGE_BASE_URL}${product.colorSideImage}` : '',
+            colorDirectSideImage: product.colorDirectSideImage ? `${SS_IMAGE_BASE_URL}${product.colorDirectSideImage}` : '',
           });
         }
       }

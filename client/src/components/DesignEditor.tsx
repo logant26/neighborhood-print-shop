@@ -30,6 +30,7 @@ interface SSProductColor {
   colorFrontImage: string;
   colorBackImage: string;
   colorSideImage: string;
+  colorDirectSideImage: string;
 }
 
 interface DesignElement {
@@ -299,14 +300,14 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
   });
 
   const fallbackColors: SSProductColor[] = [
-    { colorName: "White", colorCode: "00", colorHex: "#FFFFFF", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Black", colorCode: "01", colorHex: "#1F2937", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Navy", colorCode: "02", colorHex: "#1E3A5F", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Red", colorCode: "03", colorHex: "#DC2626", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Royal", colorCode: "04", colorHex: "#2563EB", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Forest Green", colorCode: "05", colorHex: "#166534", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Maroon", colorCode: "06", colorHex: "#7F1D1D", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
-    { colorName: "Sport Grey", colorCode: "07", colorHex: "#6B7280", colorFrontImage: "", colorBackImage: "", colorSideImage: "" },
+    { colorName: "White", colorCode: "00", colorHex: "#FFFFFF", colorFrontImage: "", colorBackImage: "", colorSideImage: "", colorDirectSideImage: "" },
+    { colorName: "Black", colorCode: "01", colorHex: "#1F2937", colorFrontImage: "", colorBackImage: "", colorSideImage: "", colorDirectSideImage: "" },
+    { colorName: "Navy", colorCode: "02", colorHex: "#1E3A5F", colorFrontImage: "", colorBackImage: "", colorSideImage: "", colorDirectSideImage: "" },
+    { colorName: "Red", colorCode: "03", colorHex: "#DC2626", colorFrontImage: "", colorBackImage: "", colorSideImage: "", colorDirectSideImage: "" },
+    { colorName: "Royal", colorCode: "04", colorHex: "#2563EB", colorFrontImage: "", colorBackImage: "", colorSideImage: "", colorDirectSideImage: "" },
+    { colorName: "Forest Green", colorCode: "05", colorHex: "#166534", colorFrontImage: "", colorBackImage: "", colorSideImage: "", colorDirectSideImage: "" },
+    { colorName: "Maroon", colorCode: "06", colorHex: "#7F1D1D", colorFrontImage: "", colorBackImage: "", colorSideImage: "", colorDirectSideImage: "" },
+    { colorName: "Sport Grey", colorCode: "07", colorHex: "#6B7280", colorFrontImage: "", colorBackImage: "", colorSideImage: "", colorDirectSideImage: "" },
   ];
 
   const availableColors = ssProductData?.products?.length ? ssProductData.products : fallbackColors;
@@ -316,8 +317,10 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
     if (!selectedColor) return '';
     if (printArea === 'front') return selectedColor.colorFrontImage;
     if (printArea === 'back') return selectedColor.colorBackImage;
-    // Use front image for sleeves since API doesn't have separate sleeve images
-    if (printArea === 'left-sleeve' || printArea === 'right-sleeve') return selectedColor.colorFrontImage;
+    // Use direct side image for sleeves (shows sleeve area better)
+    if (printArea === 'left-sleeve' || printArea === 'right-sleeve') {
+      return selectedColor.colorDirectSideImage || selectedColor.colorSideImage || selectedColor.colorFrontImage;
+    }
     return selectedColor.colorSideImage || selectedColor.colorFrontImage;
   };
   
@@ -529,12 +532,46 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent) => {
-    if (isDragging && selectedElement && canvasRef.current) {
+    if (!canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const scale = zoom / 100;
+    
+    if (isResizing && selectedElement && resizeCorner) {
       const element = elements.find(el => el.id === selectedElement);
       if (element?.locked) return;
       
-      const rect = canvasRef.current.getBoundingClientRect();
-      const scale = zoom / 100;
+      const mouseX = (e.clientX - rect.left) / scale;
+      const mouseY = (e.clientY - rect.top) / scale;
+      const deltaX = mouseX - resizeStart.x;
+      const deltaY = mouseY - resizeStart.y;
+      
+      let newWidth = resizeStart.width;
+      let newHeight = resizeStart.height;
+      
+      if (resizeCorner.includes('e')) newWidth = Math.max(30, resizeStart.width + deltaX);
+      if (resizeCorner.includes('w')) newWidth = Math.max(30, resizeStart.width - deltaX);
+      if (resizeCorner.includes('s')) newHeight = Math.max(30, resizeStart.height + deltaY);
+      if (resizeCorner.includes('n')) newHeight = Math.max(30, resizeStart.height - deltaY);
+      
+      // Maintain aspect ratio for images
+      if (element?.type === 'image') {
+        const aspectRatio = resizeStart.width / resizeStart.height;
+        if (Math.abs(deltaX) > Math.abs(deltaY)) {
+          newHeight = newWidth / aspectRatio;
+        } else {
+          newWidth = newHeight * aspectRatio;
+        }
+      }
+      
+      setElements(prev => prev.map(el => 
+        el.id === selectedElement 
+          ? { ...el, width: newWidth, height: newHeight }
+          : el
+      ));
+    } else if (isDragging && selectedElement) {
+      const element = elements.find(el => el.id === selectedElement);
+      if (element?.locked) return;
+      
       const newX = (e.clientX - rect.left) / scale - dragOffset.x;
       const newY = (e.clientY - rect.top) / scale - dragOffset.y;
       
@@ -547,10 +584,30 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
   };
 
   const handleCanvasMouseUp = () => {
-    if (isDragging) {
+    if (isDragging || isResizing) {
       setIsDragging(false);
+      setIsResizing(false);
+      setResizeCorner(null);
       addToHistory(elements);
     }
+  };
+
+  const handleResizeStart = (e: React.MouseEvent, corner: string) => {
+    e.stopPropagation();
+    const element = elements.find(el => el.id === selectedElement);
+    if (!element || element.locked || !canvasRef.current) return;
+    
+    const rect = canvasRef.current.getBoundingClientRect();
+    const scale = zoom / 100;
+    
+    setIsResizing(true);
+    setResizeCorner(corner);
+    setResizeStart({
+      x: (e.clientX - rect.left) / scale,
+      y: (e.clientY - rect.top) / scale,
+      width: element.width,
+      height: element.height,
+    });
   };
 
   const selectedEl = elements.find(el => el.id === selectedElement);
@@ -835,13 +892,37 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                                 <span className="text-xs text-center px-1 truncate w-full">{el.content}</span>
                               </div>
                             )}
+                            {selectedElement === el.id && !el.locked && (
+                              <>
+                                <div 
+                                  className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-primary border-2 border-background rounded-sm cursor-nw-resize"
+                                  onMouseDown={(e) => handleResizeStart(e, 'nw')}
+                                  data-testid={`resize-nw-${el.id}`}
+                                />
+                                <div 
+                                  className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-primary border-2 border-background rounded-sm cursor-ne-resize"
+                                  onMouseDown={(e) => handleResizeStart(e, 'ne')}
+                                  data-testid={`resize-ne-${el.id}`}
+                                />
+                                <div 
+                                  className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-primary border-2 border-background rounded-sm cursor-sw-resize"
+                                  onMouseDown={(e) => handleResizeStart(e, 'sw')}
+                                  data-testid={`resize-sw-${el.id}`}
+                                />
+                                <div 
+                                  className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-primary border-2 border-background rounded-sm cursor-se-resize"
+                                  onMouseDown={(e) => handleResizeStart(e, 'se')}
+                                  data-testid={`resize-se-${el.id}`}
+                                />
+                              </>
+                            )}
                           </div>
                         );
                       })}
                       
                       {elements.filter(el => el.printArea === printArea).length === 0 && (
                         <div className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm">
-                          Add text or upload your design
+                          Upload your design
                         </div>
                       )}
                     </div>
@@ -1190,154 +1271,36 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
 
       <div className="space-y-4">
         <Card>
-          <CardContent className="pt-4">
-            <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="grid grid-cols-2 w-full">
-                <TabsTrigger value="text" data-testid="tab-text">
-                  <Type className="h-4 w-4 mr-2" />
-                  Add Text
-                </TabsTrigger>
-                <TabsTrigger value="upload" className="text-xs" data-testid="tab-upload">
-                  <Upload className="h-4 w-4 mr-1" />
-                  Upload
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="text" className="space-y-4 mt-4">
-                <div className="space-y-2">
-                  <Label>Add Text</Label>
-                  <Input
-                    value={newText}
-                    onChange={(e) => setNewText(e.target.value)}
-                    placeholder="Enter your text"
-                    data-testid="input-new-text"
-                  />
-                  <Button onClick={addTextElement} className="w-full" data-testid="button-add-text">
-                    <Type className="h-4 w-4 mr-2" />
-                    Add Text
-                  </Button>
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-sm text-muted-foreground">Quick Text Styles</Label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button variant="outline" size="sm" onClick={() => { setNewText("TEAM NAME"); addTextElement(); }} data-testid="button-quick-team">
-                      Team Name
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => { setNewText("EST. 2024"); addTextElement(); }} data-testid="button-quick-est">
-                      Established
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => { setNewText("PLAYER"); addTextElement(); }} data-testid="button-quick-player">
-                      Player Name
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => { setNewText("00"); addTextElement(); }} data-testid="button-quick-number">
-                      Number
-                    </Button>
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="upload" className="space-y-4 mt-4">
-                <div className="border-2 border-dashed rounded-lg p-6 text-center">
-                  <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground mb-2">
-                    Upload your own logo or design
-                  </p>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".png,.jpg,.jpeg,.ai,.eps,.pdf,image/png,image/jpeg,application/pdf,application/postscript,application/illustrator"
-                    onChange={handleImageUpload}
-                    className="hidden"
-                    data-testid="input-file-upload"
-                  />
-                  <Button onClick={() => fileInputRef.current?.click()} data-testid="button-upload-image">
-                    Choose File
-                  </Button>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    PNG, JPG, AI, EPS, or PDF up to 10MB
-                  </p>
-                </div>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-
-        <Card>
           <CardHeader className="py-3">
             <CardTitle className="text-sm flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              Names & Numbers
+              <Upload className="h-4 w-4" />
+              Upload Your Design
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center justify-between">
-              <Label className="text-sm">Enable personalization</Label>
-              <Switch 
-                checked={namesNumbersEnabled} 
-                onCheckedChange={setNamesNumbersEnabled}
-                data-testid="switch-names-numbers"
+          <CardContent className="space-y-4">
+            <div className="border-2 border-dashed rounded-lg p-6 text-center">
+              <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground mb-2">
+                Upload your logo or design
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".png,.jpg,.jpeg,.ai,.eps,.pdf,image/png,image/jpeg,application/pdf,application/postscript,application/illustrator"
+                onChange={handleImageUpload}
+                className="hidden"
+                data-testid="input-file-upload"
               />
+              <Button onClick={() => fileInputRef.current?.click()} data-testid="button-upload-image">
+                Choose File
+              </Button>
+              <p className="text-xs text-muted-foreground mt-2">
+                PNG, JPG, AI, EPS, or PDF up to 10MB
+              </p>
             </div>
-            {namesNumbersEnabled && (
-              <div className="space-y-2">
-                <div className="grid grid-cols-5 gap-2 text-xs text-muted-foreground">
-                  <span className="col-span-2">Name</span>
-                  <span className="col-span-2">Number</span>
-                  <span></span>
-                </div>
-                {namesNumbersList.map((item, idx) => (
-                  <div key={idx} className="grid grid-cols-5 gap-2">
-                    <Input
-                      className="col-span-2 h-8 text-sm"
-                      value={item.name}
-                      onChange={(e) => updateNamesNumbers(idx, "name", e.target.value)}
-                      placeholder="Name"
-                      data-testid={`input-name-${idx}`}
-                    />
-                    <Input
-                      className="col-span-2 h-8 text-sm"
-                      value={item.number}
-                      onChange={(e) => updateNamesNumbers(idx, "number", e.target.value)}
-                      placeholder="##"
-                      data-testid={`input-number-${idx}`}
-                    />
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8"
-                      onClick={() => removeNamesNumbersRow(idx)}
-                      disabled={namesNumbersList.length === 1}
-                      data-testid={`button-remove-row-${idx}`}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </div>
-                ))}
-                <div className="flex gap-2">
-                  <Button 
-                    size="sm" 
-                    variant="outline" 
-                    onClick={addNamesNumbersRow}
-                    className="flex-1"
-                    data-testid="button-add-name-number"
-                  >
-                    Add Row
-                  </Button>
-                  <Button 
-                    size="sm" 
-                    onClick={applyNamesNumbers}
-                    className="flex-1"
-                    disabled={!namesNumbersList.some(item => item.name.trim() || item.number.trim())}
-                    data-testid="button-apply-names-numbers"
-                  >
-                    Apply to Back
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Creates name and number elements on the back of the shirt
-                </p>
-              </div>
-            )}
+            <p className="text-xs text-muted-foreground">
+              After uploading, click on your design to select it, then drag the corners to resize.
+            </p>
           </CardContent>
         </Card>
       </div>
