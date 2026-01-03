@@ -814,6 +814,7 @@ export default function DesignEditor({ onDesignUpdate }: DesignEditorProps) {
                         width: 480 * (zoom / 100), 
                         height: 400 * (zoom / 100),
                         top: -40 * (zoom / 100),
+                        transform: printArea === 'right-sleeve' ? 'translateX(-50%) scaleX(-1)' : 'translateX(-50%)',
                       }}
                     />
                   ) : (
