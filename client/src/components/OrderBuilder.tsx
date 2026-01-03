@@ -7,8 +7,68 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+
+const sizeCharts: Record<string, { sizes: string[]; measurements: { label: string; values: string[] }[] }> = {
+  "gildan-5000": {
+    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
+    measurements: [
+      { label: "Chest Width", values: ["18\"", "20\"", "22\"", "24\"", "26\"", "28\""] },
+      { label: "Body Length", values: ["28\"", "29\"", "30\"", "31\"", "32\"", "33\""] },
+      { label: "Sleeve Length", values: ["8\"", "8.5\"", "9\"", "9.5\"", "10\"", "10.5\""] },
+    ],
+  },
+  "next-level-3600": {
+    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
+    measurements: [
+      { label: "Chest Width", values: ["18\"", "20\"", "22\"", "24\"", "26\"", "28\""] },
+      { label: "Body Length", values: ["27\"", "28\"", "29\"", "30\"", "31\"", "32\""] },
+      { label: "Sleeve Length", values: ["7.5\"", "8\"", "8.5\"", "9\"", "9.5\"", "10\""] },
+    ],
+  },
+  "bella-3001": {
+    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
+    measurements: [
+      { label: "Chest Width", values: ["17\"", "19\"", "21\"", "23\"", "25\"", "27\""] },
+      { label: "Body Length", values: ["27\"", "28\"", "29\"", "30\"", "31\"", "32\""] },
+      { label: "Sleeve Length", values: ["8\"", "8.5\"", "9\"", "9.5\"", "10\"", "10.5\""] },
+    ],
+  },
+  "gildan-18500": {
+    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
+    measurements: [
+      { label: "Chest Width", values: ["20\"", "22\"", "24\"", "26\"", "28\"", "30\""] },
+      { label: "Body Length", values: ["27\"", "28\"", "29\"", "30\"", "31\"", "32\""] },
+      { label: "Sleeve Length", values: ["21\"", "22\"", "23\"", "24\"", "25\"", "26\""] },
+    ],
+  },
+  "champion-s700": {
+    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
+    measurements: [
+      { label: "Chest Width", values: ["21\"", "23\"", "25\"", "27\"", "29\"", "31\""] },
+      { label: "Body Length", values: ["27\"", "28\"", "29\"", "30\"", "31\"", "32\""] },
+      { label: "Sleeve Length", values: ["22\"", "23\"", "24\"", "25\"", "26\"", "27\""] },
+    ],
+  },
+  "port-k500": {
+    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
+    measurements: [
+      { label: "Chest Width", values: ["20\"", "22\"", "24\"", "26\"", "28\"", "30\""] },
+      { label: "Body Length", values: ["28\"", "29\"", "30\"", "31\"", "32\"", "33\""] },
+      { label: "Sleeve Length", values: ["10\"", "10.5\"", "11\"", "11.5\"", "12\"", "12.5\""] },
+    ],
+  },
+};
+
+const quantityBreaks = [
+  { min: 12, max: 24, discount: 0, label: "12-24 units" },
+  { min: 25, max: 49, discount: 5, label: "25-49 units" },
+  { min: 50, max: 99, discount: 10, label: "50-99 units" },
+  { min: 100, max: 249, discount: 15, label: "100-249 units" },
+  { min: 250, max: Infinity, discount: 20, label: "250+ units" },
+];
 
 interface DesignUpload {
   id: string;
@@ -153,6 +213,45 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                 ))}
               </div>
             </div>
+
+            {selectedGarment && sizeCharts[selectedGarment] && (
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="outline" className="w-full" data-testid="button-size-chart">
+                    <Ruler className="w-4 h-4 mr-2" />
+                    View Size Chart
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-lg">
+                  <DialogHeader>
+                    <DialogTitle>Size Chart - {selectedGarmentData?.name}</DialogTitle>
+                    <DialogDescription>Measurements in inches</DialogDescription>
+                  </DialogHeader>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b">
+                          <th className="py-2 px-2 text-left">Measurement</th>
+                          {sizeCharts[selectedGarment].sizes.map((size) => (
+                            <th key={size} className="py-2 px-2 text-center">{size}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sizeCharts[selectedGarment].measurements.map((row) => (
+                          <tr key={row.label} className="border-b">
+                            <td className="py-2 px-2 font-medium">{row.label}</td>
+                            {row.values.map((val, i) => (
+                              <td key={i} className="py-2 px-2 text-center text-muted-foreground">{val}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            )}
           </div>
         );
 
@@ -308,6 +407,35 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                 Minimum order quantity is 12 units. Please add more items to proceed.
               </div>
             )}
+
+            <div className="bg-muted/50 rounded-lg p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <TrendingDown className="w-4 h-4 text-primary" />
+                <span className="font-medium text-sm">Volume Discounts</span>
+              </div>
+              <div className="space-y-2">
+                {quantityBreaks.map((tier) => {
+                  const isActive = totalQuantity >= tier.min && totalQuantity <= tier.max;
+                  return (
+                    <div
+                      key={tier.label}
+                      className={`flex items-center justify-between text-sm py-1 px-2 rounded ${
+                        isActive ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground'
+                      }`}
+                      data-testid={`tier-${tier.min}`}
+                    >
+                      <span>{tier.label}</span>
+                      <span>{tier.discount > 0 ? `${tier.discount}% off` : 'Base price'}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              {totalQuantity >= 25 && (
+                <p className="text-xs text-primary mt-3">
+                  You're saving {quantityBreaks.find(t => totalQuantity >= t.min && totalQuantity <= t.max)?.discount || 0}% with your quantity!
+                </p>
+              )}
+            </div>
           </div>
         );
 
