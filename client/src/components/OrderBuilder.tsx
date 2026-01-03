@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +47,14 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
     S: 0, M: 0, L: 0, XL: 0, "2XL": 0, "3XL": 0,
   });
   const [designFile, setDesignFile] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setDesignFile(file.name);
+    }
+  };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
   const selectedGarmentData = garments.find(g => g.id === selectedGarment);
@@ -120,14 +128,19 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
             <div>
               <Label className="text-base font-medium">Upload Your Design</Label>
               <p className="text-sm text-muted-foreground mb-4">Upload your logo or artwork (PNG, JPG, AI, EPS, PDF)</p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".png,.jpg,.jpeg,.ai,.eps,.pdf,image/png,image/jpeg,application/pdf"
+                onChange={handleFileChange}
+                className="hidden"
+                data-testid="input-file-upload"
+              />
               <div
                 className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
                   designFile ? 'border-primary bg-primary/5' : 'hover:border-primary/50 hover:bg-muted/30'
                 }`}
-                onClick={() => {
-                  setDesignFile("design-uploaded.png");
-                  console.log("Design upload triggered");
-                }}
+                onClick={() => fileInputRef.current?.click()}
                 data-testid="dropzone-design"
               >
                 {designFile ? (
@@ -137,15 +150,15 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                     </div>
                     <p className="font-medium">Design Uploaded</p>
                     <p className="text-sm text-muted-foreground">{designFile}</p>
-                    <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setDesignFile(null); }}>
+                    <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setDesignFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>
                       Replace Design
                     </Button>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     <Upload className="h-12 w-12 text-muted-foreground mx-auto" />
-                    <p className="font-medium">Drag and drop your design here</p>
-                    <p className="text-sm text-muted-foreground">or click to browse files</p>
+                    <p className="font-medium">Click to upload your design</p>
+                    <p className="text-sm text-muted-foreground">PNG, JPG, AI, EPS, or PDF up to 10MB</p>
                   </div>
                 )}
               </div>
