@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 
 const sizeCharts: Record<string, { sizes: string[]; measurements: { label: string; values: string[] }[] }> = {
@@ -84,6 +84,7 @@ interface OrderBuilderProps {
     quantity: number;
     locations: { location: string; colors: number }[];
     colors: number;
+    rushOrder?: boolean;
   }) => void;
   onSubmit?: () => void;
 }
@@ -115,6 +116,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
     S: 0, M: 0, L: 0, XL: 0, "2XL": 0, "3XL": 0,
   });
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
+  const [rushOrder, setRushOrder] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -164,6 +166,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
           colors: colorCount 
         })),
         colors: colorCount,
+        rushOrder,
       });
     }
   };
@@ -436,6 +439,29 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                 </p>
               )}
             </div>
+
+            <div 
+              className={`flex items-start gap-3 p-4 rounded-lg border cursor-pointer transition-colors ${
+                rushOrder ? 'border-amber-500 bg-amber-500/5' : 'hover:bg-muted/50'
+              }`}
+              onClick={() => {
+                setRushOrder(!rushOrder);
+                setTimeout(updateQuote, 0);
+              }}
+              data-testid="toggle-rush-order"
+            >
+              <Checkbox checked={rushOrder} />
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-amber-500" />
+                  <span className="font-medium">Rush Order</span>
+                  <Badge variant="secondary" className="text-xs">+25%</Badge>
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Need it fast? Rush orders are prioritized and completed within 5-7 business days instead of the standard 10-14 days.
+                </p>
+              </div>
+            </div>
           </div>
         );
 
@@ -479,6 +505,15 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                 </div>
                 <span className="font-medium">{colorCount}</span>
               </div>
+              {rushOrder && (
+                <div className="flex items-center justify-between p-3 bg-amber-500/10 rounded-lg border border-amber-500/20">
+                  <div className="flex items-center gap-2">
+                    <Zap className="h-4 w-4 text-amber-500" />
+                    <span className="text-sm">Rush Order</span>
+                  </div>
+                  <Badge variant="secondary" className="bg-amber-500/20 text-amber-700 dark:text-amber-400">5-7 Days</Badge>
+                </div>
+              )}
             </div>
           </div>
         );
