@@ -13,6 +13,8 @@ import Wholesale from "@/pages/wholesale";
 import CustomStores from "@/pages/custom-stores";
 import About from "@/pages/about";
 import Contact from "@/pages/contact";
+import OrderTracking from "@/pages/order-tracking";
+import OrderConfirmation from "@/pages/order-confirmation";
 import NotFound from "@/pages/not-found";
 
 // todo: remove mock functionality
@@ -31,6 +33,8 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
       <Route path="/custom-stores" component={CustomStores} />
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />
+      <Route path="/track-order" component={OrderTracking} />
+      <Route path="/order-confirmation/:orderNumber" component={OrderConfirmation} />
       <Route component={NotFound} />
     </Switch>
   );

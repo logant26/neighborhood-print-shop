@@ -1,0 +1,288 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Search, Package, Clock, CheckCircle, AlertCircle, Truck, FileText } from "lucide-react";
+import type { WholesaleOrder } from "@shared/schema";
+
+const statusConfig: Record<string, { label: string; icon: any; variant: "default" | "secondary" | "destructive" | "outline" }> = {
+  quote: { label: "Quote Pending", icon: FileText, variant: "secondary" },
+  deposit_paid: { label: "Deposit Paid", icon: CheckCircle, variant: "default" },
+  paid: { label: "Fully Paid", icon: CheckCircle, variant: "default" },
+  in_production: { label: "In Production", icon: Package, variant: "default" },
+  proof_ready: { label: "Proof Ready", icon: AlertCircle, variant: "outline" },
+  proof_approved: { label: "Proof Approved", icon: CheckCircle, variant: "default" },
+  shipped: { label: "Shipped", icon: Truck, variant: "default" },
+  completed: { label: "Completed", icon: CheckCircle, variant: "default" },
+};
+
+export default function OrderTracking() {
+  const [searchNumber, setSearchNumber] = useState("");
+  const [orderNumber, setOrderNumber] = useState<string | null>(null);
+
+  const { data: orderData, isLoading, error } = useQuery<{ success: boolean; order: WholesaleOrder }>({
+    queryKey: ["/api/wholesale/orders/lookup", orderNumber],
+    enabled: !!orderNumber,
+  });
+
+  const { data: historyData } = useQuery<{ success: boolean; history: Array<{ id: string; status: string; note?: string; createdAt: string }> }>({
+    queryKey: ["/api/wholesale/orders", orderData?.order?.id, "history"],
+    enabled: !!orderData?.order?.id,
+  });
+
+  const handleSearch = () => {
+    if (searchNumber.trim()) {
+      setOrderNumber(searchNumber.trim().toUpperCase());
+    }
+  };
+
+  const order = orderData?.order;
+  const history = historyData?.history || [];
+  const status = order ? statusConfig[order.status] || statusConfig.quote : null;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container max-w-4xl mx-auto py-8 px-4">
+        <div className="text-center mb-8">
+          <h1 className="text-3xl font-bold mb-2">Track Your Order</h1>
+          <p className="text-muted-foreground">
+            Enter your order number to view status and details
+          </p>
+        </div>
+
+        <Card className="mb-8">
+          <CardContent className="pt-6">
+            <div className="flex flex-col sm:flex-row gap-4">
+              <div className="flex-1">
+                <Label htmlFor="orderNumber" className="sr-only">Order Number</Label>
+                <Input
+                  id="orderNumber"
+                  data-testid="input-order-number"
+                  placeholder="Enter order number (e.g., NPS-ABC123-XYZ)"
+                  value={searchNumber}
+                  onChange={(e) => setSearchNumber(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                />
+              </div>
+              <Button onClick={handleSearch} data-testid="button-search-order">
+                <Search className="w-4 h-4 mr-2" />
+                Search
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {isLoading && (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <div className="animate-pulse">
+                <Clock className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
+                <p className="text-muted-foreground">Searching for your order...</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {error && orderNumber && (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <AlertCircle className="w-12 h-12 mx-auto mb-4 text-destructive" />
+              <h3 className="text-lg font-semibold mb-2">Order Not Found</h3>
+              <p className="text-muted-foreground">
+                We couldn't find an order with number "{orderNumber}". Please check the number and try again.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {order && status && (
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div>
+                    <CardTitle className="text-xl" data-testid="text-order-number">
+                      Order {order.orderNumber}
+                    </CardTitle>
+                    <CardDescription>
+                      Placed on {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : "Unknown"}
+                    </CardDescription>
+                  </div>
+                  <Badge variant={status.variant} className="w-fit" data-testid="badge-order-status">
+                    <status.icon className="w-4 h-4 mr-2" />
+                    {status.label}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <h4 className="font-medium mb-3">Contact Information</h4>
+                    <div className="space-y-2 text-sm">
+                      <p><span className="text-muted-foreground">Name:</span> {order.contactName}</p>
+                      <p><span className="text-muted-foreground">Email:</span> {order.contactEmail}</p>
+                      {order.contactPhone && (
+                        <p><span className="text-muted-foreground">Phone:</span> {order.contactPhone}</p>
+                      )}
+                      {order.organizationName && (
+                        <p><span className="text-muted-foreground">Organization:</span> {order.organizationName}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <h4 className="font-medium mb-3">Order Details</h4>
+                    <div className="space-y-2 text-sm">
+                      <p><span className="text-muted-foreground">Product:</span> {order.garmentStyle}</p>
+                      <p><span className="text-muted-foreground">Color:</span> {order.garmentColor}</p>
+                      <p><span className="text-muted-foreground">Quantity:</span> {order.quantity} items</p>
+                      <p><span className="text-muted-foreground">Print Colors:</span> {order.totalPrintColors}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div>
+                  <h4 className="font-medium mb-3">Pricing</h4>
+                  <div className="bg-muted/50 rounded-lg p-4">
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <p className="text-muted-foreground">Garment Cost:</p>
+                      <p className="text-right">${parseFloat(order.garmentCost).toFixed(2)}</p>
+                      <p className="text-muted-foreground">Labor Cost:</p>
+                      <p className="text-right">${parseFloat(order.laborCost).toFixed(2)}</p>
+                      <p className="text-muted-foreground">Subtotal:</p>
+                      <p className="text-right">${parseFloat(order.subtotal).toFixed(2)}</p>
+                    </div>
+                    <Separator className="my-3" />
+                    <div className="flex justify-between font-semibold">
+                      <p>Total</p>
+                      <p data-testid="text-total-price">${parseFloat(order.totalPrice).toFixed(2)}</p>
+                    </div>
+                    <p className="text-sm text-muted-foreground text-right">
+                      ${parseFloat(order.pricePerItem).toFixed(2)} per item
+                    </p>
+                  </div>
+                </div>
+
+                {order.notes && (
+                  <>
+                    <Separator />
+                    <div>
+                      <h4 className="font-medium mb-2">Notes</h4>
+                      <p className="text-sm text-muted-foreground">{order.notes}</p>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
+            {history.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Order History</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {history.map((entry) => {
+                      const entryStatus = statusConfig[entry.status] || statusConfig.quote;
+                      return (
+                        <div key={entry.id} className="flex gap-4 items-start">
+                          <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                            <entryStatus.icon className="w-4 h-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium">{entryStatus.label}</p>
+                            {entry.note && (
+                              <p className="text-sm text-muted-foreground">{entry.note}</p>
+                            )}
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(entry.createdAt).toLocaleString()}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {(order.status === "quote" || order.status === "deposit_paid") && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Payment</CardTitle>
+                  <CardDescription>
+                    {order.status === "quote" 
+                      ? "Pay a 50% deposit to start production, or pay in full."
+                      : "Complete your remaining balance."
+                    }
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex flex-col sm:flex-row gap-4">
+                    {order.status === "quote" && (
+                      <>
+                        <Button 
+                          className="flex-1"
+                          data-testid="button-pay-deposit"
+                          onClick={async () => {
+                            const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ depositType: "deposit" }),
+                            });
+                            const data = await res.json();
+                            if (data.url) window.location.href = data.url;
+                          }}
+                        >
+                          Pay 50% Deposit (${(parseFloat(order.totalPrice) * 0.5).toFixed(2)})
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          className="flex-1"
+                          data-testid="button-pay-full"
+                          onClick={async () => {
+                            const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ depositType: "full" }),
+                            });
+                            const data = await res.json();
+                            if (data.url) window.location.href = data.url;
+                          }}
+                        >
+                          Pay Full Amount (${parseFloat(order.totalPrice).toFixed(2)})
+                        </Button>
+                      </>
+                    )}
+                    {order.status === "deposit_paid" && (
+                      <Button 
+                        className="flex-1"
+                        data-testid="button-pay-remaining"
+                        onClick={async () => {
+                          const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ depositType: "remaining" }),
+                          });
+                          const data = await res.json();
+                          if (data.url) window.location.href = data.url;
+                        }}
+                      >
+                        Pay Remaining Balance (${(parseFloat(order.totalPrice) * 0.5).toFixed(2)})
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
