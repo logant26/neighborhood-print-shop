@@ -25,6 +25,7 @@ interface OrderData {
   quantity: number;
   locations: { location: string; colors: number }[];
   colors: number;
+  rushOrder?: boolean;
 }
 
 export default function Wholesale() {
@@ -44,6 +45,7 @@ export default function Wholesale() {
     quantity: 0,
     locations: [],
     colors: 1,
+    rushOrder: false,
   });
 
   const submitQuoteMutation = useMutation({
@@ -95,6 +97,7 @@ export default function Wholesale() {
       garmentCost: quoteData.garmentCost,
       quantity: quoteData.quantity,
       printLocations,
+      rushOrder: quoteData.rushOrder,
       contactName: contactForm.name,
       contactEmail: contactForm.email,
       contactPhone: contactForm.phone || undefined,
@@ -130,6 +133,7 @@ export default function Wholesale() {
                   quantity: data.quantity,
                   locations: data.locations,
                   colors: data.colors,
+                  rushOrder: data.rushOrder,
                 })}
                 onSubmit={handleRequestQuote}
               />
@@ -141,6 +145,7 @@ export default function Wholesale() {
                 quantity={quoteData.quantity || 1}
                 printLocations={quoteData.locations.length || 1}
                 colorCount={quoteData.colors}
+                rushOrder={quoteData.rushOrder}
                 onRequestQuote={handleRequestQuote}
               />
             </div>

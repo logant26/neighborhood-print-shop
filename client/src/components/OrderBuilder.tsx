@@ -445,8 +445,21 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                 rushOrder ? 'border-amber-500 bg-amber-500/5' : 'hover:bg-muted/50'
               }`}
               onClick={() => {
-                setRushOrder(!rushOrder);
-                setTimeout(updateQuote, 0);
+                const newRushOrder = !rushOrder;
+                setRushOrder(newRushOrder);
+                if (selectedGarmentData && onQuoteUpdate) {
+                  onQuoteUpdate({
+                    garment: selectedGarmentData.name,
+                    garmentCost: selectedGarmentData.cost,
+                    quantity: totalQuantity,
+                    locations: selectedLocations.map(loc => ({ 
+                      location: printLocations.find(p => p.id === loc)?.label || loc, 
+                      colors: colorCount 
+                    })),
+                    colors: colorCount,
+                    rushOrder: newRushOrder,
+                  });
+                }
               }}
               data-testid="toggle-rush-order"
             >

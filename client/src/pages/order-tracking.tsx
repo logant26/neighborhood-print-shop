@@ -26,12 +26,31 @@ export default function OrderTracking() {
 
   const { data: orderData, isLoading, error } = useQuery<{ success: boolean; order: WholesaleOrder }>({
     queryKey: ["/api/wholesale/orders/lookup", orderNumber],
+    queryFn: async () => {
+      if (!orderNumber) return { success: false, order: null as unknown as WholesaleOrder };
+      const res = await fetch(`/api/wholesale/orders/lookup?orderNumber=${encodeURIComponent(orderNumber)}`);
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error("Order not found");
+      }
+      return data;
+    },
     enabled: !!orderNumber,
+    retry: false,
   });
 
-  const { data: historyData } = useQuery<{ success: boolean; history: Array<{ id: string; status: string; note?: string; createdAt: string }> }>({
-    queryKey: ["/api/wholesale/orders", orderData?.order?.id, "history"],
-    enabled: !!orderData?.order?.id,
+  const orderId = orderData?.order?.id;
+
+  const { data: historyData, isLoading: historyLoading } = useQuery<{ success: boolean; history: Array<{ id: string; status: string; note?: string; createdAt: string }> }>({
+    queryKey: ["/api/wholesale/orders", orderId, "history"],
+    queryFn: async () => {
+      if (!orderId) return { success: false, history: [] };
+      const res = await fetch(`/api/wholesale/orders/${orderId}/history`);
+      const data = await res.json();
+      return data;
+    },
+    enabled: !!orderId,
+    retry: false,
   });
 
   const handleSearch = () => {

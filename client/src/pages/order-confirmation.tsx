@@ -12,9 +12,19 @@ export default function OrderConfirmation() {
   const [location] = useLocation();
   const isPaymentSuccess = location.includes("payment=success");
 
-  const { data, isLoading } = useQuery<{ success: boolean; order: WholesaleOrder }>({
+  const { data, isLoading } = useQuery<{ success: boolean; order: WholesaleOrder } | null>({
     queryKey: ["/api/wholesale/orders/lookup", orderNumber],
+    queryFn: async () => {
+      if (!orderNumber) return null;
+      const res = await fetch(`/api/wholesale/orders/lookup?orderNumber=${encodeURIComponent(orderNumber)}`);
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        return null;
+      }
+      return result;
+    },
     enabled: !!orderNumber,
+    retry: false,
   });
 
   const order = data?.order;
@@ -90,7 +100,7 @@ export default function OrderConfirmation() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
                 <p className="text-muted-foreground">Product</p>
                 <p className="font-medium">{order.garmentStyle}</p>

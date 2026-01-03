@@ -1,7 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Calculator, FileText } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Calculator, FileText, Zap } from "lucide-react";
 
 interface QuoteCalculatorProps {
   garmentName: string;
@@ -12,6 +13,7 @@ interface QuoteCalculatorProps {
   laborRate?: number;
   setupFee?: number;
   profitMargin?: number;
+  rushOrder?: boolean;
   onRequestQuote?: () => void;
 }
 
@@ -24,6 +26,7 @@ export default function QuoteCalculator({
   laborRate = 2.5,
   setupFee = 25,
   profitMargin = 0.35,
+  rushOrder = false,
   onRequestQuote,
 }: QuoteCalculatorProps) {
   // Calculate costs
@@ -35,7 +38,11 @@ export default function QuoteCalculator({
   
   const subtotal = garmentTotal + colorCharge + locationCharge + laborTotal + setupTotal;
   const marginAmount = subtotal * profitMargin;
-  const total = subtotal + marginAmount;
+  const baseTotal = subtotal + marginAmount;
+  
+  // Apply rush order premium (25%)
+  const rushFee = rushOrder ? baseTotal * 0.25 : 0;
+  const total = baseTotal + rushFee;
   const pricePerUnit = total / quantity;
 
   // Quantity break pricing (example)
@@ -97,8 +104,17 @@ export default function QuoteCalculator({
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span>Subtotal</span>
-            <span>${total.toFixed(2)}</span>
+            <span>${baseTotal.toFixed(2)}</span>
           </div>
+          {rushOrder && (
+            <div className="flex justify-between text-amber-600 dark:text-amber-400">
+              <span className="flex items-center gap-1">
+                <Zap className="h-3 w-3" />
+                Rush fee (25%)
+              </span>
+              <span>+${rushFee.toFixed(2)}</span>
+            </div>
+          )}
           {discount > 0 && (
             <div className="flex justify-between text-green-600">
               <span>Quantity discount ({(discount * 100).toFixed(0)}%)</span>

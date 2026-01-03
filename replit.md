@@ -66,6 +66,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### January 3, 2026
+- Added order tracking page (`/track-order`) with order lookup by order number
+- Added order confirmation page (`/order-confirmation/:orderNumber`) showing order details after checkout
+- Added size chart functionality in OrderBuilder with measurements for all garment types (dialog display)
+- Added quantity break pricing display showing volume discounts (5% at 25+, 10% at 50+, 15% at 100+, 20% at 250+)
+- Added rush order option with 25% premium pricing and 5-7 day turnaround
+- Created email notification service templates (`server/emailService.ts`) for order updates
+- Added "Track Order" link to navigation
+- Fixed rush order pricing integration with QuoteCalculator
+
 ### December 23, 2025
 - Fixed OrderBuilder component to pass print locations as structured objects with location names and color counts
 - Updated wholesale order submission flow with contact form dialog and proper API integration
