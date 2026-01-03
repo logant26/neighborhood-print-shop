@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema, insertCustomStoreProductSchema } from "@shared/schema";
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
 function generateOrderNumber(): string {
   const prefix = "NPS";
@@ -342,6 +343,74 @@ export async function registerRoutes(
       res.json({ success: true, history });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to fetch order history" });
+    }
+  });
+
+  app.get("/api/stripe/config", async (req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ success: true, publishableKey });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to get Stripe config" });
+    }
+  });
+
+  app.post("/api/wholesale/orders/:id/checkout", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+
+      const { depositType } = req.body;
+      const totalPrice = parseFloat(order.totalPrice);
+      
+      let amount: number;
+      let description: string;
+      
+      if (depositType === "full") {
+        amount = Math.round(totalPrice * 100);
+        description = `Full payment for Order ${order.orderNumber}`;
+      } else {
+        amount = Math.round(totalPrice * 0.5 * 100);
+        description = `50% deposit for Order ${order.orderNumber}`;
+      }
+
+      const stripe = await getUncachableStripeClient();
+      
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [{
+          price_data: {
+            currency: 'usd',
+            product_data: {
+              name: description,
+              description: `${order.garmentStyle} - ${order.garmentColor} - Qty: ${order.quantity}`,
+            },
+            unit_amount: amount,
+          },
+          quantity: 1,
+        }],
+        mode: 'payment',
+        success_url: `${req.protocol}://${req.get('host')}/order-confirmation/${order.orderNumber}?payment=success`,
+        cancel_url: `${req.protocol}://${req.get('host')}/wholesale?payment=cancelled`,
+        metadata: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          depositType,
+        },
+      });
+
+      if (depositType === "full") {
+        await storage.updateOrderStatus(order.id, "paid", "Full payment received");
+      } else {
+        await storage.updateOrderStatus(order.id, "deposit_paid", "50% deposit received");
+      }
+
+      res.json({ success: true, url: session.url });
+    } catch (error) {
+      console.error('Checkout error:', error);
+      res.status(500).json({ success: false, error: "Failed to create checkout session" });
     }
   });
 
