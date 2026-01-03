@@ -7,13 +7,16 @@ import {
   type InsertCustomStore,
   type CustomStoreProduct,
   type InsertCustomStoreProduct,
+  type OrderStatusHistory,
+  type InsertOrderStatusHistory,
   retailProducts,
   wholesaleOrders,
   customStores,
   customStoreProducts,
+  orderStatusHistory,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   getRetailProducts(): Promise<RetailProduct[]>;
@@ -22,8 +25,11 @@ export interface IStorage {
   
   getWholesaleOrders(): Promise<WholesaleOrder[]>;
   getWholesaleOrder(id: string): Promise<WholesaleOrder | undefined>;
+  getWholesaleOrderByNumber(orderNumber: string): Promise<WholesaleOrder | undefined>;
   createWholesaleOrder(order: InsertWholesaleOrder): Promise<WholesaleOrder>;
   updateWholesaleOrderStatus(id: string, status: string): Promise<WholesaleOrder | undefined>;
+  updateOrderStatus(id: string, status: string, note?: string): Promise<WholesaleOrder | undefined>;
+  getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]>;
   
   getCustomStores(): Promise<CustomStore[]>;
   getCustomStore(id: string): Promise<CustomStore | undefined>;
@@ -69,6 +75,35 @@ export class DatabaseStorage implements IStorage {
       .where(eq(wholesaleOrders.id, id))
       .returning();
     return updated;
+  }
+
+  async getWholesaleOrderByNumber(orderNumber: string): Promise<WholesaleOrder | undefined> {
+    const [order] = await db.select().from(wholesaleOrders).where(eq(wholesaleOrders.orderNumber, orderNumber));
+    return order;
+  }
+
+  async updateOrderStatus(id: string, status: string, note?: string): Promise<WholesaleOrder | undefined> {
+    const [updated] = await db.update(wholesaleOrders)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(wholesaleOrders.id, id))
+      .returning();
+    
+    if (updated) {
+      await db.insert(orderStatusHistory).values({
+        orderId: id,
+        status,
+        note,
+      });
+    }
+    
+    return updated;
+  }
+
+  async getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]> {
+    return db.select()
+      .from(orderStatusHistory)
+      .where(eq(orderStatusHistory.orderId, orderId))
+      .orderBy(desc(orderStatusHistory.createdAt));
   }
 
   async getCustomStores(): Promise<CustomStore[]> {

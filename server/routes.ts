@@ -3,6 +3,14 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema, insertCustomStoreProductSchema } from "@shared/schema";
 import { z } from "zod";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+
+function generateOrderNumber(): string {
+  const prefix = "NPS";
+  const timestamp = Date.now().toString(36).toUpperCase();
+  const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+  return `${prefix}-${timestamp}-${random}`;
+}
 
 const SS_ACTIVEWEAR_BASE_URL = "https://api.ssactivewear.com/V2";
 const SS_IMAGE_BASE_URL = "https://www.ssactivewear.com/";
@@ -70,6 +78,7 @@ export async function registerRoutes(
       const quote = calculateQuote(data);
       
       const order = await storage.createWholesaleOrder({
+        orderNumber: generateOrderNumber(),
         contactName: data.contactName,
         contactEmail: data.contactEmail,
         contactPhone: data.contactPhone,
@@ -301,6 +310,42 @@ export async function registerRoutes(
       res.status(500).json({ success: false, error: "Failed to fetch products from S&S Activewear" });
     }
   });
+
+  app.get("/api/wholesale/orders/lookup/:orderNumber", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrderByNumber(req.params.orderNumber);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+      res.json({ success: true, order });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch order" });
+    }
+  });
+
+  app.patch("/api/wholesale/orders/:id/status", async (req, res) => {
+    try {
+      const { status, note } = req.body;
+      const order = await storage.updateOrderStatus(req.params.id, status, note);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+      res.json({ success: true, order });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update order status" });
+    }
+  });
+
+  app.get("/api/wholesale/orders/:id/history", async (req, res) => {
+    try {
+      const history = await storage.getOrderStatusHistory(req.params.id);
+      res.json({ success: true, history });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch order history" });
+    }
+  });
+
+  registerObjectStorageRoutes(app);
 
   return httpServer;
 }

@@ -1,9 +1,12 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, boolean, timestamp, jsonb, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 export { users, sessions } from "./models/auth";
+
+export const orderStatusEnum = ["quote", "pending_proof", "proof_sent", "proof_approved", "in_production", "shipped", "delivered", "cancelled"] as const;
+export type OrderStatus = typeof orderStatusEnum[number];
 
 export const retailProducts = pgTable("retail_products", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -29,6 +32,7 @@ export type RetailProduct = typeof retailProducts.$inferSelect;
 
 export const wholesaleOrders = pgTable("wholesale_orders", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderNumber: text("order_number").notNull().unique(),
   userId: varchar("user_id"),
   contactName: text("contact_name").notNull(),
   contactEmail: text("contact_email").notNull(),
@@ -39,6 +43,7 @@ export const wholesaleOrders = pgTable("wholesale_orders", {
   garmentColor: text("garment_color").notNull(),
   garmentCost: decimal("garment_cost", { precision: 10, scale: 2 }).notNull(),
   quantity: integer("quantity").notNull(),
+  sizeBreakdown: jsonb("size_breakdown"),
   printLocations: jsonb("print_locations").notNull(),
   totalPrintColors: integer("total_print_colors").notNull(),
   laborCost: decimal("labor_cost", { precision: 10, scale: 2 }).notNull(),
@@ -46,6 +51,14 @@ export const wholesaleOrders = pgTable("wholesale_orders", {
   profitMargin: decimal("profit_margin", { precision: 5, scale: 2 }).notNull().default("35.00"),
   totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull(),
   pricePerItem: decimal("price_per_item", { precision: 10, scale: 2 }).notNull(),
+  isRushOrder: boolean("is_rush_order").default(false),
+  rushFee: decimal("rush_fee", { precision: 10, scale: 2 }),
+  depositAmount: decimal("deposit_amount", { precision: 10, scale: 2 }),
+  depositPaid: boolean("deposit_paid").default(false),
+  proofUrl: text("proof_url"),
+  proofApprovedAt: timestamp("proof_approved_at"),
+  trackingNumber: text("tracking_number"),
+  estimatedDelivery: timestamp("estimated_delivery"),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -58,6 +71,37 @@ export const insertWholesaleOrderSchema = createInsertSchema(wholesaleOrders).om
 });
 export type InsertWholesaleOrder = z.infer<typeof insertWholesaleOrderSchema>;
 export type WholesaleOrder = typeof wholesaleOrders.$inferSelect;
+
+export const orderDesignFiles = pgTable("order_design_files", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull(),
+  fileName: text("file_name").notNull(),
+  objectPath: text("object_path").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertOrderDesignFileSchema = createInsertSchema(orderDesignFiles).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertOrderDesignFile = z.infer<typeof insertOrderDesignFileSchema>;
+export type OrderDesignFile = typeof orderDesignFiles.$inferSelect;
+
+export const orderStatusHistory = pgTable("order_status_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull(),
+  status: text("status").notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHistory).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertOrderStatusHistory = z.infer<typeof insertOrderStatusHistorySchema>;
+export type OrderStatusHistory = typeof orderStatusHistory.$inferSelect;
 
 export const customStores = pgTable("custom_stores", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
