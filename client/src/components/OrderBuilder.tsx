@@ -7,7 +7,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+
+interface DesignUpload {
+  id: string;
+  fileName: string;
+  previewUrl: string | null;
+  notes: string;
+}
 
 interface OrderBuilderProps {
   onQuoteUpdate?: (data: {
@@ -46,14 +54,40 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   const [quantities, setQuantities] = useState<Record<string, number>>({
     S: 0, M: 0, L: 0, XL: 0, "2XL": 0, "3XL": 0,
   });
-  const [designFile, setDesignFile] = useState<string | null>(null);
+  const [designs, setDesigns] = useState<DesignUpload[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setDesignFile(file.name);
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      const newDesigns: DesignUpload[] = [];
+      Array.from(files).forEach(file => {
+        const isImage = file.type.startsWith('image/');
+        const previewUrl = isImage ? URL.createObjectURL(file) : null;
+        newDesigns.push({
+          id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          fileName: file.name,
+          previewUrl,
+          notes: '',
+        });
+      });
+      setDesigns(prev => [...prev, ...newDesigns]);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const removeDesign = (id: string) => {
+    setDesigns(prev => {
+      const design = prev.find(d => d.id === id);
+      if (design?.previewUrl) {
+        URL.revokeObjectURL(design.previewUrl);
+      }
+      return prev.filter(d => d.id !== id);
+    });
+  };
+
+  const updateDesignNotes = (id: string, notes: string) => {
+    setDesigns(prev => prev.map(d => d.id === id ? { ...d, notes } : d));
   };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
@@ -126,43 +160,72 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
         return (
           <div className="space-y-6">
             <div>
-              <Label className="text-base font-medium">Upload Your Design</Label>
-              <p className="text-sm text-muted-foreground mb-4">Upload your logo or artwork (PNG, JPG, AI, EPS, PDF)</p>
+              <Label className="text-base font-medium">Upload Your Designs</Label>
+              <p className="text-sm text-muted-foreground mb-4">Upload your logo or artwork files (PNG, JPG, AI, EPS, PDF)</p>
               <input
                 ref={fileInputRef}
                 type="file"
                 accept=".png,.jpg,.jpeg,.ai,.eps,.pdf,image/png,image/jpeg,application/pdf"
                 onChange={handleFileChange}
+                multiple
                 className="hidden"
                 data-testid="input-file-upload"
               />
               <div
-                className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
-                  designFile ? 'border-primary bg-primary/5' : 'hover:border-primary/50 hover:bg-muted/30'
-                }`}
+                className="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors hover:border-primary/50 hover:bg-muted/30"
                 onClick={() => fileInputRef.current?.click()}
                 data-testid="dropzone-design"
               >
-                {designFile ? (
-                  <div className="space-y-2">
-                    <div className="h-16 w-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
-                      <Check className="h-8 w-8 text-primary" />
-                    </div>
-                    <p className="font-medium">Design Uploaded</p>
-                    <p className="text-sm text-muted-foreground">{designFile}</p>
-                    <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setDesignFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}>
-                      Replace Design
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <Upload className="h-12 w-12 text-muted-foreground mx-auto" />
-                    <p className="font-medium">Click to upload your design</p>
-                    <p className="text-sm text-muted-foreground">PNG, JPG, AI, EPS, or PDF up to 10MB</p>
-                  </div>
-                )}
+                <Upload className="h-10 w-10 text-muted-foreground mx-auto mb-2" />
+                <p className="font-medium">Click to upload designs</p>
+                <p className="text-sm text-muted-foreground">PNG, JPG, AI, EPS, or PDF up to 10MB each</p>
               </div>
             </div>
+
+            {designs.length > 0 && (
+              <div className="space-y-4">
+                <Label className="text-base font-medium">Uploaded Designs ({designs.length})</Label>
+                {designs.map((design, index) => (
+                  <div key={design.id} className="border rounded-lg p-4 space-y-3" data-testid={`design-item-${index}`}>
+                    <div className="flex items-start gap-4">
+                      <div className="h-20 w-20 bg-muted rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+                        {design.previewUrl ? (
+                          <img 
+                            src={design.previewUrl} 
+                            alt={design.fileName}
+                            className="h-full w-full object-contain"
+                          />
+                        ) : (
+                          <Image className="h-8 w-8 text-muted-foreground" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-medium text-sm truncate">{design.fileName}</p>
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            onClick={() => removeDesign(design.id)}
+                            data-testid={`button-remove-design-${index}`}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <Textarea
+                          placeholder="Add notes about placement, colors, or special instructions..."
+                          value={design.notes}
+                          onChange={(e) => updateDesignNotes(design.id, e.target.value)}
+                          className="mt-2 text-sm"
+                          rows={2}
+                          data-testid={`input-design-notes-${index}`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="bg-muted/50 rounded-lg p-4">
               <p className="text-sm font-medium mb-2">Need help with your design?</p>
               <p className="text-sm text-muted-foreground">Our design team can help you create or refine your artwork at no extra cost.</p>
