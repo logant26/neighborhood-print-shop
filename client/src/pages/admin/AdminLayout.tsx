@@ -26,6 +26,10 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import AdminDashboard from "./AdminDashboard";
 import AdminOrders from "./AdminOrders";
+import AdminArtwork from "./AdminArtwork";
+import AdminCalendar from "./AdminCalendar";
+import AdminMessages from "./AdminMessages";
+import AdminAnalytics from "./AdminAnalytics";
 
 interface AdminUser {
   id: string;
@@ -51,17 +55,6 @@ const navItems = [
   { title: "Messages", url: "/admin/messages", icon: Mail },
   { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
 ];
-
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <div className="flex flex-1 items-center justify-center p-8">
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
-        <p className="mt-2 text-muted-foreground">Coming soon</p>
-      </div>
-    </div>
-  );
-}
 
 function AdminSidebar({ user }: { user?: AdminUser }) {
   const [location] = useLocation();
@@ -192,18 +185,10 @@ export default function AdminLayout() {
             <Switch>
               <Route path="/admin" component={AdminDashboard} />
               <Route path="/admin/orders" component={AdminOrders} />
-              <Route path="/admin/artwork">
-                <PlaceholderPage title="Artwork Management" />
-              </Route>
-              <Route path="/admin/calendar">
-                <PlaceholderPage title="Production Calendar" />
-              </Route>
-              <Route path="/admin/messages">
-                <PlaceholderPage title="Customer Messages" />
-              </Route>
-              <Route path="/admin/analytics">
-                <PlaceholderPage title="Analytics" />
-              </Route>
+              <Route path="/admin/artwork" component={AdminArtwork} />
+              <Route path="/admin/calendar" component={AdminCalendar} />
+              <Route path="/admin/messages" component={AdminMessages} />
+              <Route path="/admin/analytics" component={AdminAnalytics} />
             </Switch>
           </main>
         </div>
