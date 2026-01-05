@@ -161,6 +161,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   });
 
   // Category popularity ranking (most popular first)
+  // Row 1: T-Shirts, Hoodies, Long Sleeves, Sweatshirts, Tank Tops, Polos
+  // Row 2: Youth, Hats, Jackets, Pants, Bags, Other
   const categoryPopularity: Record<string, number> = {
     "t-shirts": 1,
     "hoodies": 2,
@@ -168,12 +170,11 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
     "sweatshirts": 4,
     "tank-tops": 5,
     "polos": 6,
-    "hats": 7,
-    "jackets": 8,
-    "shorts": 9,
+    "youth": 7,
+    "hats": 8,
+    "jackets": 9,
     "pants": 10,
     "bags": 11,
-    "youth": 12,
     "other": 99,
   };
   
