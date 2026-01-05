@@ -87,6 +87,28 @@ const getCategoryIcon = (slug: string): IconType => {
   return categoryIcons[slug] || GiTShirt;
 };
 
+// Customer-friendly category descriptions
+const categoryDescriptions: Record<string, string> = {
+  "t-shirts": "Classic T-Shirt",
+  "long-sleeves": "Long Sleeve Shirt",
+  "tank-tops": "Tank Top",
+  "hoodies": "Hooded Sweatshirt",
+  "sweatshirts": "Crewneck Sweatshirt",
+  "pants": "Pants",
+  "shorts": "Athletic Shorts",
+  "jackets": "Jacket",
+  "bags": "Tote Bag",
+  "hats": "Cap",
+  "youth": "Youth Apparel",
+  "polos": "Polo Shirt",
+  "activewear": "Performance Wear",
+  "other": "Apparel",
+};
+
+const getProductSubtitle = (categorySlug: string): string => {
+  return categoryDescriptions[categorySlug] || "Apparel";
+};
+
 const quantityBreaks = [
   { min: 12, max: 24, discount: 0, label: "12-24 units" },
   { min: 25, max: 49, discount: 5, label: "25-49 units" },
@@ -474,12 +496,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-medium">{product.brandName} {product.styleName || ''}</div>
-                        <div className="text-sm text-muted-foreground truncate">
-                          {product.description 
-                            ? (product.description.length > 50 
-                                ? product.description.substring(0, 50) + '...' 
-                                : product.description)
-                            : product.brandName + ' apparel'}
+                        <div className="text-sm text-muted-foreground">
+                          {getProductSubtitle(categories.find(c => c.id === selectedCategory)?.slug || '')}
                         </div>
                       </div>
                       <div className="text-right">
