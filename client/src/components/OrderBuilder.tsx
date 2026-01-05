@@ -474,7 +474,13 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-medium">{product.brandName} {product.styleName || ''}</div>
-                        <div className="text-sm text-muted-foreground">Style #{product.styleName || product.styleNumber}</div>
+                        <div className="text-sm text-muted-foreground truncate">
+                          {product.description 
+                            ? (product.description.length > 50 
+                                ? product.description.substring(0, 50) + '...' 
+                                : product.description)
+                            : product.brandName + ' apparel'}
+                        </div>
                       </div>
                       <div className="text-right">
                         <div className="font-semibold">${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}</div>
