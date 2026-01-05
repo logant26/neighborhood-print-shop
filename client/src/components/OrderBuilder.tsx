@@ -308,7 +308,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       }}
                       data-testid={`category-${category.slug}`}
                     >
-                      <img src={getCategoryCustomImage(category.slug)} alt={category.name} className="h-6 w-6 mb-2 dark:invert" />
+                      <img src={getCategoryCustomImage(category.slug)} alt={category.name} className="h-6 w-6 mb-2 object-contain dark:invert" />
                       <span className="text-sm font-medium text-center">{category.name}</span>
                     </div>
                   ))}
