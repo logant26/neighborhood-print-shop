@@ -180,8 +180,9 @@ const CATEGORY_MAPPING: Record<string, { name: string; slug: string; icon: strin
   },
 };
 
-function categorizeProduct(styleName: string, brandName: string): string {
-  const searchText = ` ${styleName} ${brandName} `.toLowerCase();
+function categorizeProduct(styleName: string, brandName: string, description?: string): string {
+  // Include description in search since styleName is often just a product code
+  const searchText = ` ${styleName} ${brandName} ${description || ""} `.toLowerCase();
   
   // Check categories in priority order - more specific first
   // Youth detection first (can be youth t-shirts, youth hoodies, etc.)
@@ -338,7 +339,8 @@ export async function syncSSCatalog(options?: {
     
     for (const style of stylesToProcess) {
       try {
-        const categorySlug = categorizeProduct(style.styleName, style.brandName);
+        // Use title + description for categorization since styleName is just a product code
+        const categorySlug = categorizeProduct(style.title || style.styleName, style.brandName, style.description);
         
         if (options?.categoryFilter && !options.categoryFilter.includes(categorySlug)) {
           continue;
@@ -443,7 +445,8 @@ export async function recategorizeProducts(): Promise<{ updated: number; errors:
     
     for (const product of products) {
       try {
-        const newCategorySlug = categorizeProduct(product.styleName || "", product.brandName || "");
+        // Use description for categorization since styleName is often just a product code
+        const newCategorySlug = categorizeProduct(product.styleName || "", product.brandName || "", product.description || "");
         const newCategoryId = categoryMap.get(newCategorySlug) || categoryMap.get("other")!;
         
         if (product.categoryId !== newCategoryId && newCategoryId) {
