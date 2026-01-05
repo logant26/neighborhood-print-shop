@@ -954,6 +954,21 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Trigger inventory sync from S&S Activewear
+  app.post("/api/admin/catalog/sync-inventory", requireAdmin, async (req, res) => {
+    try {
+      const { syncInventory } = await import('../scripts/daily-inventory-sync');
+      const stats = await syncInventory();
+      res.json({ 
+        success: true, 
+        message: "Inventory sync completed",
+        stats 
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message || "Failed to sync inventory" });
+    }
+  });
+
   // ============ RETAIL PRODUCTS (Admin-added products for shop) ============
 
   // Get all retail products (public)

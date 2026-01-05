@@ -700,7 +700,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
                 {Object.entries(quantities).map(([size, qty]) => {
                   const sizeStock = sizeInventory[size];
-                  const isOutOfStock = sizeStock && !sizeStock.isAvailable;
+                  // If no variant exists for this size/color combo, or inventory is 0, it's out of stock
+                  const hasVariantData = Object.keys(sizeInventory).length > 0;
+                  const isOutOfStock = hasVariantData && (!sizeStock || !sizeStock.isAvailable || sizeStock.inventory === 0);
                   const stockLevel = sizeStock?.inventory || 0;
                   const isLowStock = stockLevel > 0 && stockLevel < 50;
                   
