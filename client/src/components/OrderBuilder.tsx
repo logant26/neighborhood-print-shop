@@ -1,65 +1,47 @@
 import { useState, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
-const sizeCharts: Record<string, { sizes: string[]; measurements: { label: string; values: string[] }[] }> = {
-  "gildan-5000": {
-    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
-    measurements: [
-      { label: "Chest Width", values: ["18\"", "20\"", "22\"", "24\"", "26\"", "28\""] },
-      { label: "Body Length", values: ["28\"", "29\"", "30\"", "31\"", "32\"", "33\""] },
-      { label: "Sleeve Length", values: ["8\"", "8.5\"", "9\"", "9.5\"", "10\"", "10.5\""] },
-    ],
-  },
-  "next-level-3600": {
-    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
-    measurements: [
-      { label: "Chest Width", values: ["18\"", "20\"", "22\"", "24\"", "26\"", "28\""] },
-      { label: "Body Length", values: ["27\"", "28\"", "29\"", "30\"", "31\"", "32\""] },
-      { label: "Sleeve Length", values: ["7.5\"", "8\"", "8.5\"", "9\"", "9.5\"", "10\""] },
-    ],
-  },
-  "bella-3001": {
-    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
-    measurements: [
-      { label: "Chest Width", values: ["17\"", "19\"", "21\"", "23\"", "25\"", "27\""] },
-      { label: "Body Length", values: ["27\"", "28\"", "29\"", "30\"", "31\"", "32\""] },
-      { label: "Sleeve Length", values: ["8\"", "8.5\"", "9\"", "9.5\"", "10\"", "10.5\""] },
-    ],
-  },
-  "gildan-18500": {
-    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
-    measurements: [
-      { label: "Chest Width", values: ["20\"", "22\"", "24\"", "26\"", "28\"", "30\""] },
-      { label: "Body Length", values: ["27\"", "28\"", "29\"", "30\"", "31\"", "32\""] },
-      { label: "Sleeve Length", values: ["21\"", "22\"", "23\"", "24\"", "25\"", "26\""] },
-    ],
-  },
-  "champion-s700": {
-    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
-    measurements: [
-      { label: "Chest Width", values: ["21\"", "23\"", "25\"", "27\"", "29\"", "31\""] },
-      { label: "Body Length", values: ["27\"", "28\"", "29\"", "30\"", "31\"", "32\""] },
-      { label: "Sleeve Length", values: ["22\"", "23\"", "24\"", "25\"", "26\"", "27\""] },
-    ],
-  },
-  "port-k500": {
-    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
-    measurements: [
-      { label: "Chest Width", values: ["20\"", "22\"", "24\"", "26\"", "28\"", "30\""] },
-      { label: "Body Length", values: ["28\"", "29\"", "30\"", "31\"", "32\"", "33\""] },
-      { label: "Sleeve Length", values: ["10\"", "10.5\"", "11\"", "11.5\"", "12\"", "12.5\""] },
-    ],
-  },
+interface CategoriesResponse {
+  success: boolean;
+  categories: ProductCategory[];
+}
+
+interface ProductsResponse {
+  success: boolean;
+  products: SupplierProduct[];
+}
+
+interface ProductDetailResponse {
+  success: boolean;
+  product: SupplierProduct;
+  variants: SupplierVariant[];
+}
+
+const categoryIcons: Record<string, string> = {
+  "t-shirts": "Shirt",
+  "long-sleeves": "Shirt",
+  "tank-tops": "Shirt",
+  "hoodies": "Shirt",
+  "sweatshirts": "Shirt",
+  "pants": "Shirt",
+  "shorts": "Shirt",
+  "jackets": "Shirt",
+  "bags": "ShoppingBag",
+  "hats": "HardHat",
+  "youth": "Baby",
+  "polos": "Shirt",
 };
 
 const quantityBreaks = [
@@ -89,15 +71,6 @@ interface OrderBuilderProps {
   onSubmit?: () => void;
 }
 
-const garments = [
-  { id: "gildan-5000", name: "Gildan Heavy Cotton Tee", cost: 4.50, category: "T-Shirts" },
-  { id: "next-level-3600", name: "Next Level Cotton Crew", cost: 5.75, category: "T-Shirts" },
-  { id: "bella-3001", name: "Bella+Canvas Unisex Jersey", cost: 6.25, category: "T-Shirts" },
-  { id: "gildan-18500", name: "Gildan Heavy Blend Hoodie", cost: 14.50, category: "Hoodies" },
-  { id: "champion-s700", name: "Champion Powerblend Hoodie", cost: 22.00, category: "Hoodies" },
-  { id: "port-k500", name: "Port Authority Silk Touch Polo", cost: 12.00, category: "Polos" },
-];
-
 const printLocations = [
   { id: "front-center", label: "Front Center" },
   { id: "back-center", label: "Back Center" },
@@ -109,7 +82,9 @@ const printLocations = [
 
 export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderProps) {
   const [step, setStep] = useState(1);
-  const [selectedGarment, setSelectedGarment] = useState<string>("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("");
+  const [selectedProduct, setSelectedProduct] = useState<SupplierProduct | null>(null);
+  const [selectedColor, setSelectedColor] = useState<string>("");
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
   const [colorCount, setColorCount] = useState(1);
   const [quantities, setQuantities] = useState<Record<string, number>>({
@@ -118,6 +93,36 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
   const [rushOrder, setRushOrder] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { data: categoriesData, isLoading: isLoadingCategories } = useQuery<CategoriesResponse>({
+    queryKey: ["/api/catalog/categories"],
+  });
+
+  const { data: productsData, isLoading: isLoadingProducts } = useQuery<ProductsResponse>({
+    queryKey: ["/api/catalog/products", selectedCategory],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (selectedCategory) params.set("categoryId", selectedCategory);
+      const response = await fetch(`/api/catalog/products?${params.toString()}`);
+      return response.json();
+    },
+    enabled: !!selectedCategory,
+  });
+
+  const { data: productDetail } = useQuery<ProductDetailResponse>({
+    queryKey: ["/api/catalog/products", selectedProduct?.id],
+    queryFn: async () => {
+      const response = await fetch(`/api/catalog/products/${selectedProduct?.id}`);
+      return response.json();
+    },
+    enabled: !!selectedProduct?.id,
+  });
+
+  const categories = categoriesData?.categories || [];
+  const products = productsData?.products || [];
+  const variants = productDetail?.variants || [];
+  const availableColors = Array.from(new Set(variants.map(v => v.colorName)));
+  const selectedVariant = variants.find(v => v.colorName === selectedColor);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -153,13 +158,13 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
-  const selectedGarmentData = garments.find(g => g.id === selectedGarment);
+  const garmentCost = selectedVariant ? parseFloat(selectedVariant.price || "0") : parseFloat(selectedProduct?.basePrice || "0");
 
   const updateQuote = () => {
-    if (selectedGarmentData && onQuoteUpdate) {
+    if (selectedProduct && onQuoteUpdate) {
       onQuoteUpdate({
-        garment: selectedGarmentData.name,
-        garmentCost: selectedGarmentData.cost,
+        garment: `${selectedProduct.brandName} ${selectedProduct.styleName}${selectedColor ? ` - ${selectedColor}` : ''}`,
+        garmentCost,
         quantity: totalQuantity,
         locations: selectedLocations.map(loc => ({ 
           location: printLocations.find(p => p.id === loc)?.label || loc, 
@@ -178,87 +183,153 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
     setTimeout(updateQuote, 0);
   };
 
+  const canProceed = () => {
+    switch (step) {
+      case 1: return !!selectedCategory;
+      case 2: 
+        if (!selectedProduct) return false;
+        if (availableColors.length > 0 && !selectedColor) return false;
+        return true;
+      case 3: return true;
+      case 4: return selectedLocations.length > 0;
+      case 5: return totalQuantity >= 12;
+      default: return true;
+    }
+  };
+
   const renderStep = () => {
     switch (step) {
       case 1:
         return (
           <div className="space-y-6">
             <div>
-              <Label className="text-base font-medium">Select Garment Type</Label>
-              <p className="text-sm text-muted-foreground mb-4">Choose from our catalog of premium blanks</p>
-              <div className="grid gap-3">
-                {garments.map((garment) => (
-                  <div
-                    key={garment.id}
-                    className={`flex items-center justify-between p-4 rounded-lg border cursor-pointer transition-colors ${
-                      selectedGarment === garment.id ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
-                    }`}
-                    onClick={() => {
-                      setSelectedGarment(garment.id);
-                      setTimeout(updateQuote, 0);
-                    }}
-                    data-testid={`garment-${garment.id}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 bg-muted rounded flex items-center justify-center">
-                        <Shirt className="h-5 w-5 text-muted-foreground" />
-                      </div>
-                      <div>
-                        <div className="font-medium">{garment.name}</div>
-                        <div className="text-sm text-muted-foreground">{garment.category}</div>
-                      </div>
+              <Label className="text-base font-medium">Select Category</Label>
+              <p className="text-sm text-muted-foreground mb-4">Choose the type of apparel you're looking for</p>
+              {isLoadingCategories ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {[1,2,3,4,5,6].map(i => (
+                    <Skeleton key={i} className="h-24 rounded-lg" />
+                  ))}
+                </div>
+              ) : categories.length === 0 ? (
+                <div className="text-center py-8 border rounded-lg">
+                  <p className="text-muted-foreground">No categories available yet.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Please check back soon or contact us for a quote.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {categories.filter(c => c.isActive).map((category) => (
+                    <div
+                      key={category.id}
+                      className={`flex flex-col items-center justify-center p-4 rounded-lg border cursor-pointer transition-colors min-h-24 ${
+                        selectedCategory === category.id ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
+                      }`}
+                      onClick={() => {
+                        setSelectedCategory(category.id);
+                        setSelectedProduct(null);
+                        setSelectedColor("");
+                      }}
+                      data-testid={`category-${category.slug}`}
+                    >
+                      <Shirt className="h-6 w-6 text-muted-foreground mb-2" />
+                      <span className="text-sm font-medium text-center">{category.name}</span>
                     </div>
-                    <div className="text-right">
-                      <div className="font-semibold">${garment.cost.toFixed(2)}</div>
-                      <div className="text-xs text-muted-foreground">per unit</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
-
-            {selectedGarment && sizeCharts[selectedGarment] && (
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant="outline" className="w-full" data-testid="button-size-chart">
-                    <Ruler className="w-4 h-4 mr-2" />
-                    View Size Chart
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-lg">
-                  <DialogHeader>
-                    <DialogTitle>Size Chart - {selectedGarmentData?.name}</DialogTitle>
-                    <DialogDescription>Measurements in inches</DialogDescription>
-                  </DialogHeader>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b">
-                          <th className="py-2 px-2 text-left">Measurement</th>
-                          {sizeCharts[selectedGarment].sizes.map((size) => (
-                            <th key={size} className="py-2 px-2 text-center">{size}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sizeCharts[selectedGarment].measurements.map((row) => (
-                          <tr key={row.label} className="border-b">
-                            <td className="py-2 px-2 font-medium">{row.label}</td>
-                            {row.values.map((val, i) => (
-                              <td key={i} className="py-2 px-2 text-center text-muted-foreground">{val}</td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            )}
           </div>
         );
 
       case 2:
+        return (
+          <div className="space-y-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Button variant="ghost" size="sm" onClick={() => setStep(1)} data-testid="button-back-category">
+                <ArrowLeft className="h-4 w-4 mr-1" />
+                Categories
+              </Button>
+              <Badge variant="outline">{categories.find(c => c.id === selectedCategory)?.name}</Badge>
+            </div>
+            <div>
+              <Label className="text-base font-medium">Select Garment</Label>
+              <p className="text-sm text-muted-foreground mb-4">Choose from our catalog of premium blanks</p>
+              {isLoadingProducts ? (
+                <div className="space-y-3">
+                  {[1,2,3].map(i => (
+                    <Skeleton key={i} className="h-20 rounded-lg" />
+                  ))}
+                </div>
+              ) : products.length === 0 ? (
+                <div className="text-center py-8 border rounded-lg">
+                  <p className="text-muted-foreground">No products available in this category yet.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Products are being added. Check back soon!</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {products.map((product) => (
+                    <div
+                      key={product.id}
+                      className={`flex items-center gap-4 p-4 rounded-lg border cursor-pointer transition-colors ${
+                        selectedProduct?.id === product.id ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
+                      }`}
+                      onClick={() => {
+                        setSelectedProduct(product);
+                        setSelectedColor("");
+                        setTimeout(updateQuote, 0);
+                      }}
+                      data-testid={`product-${product.id}`}
+                    >
+                      <div className="h-16 w-16 bg-muted rounded-md overflow-hidden flex-shrink-0">
+                        {product.imageUrl ? (
+                          <img src={product.imageUrl} alt={product.styleName || ""} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="h-full w-full flex items-center justify-center">
+                            <Shirt className="h-6 w-6 text-muted-foreground" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium">{product.styleName}</div>
+                        <div className="text-sm text-muted-foreground">{product.brandName}</div>
+                        <Badge variant="outline" className="text-xs mt-1">{product.styleNumber}</Badge>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-semibold">${product.basePrice}</div>
+                        <div className="text-xs text-muted-foreground">per unit</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {selectedProduct && availableColors.length > 0 && (
+              <div>
+                <Label className="text-base font-medium">Select Color</Label>
+                <p className="text-sm text-muted-foreground mb-3">Choose a garment color</p>
+                <div className="flex flex-wrap gap-2">
+                  {availableColors.map((color) => (
+                    <Badge
+                      key={color}
+                      variant={selectedColor === color ? "default" : "outline"}
+                      className="cursor-pointer"
+                      onClick={() => {
+                        setSelectedColor(color);
+                        setTimeout(updateQuote, 0);
+                      }}
+                      data-testid={`color-${color}`}
+                    >
+                      {color}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+
+      case 3:
         return (
           <div className="space-y-6">
             <div>
@@ -335,7 +406,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
           </div>
         );
 
-      case 3:
+      case 4:
         return (
           <div className="space-y-6">
             <div>
@@ -375,7 +446,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
           </div>
         );
 
-      case 4:
+      case 5:
         return (
           <div className="space-y-6">
             <div>
@@ -433,11 +504,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                   );
                 })}
               </div>
-              {totalQuantity >= 25 && (
-                <p className="text-xs text-primary mt-3">
-                  You're saving {quantityBreaks.find(t => totalQuantity >= t.min && totalQuantity <= t.max)?.discount || 0}% with your quantity!
-                </p>
-              )}
             </div>
 
             <div 
@@ -447,19 +513,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
               onClick={() => {
                 const newRushOrder = !rushOrder;
                 setRushOrder(newRushOrder);
-                if (selectedGarmentData && onQuoteUpdate) {
-                  onQuoteUpdate({
-                    garment: selectedGarmentData.name,
-                    garmentCost: selectedGarmentData.cost,
-                    quantity: totalQuantity,
-                    locations: selectedLocations.map(loc => ({ 
-                      location: printLocations.find(p => p.id === loc)?.label || loc, 
-                      colors: colorCount 
-                    })),
-                    colors: colorCount,
-                    rushOrder: newRushOrder,
-                  });
-                }
+                setTimeout(updateQuote, 0);
               }}
               data-testid="toggle-rush-order"
             >
@@ -478,7 +532,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
           </div>
         );
 
-      case 5:
+      case 6:
         return (
           <div className="space-y-6">
             <div className="text-center py-8">
@@ -495,8 +549,17 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                   <Shirt className="h-4 w-4 text-muted-foreground" />
                   <span className="text-sm">Garment</span>
                 </div>
-                <span className="font-medium">{selectedGarmentData?.name}</span>
+                <span className="font-medium text-right">{selectedProduct?.brandName} {selectedProduct?.styleName}</span>
               </div>
+              {selectedColor && (
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Palette className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm">Color</span>
+                  </div>
+                  <span className="font-medium">{selectedColor}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                 <div className="flex items-center gap-2">
                   <Hash className="h-4 w-4 text-muted-foreground" />
@@ -519,57 +582,61 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                 <span className="font-medium">{colorCount}</span>
               </div>
               {rushOrder && (
-                <div className="flex items-center justify-between p-3 bg-amber-500/10 rounded-lg border border-amber-500/20">
+                <div className="flex items-center justify-between p-3 bg-amber-500/10 rounded-lg">
                   <div className="flex items-center gap-2">
                     <Zap className="h-4 w-4 text-amber-500" />
                     <span className="text-sm">Rush Order</span>
                   </div>
-                  <Badge variant="secondary" className="bg-amber-500/20 text-amber-700 dark:text-amber-400">5-7 Days</Badge>
+                  <Badge variant="secondary">+25%</Badge>
+                </div>
+              )}
+              {designs.length > 0 && (
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Image className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm">Design Files</span>
+                  </div>
+                  <span className="font-medium">{designs.length} file(s)</span>
                 </div>
               )}
             </div>
           </div>
         );
+
+      default:
+        return null;
     }
   };
 
   const stepTitles = [
-    { icon: Shirt, label: "Garment" },
-    { icon: Upload, label: "Design" },
-    { icon: MapPin, label: "Details" },
-    { icon: Hash, label: "Quantity" },
-    { icon: Check, label: "Review" },
+    "Category",
+    "Garment",
+    "Design",
+    "Print",
+    "Quantity",
+    "Review",
   ];
 
-  const canProceed = () => {
-    switch (step) {
-      case 1: return !!selectedGarment;
-      case 2: return true;
-      case 3: return selectedLocations.length > 0;
-      case 4: return totalQuantity >= 12;
-      case 5: return true;
-      default: return false;
-    }
-  };
-
   return (
-    <Card data-testid="card-order-builder">
+    <Card className="w-full">
       <CardHeader>
-        <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
-          {stepTitles.map((s, i) => (
-            <div key={i} className={`flex items-center gap-2 ${i + 1 === step ? 'text-primary' : i + 1 < step ? 'text-muted-foreground' : 'text-muted-foreground/50'}`}>
-              <div className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium ${
-                i + 1 === step ? 'bg-primary text-primary-foreground' : i + 1 < step ? 'bg-primary/20 text-primary' : 'bg-muted'
-              }`}>
-                {i + 1 < step ? <Check className="h-4 w-4" /> : i + 1}
-              </div>
-              <span className="hidden sm:inline text-sm">{s.label}</span>
-            </div>
+        <CardTitle className="flex items-center gap-2">
+          <Shirt className="h-5 w-5" />
+          Build Your Order
+        </CardTitle>
+        <CardDescription>
+          Step {step} of 6: {stepTitles[step - 1]}
+        </CardDescription>
+        <div className="flex gap-1 mt-3">
+          {stepTitles.map((_, i) => (
+            <div
+              key={i}
+              className={`h-1.5 flex-1 rounded-full transition-colors ${
+                i + 1 <= step ? 'bg-primary' : 'bg-muted'
+              }`}
+            />
           ))}
         </div>
-        <Progress value={(step / 5) * 100} className="h-2" />
-        <CardTitle className="mt-4">Step {step}: {stepTitles[step - 1].label}</CardTitle>
-        <CardDescription>Complete each step to build your custom order</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {renderStep()}
@@ -584,21 +651,23 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back
           </Button>
-          {step < 5 ? (
+          {step < 6 ? (
             <Button
-              onClick={() => { setStep(s => Math.min(5, s + 1)); updateQuote(); }}
+              onClick={() => { setStep(s => s + 1); updateQuote(); }}
               disabled={!canProceed()}
               data-testid="button-next-step"
             >
-              Next
+              Continue
               <ArrowRight className="h-4 w-4 ml-2" />
             </Button>
           ) : (
             <Button
-              onClick={() => onSubmit?.()}
+              onClick={onSubmit}
+              className="bg-primary"
               data-testid="button-submit-order"
             >
-              Submit Order Request
+              <Check className="h-4 w-4 mr-2" />
+              Submit Quote Request
             </Button>
           )}
         </div>

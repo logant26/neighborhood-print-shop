@@ -614,5 +614,111 @@ export async function registerRoutes(
     }
   });
 
+  // ============ CATALOG ROUTES ============
+
+  // Get product categories (public)
+  app.get("/api/catalog/categories", async (req, res) => {
+    try {
+      const categories = await storage.getProductCategories();
+      res.json({ success: true, categories });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch categories" });
+    }
+  });
+
+  // Get products by category for wholesale (public, approved only)
+  app.get("/api/catalog/products", async (req, res) => {
+    try {
+      const { categoryId } = req.query;
+      const products = await storage.getSupplierProducts({
+        categoryId: categoryId as string | undefined,
+        approvedForWholesale: true,
+      });
+      res.json({ success: true, products });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch products" });
+    }
+  });
+
+  // Get product details with variants
+  app.get("/api/catalog/products/:id", async (req, res) => {
+    try {
+      const product = await storage.getSupplierProduct(req.params.id);
+      if (!product) {
+        return res.status(404).json({ success: false, error: "Product not found" });
+      }
+      const variants = await storage.getSupplierVariants(product.id);
+      res.json({ success: true, product, variants });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch product" });
+    }
+  });
+
+  // Admin: Get all products (including unapproved)
+  app.get("/api/admin/catalog/products", requireAdmin, async (req, res) => {
+    try {
+      const { categoryId, supplierId, approved } = req.query;
+      const products = await storage.getSupplierProducts({
+        categoryId: categoryId as string | undefined,
+        supplierId: supplierId as string | undefined,
+        approvedForWholesale: approved === "true" ? true : approved === "false" ? false : undefined,
+      });
+      res.json({ success: true, products });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch products" });
+    }
+  });
+
+  // Admin: Update product approval status
+  app.patch("/api/admin/catalog/products/:id", requireAdmin, async (req, res) => {
+    try {
+      const { isApprovedForWholesale, isApprovedForRetail, retailMarkup } = req.body;
+      const product = await storage.updateSupplierProduct(req.params.id, {
+        isApprovedForWholesale,
+        isApprovedForRetail,
+        retailMarkup,
+      });
+      if (!product) {
+        return res.status(404).json({ success: false, error: "Product not found" });
+      }
+      res.json({ success: true, product });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update product" });
+    }
+  });
+
+  // Admin: Test S&S connection
+  app.get("/api/admin/catalog/test-connection", requireAdmin, async (req, res) => {
+    try {
+      const { testSSConnection } = await import("./ssActivewear");
+      const result = await testSSConnection();
+      res.json(result);
+    } catch (error: any) {
+      res.json({ success: false, message: error.message });
+    }
+  });
+
+  // Admin: Sync catalog from S&S
+  app.post("/api/admin/catalog/sync", requireAdmin, async (req, res) => {
+    try {
+      const { categoryFilter, limit } = req.body;
+      const { syncSSCatalog } = await import("./ssActivewear");
+      const result = await syncSSCatalog({ categoryFilter, limit });
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Admin: Get suppliers
+  app.get("/api/admin/catalog/suppliers", requireAdmin, async (req, res) => {
+    try {
+      const suppliers = await storage.getSuppliers();
+      res.json({ success: true, suppliers });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch suppliers" });
+    }
+  });
+
   return httpServer;
 }

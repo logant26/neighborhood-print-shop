@@ -218,3 +218,96 @@ export const insertEmailLogSchema = createInsertSchema(emailLog).omit({
 });
 export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
 export type EmailLog = typeof emailLog.$inferSelect;
+
+// ============ SUPPLIER CATALOG SYSTEM ============
+
+// Suppliers (S&S Activewear, SanMar, etc.)
+export const suppliers = pgTable("suppliers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  code: text("code").notNull().unique(),
+  apiEndpoint: text("api_endpoint"),
+  isActive: boolean("is_active").default(true),
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSupplierSchema = createInsertSchema(suppliers).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertSupplier = z.infer<typeof insertSupplierSchema>;
+export type Supplier = typeof suppliers.$inferSelect;
+
+// Product categories for organizing catalog
+export const productCategories = pgTable("product_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  displayOrder: integer("display_order").default(0),
+  icon: text("icon"),
+  isActive: boolean("is_active").default(true),
+});
+
+export const insertProductCategorySchema = createInsertSchema(productCategories).omit({
+  id: true,
+});
+export type InsertProductCategory = z.infer<typeof insertProductCategorySchema>;
+export type ProductCategory = typeof productCategories.$inferSelect;
+
+// Supplier products (style-level data from suppliers)
+export const supplierProducts = pgTable("supplier_products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  supplierId: varchar("supplier_id").notNull(),
+  supplierStyleId: text("supplier_style_id").notNull(),
+  categoryId: varchar("category_id"),
+  brandName: text("brand_name"),
+  styleName: text("style_name").notNull(),
+  styleNumber: text("style_number").notNull(),
+  description: text("description"),
+  basePrice: decimal("base_price", { precision: 10, scale: 2 }),
+  imageUrl: text("image_url"),
+  thumbnailUrl: text("thumbnail_url"),
+  availableColors: jsonb("available_colors"),
+  availableSizes: jsonb("available_sizes"),
+  isApprovedForWholesale: boolean("is_approved_for_wholesale").default(false),
+  isApprovedForRetail: boolean("is_approved_for_retail").default(false),
+  retailMarkup: decimal("retail_markup", { precision: 5, scale: 2 }),
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSupplierProductSchema = createInsertSchema(supplierProducts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertSupplierProduct = z.infer<typeof insertSupplierProductSchema>;
+export type SupplierProduct = typeof supplierProducts.$inferSelect;
+
+// Supplier variants (size/color SKUs with inventory and pricing)
+export const supplierVariants = pgTable("supplier_variants", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: varchar("product_id").notNull(),
+  supplierSku: text("supplier_sku").notNull(),
+  colorName: text("color_name").notNull(),
+  colorCode: text("color_code"),
+  sizeName: text("size_name").notNull(),
+  sizeCode: text("size_code"),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  casePrice: decimal("case_price", { precision: 10, scale: 2 }),
+  caseQty: integer("case_qty"),
+  inventory: integer("inventory").default(0),
+  isAvailable: boolean("is_available").default(true),
+  imageUrl: text("image_url"),
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSupplierVariantSchema = createInsertSchema(supplierVariants).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertSupplierVariant = z.infer<typeof insertSupplierVariantSchema>;
+export type SupplierVariant = typeof supplierVariants.$inferSelect;

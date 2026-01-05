@@ -13,6 +13,14 @@ import {
   type InsertCalendarEvent,
   type EmailLog,
   type InsertEmailLog,
+  type Supplier,
+  type InsertSupplier,
+  type ProductCategory,
+  type InsertProductCategory,
+  type SupplierProduct,
+  type InsertSupplierProduct,
+  type SupplierVariant,
+  type InsertSupplierVariant,
   retailProducts,
   wholesaleOrders,
   customStores,
@@ -21,6 +29,10 @@ import {
   calendarEvents,
   emailLog,
   orderDesignFiles,
+  suppliers,
+  productCategories,
+  supplierProducts,
+  supplierVariants,
 } from "@shared/schema";
 import { users, type User } from "@shared/models/auth";
 import { db } from "./db";
@@ -71,6 +83,26 @@ export interface IStorage {
   // Admin: Analytics
   getOrderStats(): Promise<{ totalOrders: number; totalRevenue: number; avgOrderValue: number }>;
   getOrdersByMonth(): Promise<{ month: string; count: number; revenue: number }[]>;
+
+  // Supplier Catalog
+  getSuppliers(): Promise<Supplier[]>;
+  getSupplierByCode(code: string): Promise<Supplier | undefined>;
+  createSupplier(supplier: InsertSupplier): Promise<Supplier>;
+  updateSupplierLastSync(id: string): Promise<Supplier | undefined>;
+
+  getProductCategories(): Promise<ProductCategory[]>;
+  getProductCategory(id: string): Promise<ProductCategory | undefined>;
+  createProductCategory(category: InsertProductCategory): Promise<ProductCategory>;
+
+  getSupplierProducts(options?: { categoryId?: string; supplierId?: string; approvedForWholesale?: boolean; approvedForRetail?: boolean }): Promise<SupplierProduct[]>;
+  getSupplierProduct(id: string): Promise<SupplierProduct | undefined>;
+  getSupplierProductByStyleId(supplierId: string, styleId: string): Promise<SupplierProduct | undefined>;
+  createSupplierProduct(product: InsertSupplierProduct): Promise<SupplierProduct>;
+  updateSupplierProduct(id: string, updates: Partial<InsertSupplierProduct>): Promise<SupplierProduct | undefined>;
+
+  getSupplierVariants(productId: string): Promise<SupplierVariant[]>;
+  getSupplierVariant(id: string): Promise<SupplierVariant | undefined>;
+  createSupplierVariant(variant: InsertSupplierVariant): Promise<SupplierVariant>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -297,6 +329,109 @@ export class DatabaseStorage implements IStorage {
     return Object.entries(monthlyData)
       .map(([month, data]) => ({ month, ...data }))
       .sort((a, b) => a.month.localeCompare(b.month));
+  }
+
+  // Supplier Catalog
+  async getSuppliers(): Promise<Supplier[]> {
+    return db.select().from(suppliers).orderBy(suppliers.name);
+  }
+
+  async getSupplierByCode(code: string): Promise<Supplier | undefined> {
+    const [supplier] = await db.select().from(suppliers).where(eq(suppliers.code, code));
+    return supplier;
+  }
+
+  async createSupplier(supplier: InsertSupplier): Promise<Supplier> {
+    const [created] = await db.insert(suppliers).values(supplier).returning();
+    return created;
+  }
+
+  async updateSupplierLastSync(id: string): Promise<Supplier | undefined> {
+    const [updated] = await db.update(suppliers)
+      .set({ lastSyncAt: new Date() })
+      .where(eq(suppliers.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getProductCategories(): Promise<ProductCategory[]> {
+    return db.select().from(productCategories).orderBy(productCategories.displayOrder);
+  }
+
+  async getProductCategory(id: string): Promise<ProductCategory | undefined> {
+    const [category] = await db.select().from(productCategories).where(eq(productCategories.id, id));
+    return category;
+  }
+
+  async createProductCategory(category: InsertProductCategory): Promise<ProductCategory> {
+    const [created] = await db.insert(productCategories).values(category).returning();
+    return created;
+  }
+
+  async getSupplierProducts(options?: { categoryId?: string; supplierId?: string; approvedForWholesale?: boolean; approvedForRetail?: boolean }): Promise<SupplierProduct[]> {
+    let query = db.select().from(supplierProducts);
+    const conditions = [];
+    
+    if (options?.categoryId) {
+      conditions.push(eq(supplierProducts.categoryId, options.categoryId));
+    }
+    if (options?.supplierId) {
+      conditions.push(eq(supplierProducts.supplierId, options.supplierId));
+    }
+    if (options?.approvedForWholesale !== undefined) {
+      conditions.push(eq(supplierProducts.isApprovedForWholesale, options.approvedForWholesale));
+    }
+    if (options?.approvedForRetail !== undefined) {
+      conditions.push(eq(supplierProducts.isApprovedForRetail, options.approvedForRetail));
+    }
+    
+    if (conditions.length > 0) {
+      return db.select().from(supplierProducts).where(and(...conditions)).orderBy(supplierProducts.styleName);
+    }
+    return db.select().from(supplierProducts).orderBy(supplierProducts.styleName);
+  }
+
+  async getSupplierProduct(id: string): Promise<SupplierProduct | undefined> {
+    const [product] = await db.select().from(supplierProducts).where(eq(supplierProducts.id, id));
+    return product;
+  }
+
+  async getSupplierProductByStyleId(supplierId: string, styleId: string): Promise<SupplierProduct | undefined> {
+    const [product] = await db.select().from(supplierProducts)
+      .where(and(
+        eq(supplierProducts.supplierId, supplierId),
+        eq(supplierProducts.supplierStyleId, styleId)
+      ));
+    return product;
+  }
+
+  async createSupplierProduct(product: InsertSupplierProduct): Promise<SupplierProduct> {
+    const [created] = await db.insert(supplierProducts).values(product).returning();
+    return created;
+  }
+
+  async updateSupplierProduct(id: string, updates: Partial<InsertSupplierProduct>): Promise<SupplierProduct | undefined> {
+    const [updated] = await db.update(supplierProducts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(supplierProducts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getSupplierVariants(productId: string): Promise<SupplierVariant[]> {
+    return db.select().from(supplierVariants)
+      .where(eq(supplierVariants.productId, productId))
+      .orderBy(supplierVariants.sizeName);
+  }
+
+  async getSupplierVariant(id: string): Promise<SupplierVariant | undefined> {
+    const [variant] = await db.select().from(supplierVariants).where(eq(supplierVariants.id, id));
+    return variant;
+  }
+
+  async createSupplierVariant(variant: InsertSupplierVariant): Promise<SupplierVariant> {
+    const [created] = await db.insert(supplierVariants).values(variant).returning();
+    return created;
   }
 }
 
