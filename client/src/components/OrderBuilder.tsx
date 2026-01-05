@@ -21,6 +21,7 @@ import pantsIcon from "@assets/pants_1767633028487.png";
 import shortsIcon from "@assets/shorts_1767633134908.png";
 import jacketsIcon from "@assets/jackets_and_outerwear_1767633331987.png";
 import bagsIcon from "@assets/bags_1767633503954.png";
+import hatsIcon from "@assets/hats_1767633800102.png";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
@@ -50,6 +51,7 @@ const categoryCustomImages: Record<string, string> = {
   "shorts": shortsIcon,
   "jackets": jacketsIcon,
   "bags": bagsIcon,
+  "hats": hatsIcon,
 };
 
 const categoryIcons: Record<string, IconType> = {
