@@ -450,7 +450,7 @@ export async function registerRoutes(
     res.json({ success: true, isAdmin: dbUser?.isAdmin || false, isAuthenticated: true, user: dbUser });
   });
 
-  // Make current user an admin (for initial setup - should be secured in production)
+  // Make a user an admin (only existing admins can promote others, unless no admins exist yet)
   app.post("/api/admin/make-admin", async (req, res) => {
     if (!req.isAuthenticated || !req.isAuthenticated()) {
       return res.status(401).json({ success: false, error: "Not authenticated" });
@@ -459,7 +459,16 @@ export async function registerRoutes(
     if (!user?.id) {
       return res.status(401).json({ success: false, error: "User not found" });
     }
-    const updated = await storage.setUserAdmin(user.id, true);
+    
+    const currentUser = await storage.getUser(user.id);
+    const hasAnyAdmin = await storage.hasAnyAdmin();
+    
+    if (hasAnyAdmin && !currentUser?.isAdmin) {
+      return res.status(403).json({ success: false, error: "Only admins can promote users" });
+    }
+    
+    const targetUserId = req.body.userId || user.id;
+    const updated = await storage.setUserAdmin(targetUserId, true);
     res.json({ success: true, user: updated });
   });
 

@@ -54,6 +54,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   setUserAdmin(userId: string, isAdmin: boolean): Promise<User | undefined>;
   getAdminUsers(): Promise<User[]>;
+  hasAnyAdmin(): Promise<boolean>;
 
   // Admin: Calendar events
   getCalendarEvents(startDate?: Date, endDate?: Date): Promise<CalendarEvent[]>;
@@ -199,6 +200,11 @@ export class DatabaseStorage implements IStorage {
 
   async getAdminUsers(): Promise<User[]> {
     return db.select().from(users).where(eq(users.isAdmin, true));
+  }
+
+  async hasAnyAdmin(): Promise<boolean> {
+    const admins = await db.select({ id: users.id }).from(users).where(eq(users.isAdmin, true)).limit(1);
+    return admins.length > 0;
   }
 
   // Admin: Calendar events
