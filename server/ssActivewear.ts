@@ -19,6 +19,8 @@ interface SSStyle {
   basePrice: string;
   brandImage: string;
   styleImage: string;
+  baseCategory?: string;
+  categories?: string;
 }
 
 interface SSProduct {
@@ -104,6 +106,76 @@ export async function getSSProducts(styleIds?: number[]): Promise<SSProduct[]> {
 export async function getSSProductsByCategory(categoryId: number): Promise<SSProduct[]> {
   return fetchFromSS<SSProduct[]>(`/products?category=${categoryId}`);
 }
+
+// Map S&S baseCategory values to our category slugs
+// These values come from the S&S API baseCategory field
+const SS_BASE_CATEGORY_MAP: Record<string, string> = {
+  // T-Shirts (S&S uses "T-Shirts - Premium", "T-Shirts - Core", etc.)
+  "T-Shirts": "t-shirts",
+  "T-Shirts - Premium": "t-shirts",
+  "T-Shirts - Core": "t-shirts",
+  "Short Sleeve T-Shirts": "t-shirts",
+  "Pocket T-Shirts": "t-shirts",
+  "Ringer T-Shirts": "t-shirts",
+  // Long Sleeves
+  "T-Shirts - Long Sleeve": "long-sleeves",
+  "Long Sleeve T-Shirts": "long-sleeves",
+  "Long Sleeves": "long-sleeves",
+  "3/4 Sleeve": "long-sleeves",
+  // Tank Tops
+  "Tank Tops": "tank-tops",
+  "Tanks": "tank-tops",
+  "Muscle Tees": "tank-tops",
+  "Sleeveless": "tank-tops",
+  // Fleece / Hoodies / Sweatshirts (S&S uses "Fleece - Premium - Hood", "Fleece - Core - Hood", etc.)
+  "Fleece - Premium - Hood": "hoodies",
+  "Fleece - Core - Hood": "hoodies",
+  "Hooded Sweatshirts": "hoodies",
+  "Hoodies": "hoodies",
+  "Fleece - Premium - Crew": "sweatshirts",
+  "Fleece - Core - Crew": "sweatshirts",
+  "Sweatshirts": "sweatshirts",
+  "Crews": "sweatshirts",
+  "Crewneck Sweatshirts": "sweatshirts",
+  "Fleece": "sweatshirts",
+  // Knits & Layering - usually polos or casual shirts
+  "Knits & Layering": "polos",
+  "Wovens": "polos", // Dress shirts, button-downs
+  "Polos": "polos",
+  "Golf Shirts": "polos",
+  "Polo Shirts": "polos",
+  // Bottoms (S&S uses "Bottoms" as a category)
+  "Bottoms": "pants",
+  "Pants": "pants",
+  "Sweatpants": "pants",
+  "Joggers": "pants",
+  "Shorts": "shorts",
+  "Gym Shorts": "shorts",
+  "Athletic Shorts": "shorts",
+  // Outerwear
+  "Jackets": "jackets",
+  "Outerwear": "jackets",
+  "Windbreakers": "jackets",
+  "Vests": "jackets",
+  "Coats": "jackets",
+  // Accessories
+  "Headwear": "hats",
+  "Caps": "hats",
+  "Hats": "hats",
+  "Beanies": "hats",
+  "Bags": "bags",
+  "Totes": "bags",
+  "Backpacks": "bags",
+  "Duffels": "bags",
+  "Accessories": "bags", // Accessories often includes bags and misc items
+  // Youth
+  "Youth": "youth",
+  "Infant": "youth",
+  "Toddler": "youth",
+  "Kids": "youth",
+  "Youth T-Shirts": "youth",
+  "Youth Hoodies": "youth",
+};
 
 const CATEGORY_MAPPING: Record<string, { name: string; slug: string; icon: string; keywords: string[] }> = {
   "t-shirts": {
@@ -377,8 +449,15 @@ export async function syncSSCatalog(options?: {
     
     for (const style of stylesToProcess) {
       try {
-        // Use title + description for categorization since styleName is just a product code
-        const categorySlug = categorizeProduct(style.title || style.styleName, style.brandName, style.description);
+        // PRIORITY: Use S&S baseCategory if available and mapped
+        // Otherwise fall back to heuristic categorization
+        let categorySlug: string;
+        if (style.baseCategory && SS_BASE_CATEGORY_MAP[style.baseCategory]) {
+          categorySlug = SS_BASE_CATEGORY_MAP[style.baseCategory];
+        } else {
+          // Fallback to heuristic categorization
+          categorySlug = categorizeProduct(style.title || style.styleName, style.brandName, style.description);
+        }
         
         if (options?.categoryFilter && !options.categoryFilter.includes(categorySlug)) {
           continue;
@@ -399,6 +478,8 @@ export async function syncSSCatalog(options?: {
           supplierId: supplier.id,
           supplierStyleId: style.styleID.toString(),
           categoryId,
+          // Store S&S category info for future reference
+          ssCategoryName: style.baseCategory || null,
           brandName: style.brandName,
           styleName: style.styleName,
           styleNumber: style.partNumber,
@@ -471,9 +552,10 @@ export async function testSSConnection(): Promise<{ success: boolean; message: s
   }
 }
 
-export async function recategorizeProducts(): Promise<{ updated: number; errors: string[] }> {
+export async function recategorizeProducts(): Promise<{ updated: number; skippedManual: number; errors: string[] }> {
   const errors: string[] = [];
   let updated = 0;
+  let skippedManual = 0;
   
   try {
     const categories = await storage.getProductCategories();
@@ -483,8 +565,27 @@ export async function recategorizeProducts(): Promise<{ updated: number; errors:
     
     for (const product of products) {
       try {
-        // Use description for categorization since styleName is often just a product code
-        const newCategorySlug = categorizeProduct(product.styleName || "", product.brandName || "", product.description || "");
+        // PRIORITY 1: If product has a manual category override, never change it
+        if (product.manualCategoryId) {
+          skippedManual++;
+          continue;
+        }
+        
+        // PRIORITY 2: Use S&S baseCategory if available and mapped
+        let newCategorySlug: string | null = null;
+        if (product.ssCategoryName && SS_BASE_CATEGORY_MAP[product.ssCategoryName]) {
+          newCategorySlug = SS_BASE_CATEGORY_MAP[product.ssCategoryName];
+        }
+        
+        // PRIORITY 3: Fallback to heuristic categorization
+        if (!newCategorySlug) {
+          newCategorySlug = categorizeProduct(
+            product.styleName || "", 
+            product.brandName || "", 
+            product.description || ""
+          );
+        }
+        
         const newCategoryId = categoryMap.get(newCategorySlug) || categoryMap.get("other")!;
         
         if (product.categoryId !== newCategoryId && newCategoryId) {
@@ -497,6 +598,76 @@ export async function recategorizeProducts(): Promise<{ updated: number; errors:
     }
   } catch (error: any) {
     errors.push(`Recategorize error: ${error.message}`);
+  }
+  
+  return { updated, skippedManual, errors };
+}
+
+// Function to fetch S&S category info and update existing products
+export async function updateProductsWithSSCategories(): Promise<{ updated: number; errors: string[] }> {
+  const errors: string[] = [];
+  let updated = 0;
+  
+  try {
+    console.log("Fetching styles from S&S Activewear to get category info...");
+    const styles = await getSSStyles();
+    console.log(`Got ${styles.length} styles from S&S`);
+    
+    // Create a map of styleID to baseCategory
+    const styleCategoryMap = new Map<string, string>();
+    for (const style of styles) {
+      if (style.baseCategory) {
+        styleCategoryMap.set(style.styleID.toString(), style.baseCategory);
+      }
+    }
+    console.log(`${styleCategoryMap.size} styles have baseCategory`);
+    
+    const categories = await storage.getProductCategories();
+    const categoryMap = new Map(categories.map(c => [c.slug, c.id]));
+    
+    const products = await storage.getSupplierProducts();
+    console.log(`Processing ${products.length} products...`);
+    
+    for (const product of products) {
+      try {
+        // Skip if product already has manual override
+        if (product.manualCategoryId) {
+          continue;
+        }
+        
+        const ssBaseCategory = styleCategoryMap.get(product.supplierStyleId);
+        if (!ssBaseCategory) {
+          continue; // No S&S category info available
+        }
+        
+        // Get our category slug from S&S category
+        const categorySlug = SS_BASE_CATEGORY_MAP[ssBaseCategory];
+        if (!categorySlug) {
+          continue; // S&S category not mapped
+        }
+        
+        const newCategoryId = categoryMap.get(categorySlug);
+        if (!newCategoryId) {
+          continue;
+        }
+        
+        // Update the product with S&S category info and new category
+        if (product.ssCategoryName !== ssBaseCategory || product.categoryId !== newCategoryId) {
+          await storage.updateSupplierProduct(product.id, { 
+            ssCategoryName: ssBaseCategory,
+            categoryId: newCategoryId 
+          });
+          updated++;
+        }
+      } catch (error: any) {
+        errors.push(`Product ${product.id}: ${error.message}`);
+      }
+    }
+    
+    console.log(`Updated ${updated} products with S&S category info`);
+    
+  } catch (error: any) {
+    errors.push(`Update error: ${error.message}`);
   }
   
   return { updated, errors };

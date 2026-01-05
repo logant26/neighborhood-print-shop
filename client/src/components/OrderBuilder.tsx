@@ -184,19 +184,35 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   });
   
   // Brand popularity ranking (most popular first)
-  const brandPopularity: Record<string, number> = {
-    "Bella + Canvas": 1,
-    "Gildan": 2,
-    "Comfort Colors": 3,
-    "Next Level Apparel": 4,
-    "Champion": 5,
-    "Hanes": 6,
-    "JERZEES": 7,
-    "Port & Company": 8,
-    "Alternative": 9,
-    "District": 10,
-    "Sport-Tek": 11,
-    "Augusta Sportswear": 12,
+  // Use normalized keys (lowercase, no special chars) for better matching
+  const brandPopularityRanks = [
+    ["bella", "canvas"], // Bella + Canvas, BELLA+CANVAS, etc.
+    ["gildan"],
+    ["comfort", "colors"],
+    ["next", "level"],
+    ["champion"],
+    ["hanes"],
+    ["jerzees"],
+    ["port", "company"],
+    ["alternative"],
+    ["district"],
+    ["sport", "tek"],
+    ["augusta"],
+    ["adidas"],
+    ["nike"],
+    ["carhartt"],
+  ];
+  
+  const getBrandPopularity = (brandName: string | null | undefined): number => {
+    if (!brandName) return 99;
+    const lower = brandName.toLowerCase();
+    for (let i = 0; i < brandPopularityRanks.length; i++) {
+      const keywords = brandPopularityRanks[i];
+      if (keywords.every(kw => lower.includes(kw))) {
+        return i + 1;
+      }
+    }
+    return 50; // Unknown brands go in the middle
   };
   
   // Filter and sort products
@@ -213,8 +229,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
       );
     })
     .sort((a, b) => {
-      const popA = brandPopularity[a.brandName || ""] || 99;
-      const popB = brandPopularity[b.brandName || ""] || 99;
+      const popA = getBrandPopularity(a.brandName);
+      const popB = getBrandPopularity(b.brandName);
       return popA - popB;
     });
   

@@ -261,6 +261,11 @@ export const supplierProducts = pgTable("supplier_products", {
   supplierId: varchar("supplier_id").notNull(),
   supplierStyleId: text("supplier_style_id").notNull(),
   categoryId: varchar("category_id"),
+  // Original S&S category info (source of truth from supplier)
+  ssCategoryId: integer("ss_category_id"),
+  ssCategoryName: text("ss_category_name"),
+  // Manual admin override (takes highest precedence when set)
+  manualCategoryId: varchar("manual_category_id"),
   brandName: text("brand_name"),
   styleName: text("style_name").notNull(),
   styleNumber: text("style_number").notNull(),

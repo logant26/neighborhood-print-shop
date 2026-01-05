@@ -721,6 +721,48 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Update products with S&S category info (fetches from S&S API)
+  app.post("/api/admin/catalog/update-ss-categories", requireAdmin, async (req, res) => {
+    try {
+      const { updateProductsWithSSCategories } = await import("./ssActivewear");
+      const result = await updateProductsWithSSCategories();
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Admin: Manually set a product's category (creates override)
+  app.post("/api/admin/catalog/products/:id/set-category", requireAdmin, async (req, res) => {
+    try {
+      const { categoryId, permanent } = req.body;
+      if (!categoryId) {
+        return res.status(400).json({ success: false, error: "Category ID required" });
+      }
+      
+      // If permanent is true, set as manual override (won't be changed by recategorization)
+      const updates: any = { categoryId };
+      if (permanent) {
+        updates.manualCategoryId = categoryId;
+      }
+      
+      const product = await storage.updateSupplierProduct(req.params.id, updates);
+      res.json({ success: true, product });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Admin: Clear manual category override
+  app.post("/api/admin/catalog/products/:id/clear-override", requireAdmin, async (req, res) => {
+    try {
+      const product = await storage.updateSupplierProduct(req.params.id, { manualCategoryId: null });
+      res.json({ success: true, product });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Admin: Get suppliers
   app.get("/api/admin/catalog/suppliers", requireAdmin, async (req, res) => {
     try {
