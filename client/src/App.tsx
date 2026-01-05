@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -16,6 +16,7 @@ import Contact from "@/pages/contact";
 import OrderTracking from "@/pages/order-tracking";
 import OrderConfirmation from "@/pages/order-confirmation";
 import NotFound from "@/pages/not-found";
+import AdminLayout from "@/pages/admin/AdminLayout";
 
 // todo: remove mock functionality
 const initialCartItems = [
@@ -41,8 +42,11 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
 }
 
 function App() {
+  const [location] = useLocation();
   const [cartOpen, setCartOpen] = useState(false);
   const [cartItems, setCartItems] = useState(initialCartItems);
+
+  const isAdminRoute = location.startsWith("/admin");
 
   const handleUpdateQuantity = (id: number, quantity: number) => {
     setCartItems(items => items.map(item => 
@@ -55,8 +59,6 @@ function App() {
   };
 
   const handleAddToCart = () => {
-    // In a real app, this would add a specific item
-    // For now, just increment existing item quantity
     setCartItems(items => {
       if (items.length > 0) {
         return items.map((item, i) => i === 0 ? { ...item, quantity: item.quantity + 1 } : item);
@@ -65,6 +67,19 @@ function App() {
     });
     setCartOpen(true);
   };
+
+  if (isAdminRoute) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <TooltipProvider>
+            <AdminLayout />
+            <Toaster />
+          </TooltipProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
