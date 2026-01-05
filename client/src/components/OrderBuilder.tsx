@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, HardHat, Baby, Scissors } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, HardHat, Baby } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,11 +33,11 @@ interface ProductDetailResponse {
 const categoryIcons: Record<string, LucideIcon> = {
   "t-shirts": Shirt,
   "long-sleeves": Shirt,
-  "tank-tops": Scissors,
+  "tank-tops": Shirt,
   "hoodies": Shirt,
   "sweatshirts": Shirt,
-  "pants": Scissors,
-  "shorts": Scissors,
+  "pants": Shirt,
+  "shorts": Shirt,
   "jackets": Shirt,
   "bags": ShoppingBag,
   "hats": HardHat,
