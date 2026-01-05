@@ -8,7 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, HardHat, Baby, Scissors } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
@@ -29,19 +30,23 @@ interface ProductDetailResponse {
   variants: SupplierVariant[];
 }
 
-const categoryIcons: Record<string, string> = {
-  "t-shirts": "Shirt",
-  "long-sleeves": "Shirt",
-  "tank-tops": "Shirt",
-  "hoodies": "Shirt",
-  "sweatshirts": "Shirt",
-  "pants": "Shirt",
-  "shorts": "Shirt",
-  "jackets": "Shirt",
-  "bags": "ShoppingBag",
-  "hats": "HardHat",
-  "youth": "Baby",
-  "polos": "Shirt",
+const categoryIcons: Record<string, LucideIcon> = {
+  "t-shirts": Shirt,
+  "long-sleeves": Shirt,
+  "tank-tops": Scissors,
+  "hoodies": Shirt,
+  "sweatshirts": Shirt,
+  "pants": Scissors,
+  "shorts": Scissors,
+  "jackets": Shirt,
+  "bags": ShoppingBag,
+  "hats": HardHat,
+  "youth": Baby,
+  "polos": Shirt,
+};
+
+const getCategoryIcon = (slug: string): LucideIcon => {
+  return categoryIcons[slug] || Shirt;
 };
 
 const quantityBreaks = [
@@ -267,7 +272,10 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       }}
                       data-testid={`category-${category.slug}`}
                     >
-                      <Shirt className="h-6 w-6 text-muted-foreground mb-2" />
+                      {(() => {
+                        const IconComponent = getCategoryIcon(category.slug);
+                        return <IconComponent className="h-6 w-6 text-muted-foreground mb-2" />;
+                      })()}
                       <span className="text-sm font-medium text-center">{category.name}</span>
                     </div>
                   ))}
