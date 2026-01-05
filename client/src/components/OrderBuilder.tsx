@@ -24,6 +24,7 @@ import bagsIcon from "@assets/bags_1767633503954.png";
 import hatsIcon from "@assets/hats_1767633800102.png";
 import youthIcon from "@assets/youth_shirts_1767633890980.png";
 import polosIcon from "@assets/polos_1767633965517.png";
+import otherIcon from "@assets/other_1767634075455.png";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
@@ -56,7 +57,10 @@ const categoryCustomImages: Record<string, string> = {
   "hats": hatsIcon,
   "youth": youthIcon,
   "polos": polosIcon,
+  "other": otherIcon,
 };
+
+const defaultCustomImage = otherIcon;
 
 const categoryIcons: Record<string, IconType> = {
   "t-shirts": GiTShirt,
@@ -73,8 +77,8 @@ const categoryIcons: Record<string, IconType> = {
   "polos": GiPoloShirt,
 };
 
-const getCategoryCustomImage = (slug: string): string | null => {
-  return categoryCustomImages[slug] || null;
+const getCategoryCustomImage = (slug: string): string => {
+  return categoryCustomImages[slug] || defaultCustomImage;
 };
 
 const getCategoryIcon = (slug: string): IconType => {
@@ -304,14 +308,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       }}
                       data-testid={`category-${category.slug}`}
                     >
-                      {(() => {
-                        const customImage = getCategoryCustomImage(category.slug);
-                        if (customImage) {
-                          return <img src={customImage} alt={category.name} className="h-6 w-6 mb-2 dark:invert" />;
-                        }
-                        const IconComponent = getCategoryIcon(category.slug);
-                        return <IconComponent className="h-6 w-6 text-muted-foreground mb-2" />;
-                      })()}
+                      <img src={getCategoryCustomImage(category.slug)} alt={category.name} className="h-6 w-6 mb-2 dark:invert" />
                       <span className="text-sm font-medium text-center">{category.name}</span>
                     </div>
                   ))}
