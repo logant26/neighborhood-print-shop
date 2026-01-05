@@ -1,10 +1,29 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema, insertCustomStoreProductSchema } from "@shared/schema";
+import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema, insertCustomStoreProductSchema, insertCalendarEventSchema } from "@shared/schema";
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+
+// Admin middleware
+async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.isAuthenticated || !req.isAuthenticated()) {
+    return res.status(401).json({ success: false, error: "Not authenticated" });
+  }
+  
+  const user = req.user as any;
+  if (!user?.id) {
+    return res.status(401).json({ success: false, error: "User not found" });
+  }
+
+  const dbUser = await storage.getUser(user.id);
+  if (!dbUser?.isAdmin) {
+    return res.status(403).json({ success: false, error: "Admin access required" });
+  }
+
+  next();
+}
 
 function generateOrderNumber(): string {
   const prefix = "NPS";
@@ -415,6 +434,173 @@ export async function registerRoutes(
   });
 
   registerObjectStorageRoutes(app);
+
+  // ============ ADMIN ROUTES ============
+
+  // Check admin status
+  app.get("/api/admin/status", async (req, res) => {
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.json({ success: true, isAdmin: false, isAuthenticated: false });
+    }
+    const user = req.user as any;
+    if (!user?.id) {
+      return res.json({ success: true, isAdmin: false, isAuthenticated: true });
+    }
+    const dbUser = await storage.getUser(user.id);
+    res.json({ success: true, isAdmin: dbUser?.isAdmin || false, isAuthenticated: true, user: dbUser });
+  });
+
+  // Make current user an admin (for initial setup - should be secured in production)
+  app.post("/api/admin/make-admin", async (req, res) => {
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.status(401).json({ success: false, error: "Not authenticated" });
+    }
+    const user = req.user as any;
+    if (!user?.id) {
+      return res.status(401).json({ success: false, error: "User not found" });
+    }
+    const updated = await storage.setUserAdmin(user.id, true);
+    res.json({ success: true, user: updated });
+  });
+
+  // Admin: Get all orders with details
+  app.get("/api/admin/orders", requireAdmin, async (req, res) => {
+    try {
+      const orders = await storage.getWholesaleOrders();
+      res.json({ success: true, orders });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch orders" });
+    }
+  });
+
+  // Admin: Update order
+  app.patch("/api/admin/orders/:id", requireAdmin, async (req, res) => {
+    try {
+      const order = await storage.updateWholesaleOrder(req.params.id, req.body);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+      res.json({ success: true, order });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update order" });
+    }
+  });
+
+  // Admin: Get order design files
+  app.get("/api/admin/orders/:id/files", requireAdmin, async (req, res) => {
+    try {
+      const files = await storage.getOrderDesignFiles(req.params.id);
+      res.json({ success: true, files });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch files" });
+    }
+  });
+
+  // Admin: Calendar events
+  app.get("/api/admin/calendar", requireAdmin, async (req, res) => {
+    try {
+      const { start, end } = req.query;
+      const startDate = start ? new Date(start as string) : undefined;
+      const endDate = end ? new Date(end as string) : undefined;
+      const events = await storage.getCalendarEvents(startDate, endDate);
+      res.json({ success: true, events });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch calendar events" });
+    }
+  });
+
+  app.post("/api/admin/calendar", requireAdmin, async (req, res) => {
+    try {
+      const data = insertCalendarEventSchema.parse(req.body);
+      const user = req.user as any;
+      const event = await storage.createCalendarEvent({ ...data, createdBy: user?.id });
+      res.json({ success: true, event });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ success: false, errors: error.errors });
+      } else {
+        res.status(500).json({ success: false, error: "Failed to create calendar event" });
+      }
+    }
+  });
+
+  app.patch("/api/admin/calendar/:id", requireAdmin, async (req, res) => {
+    try {
+      const event = await storage.updateCalendarEvent(req.params.id, req.body);
+      if (!event) {
+        return res.status(404).json({ success: false, error: "Event not found" });
+      }
+      res.json({ success: true, event });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update calendar event" });
+    }
+  });
+
+  app.delete("/api/admin/calendar/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteCalendarEvent(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete calendar event" });
+    }
+  });
+
+  // Admin: Email logs
+  app.get("/api/admin/emails", requireAdmin, async (req, res) => {
+    try {
+      const { orderId } = req.query;
+      const logs = await storage.getEmailLogs(orderId as string | undefined);
+      res.json({ success: true, emails: logs });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch email logs" });
+    }
+  });
+
+  // Admin: Send email (logs it for now, can integrate with SendGrid/Resend later)
+  app.post("/api/admin/emails/send", requireAdmin, async (req, res) => {
+    try {
+      const { orderId, recipientEmail, recipientName, emailType, subject, body } = req.body;
+      const user = req.user as any;
+      
+      const log = await storage.createEmailLog({
+        orderId,
+        recipientEmail,
+        recipientName,
+        emailType,
+        subject,
+        body,
+        status: "pending",
+        sentBy: user?.id,
+      });
+
+      // TODO: Integrate with SendGrid/Resend here
+      // For now, mark as sent after "sending"
+      await storage.updateEmailLogStatus(log.id, "sent");
+
+      res.json({ success: true, email: log, message: "Email logged successfully" });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to send email" });
+    }
+  });
+
+  // Admin: Analytics
+  app.get("/api/admin/analytics/stats", requireAdmin, async (req, res) => {
+    try {
+      const stats = await storage.getOrderStats();
+      res.json({ success: true, stats });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch analytics" });
+    }
+  });
+
+  app.get("/api/admin/analytics/orders-by-month", requireAdmin, async (req, res) => {
+    try {
+      const data = await storage.getOrdersByMonth();
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch monthly data" });
+    }
+  });
 
   return httpServer;
 }
