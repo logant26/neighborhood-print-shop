@@ -5,6 +5,23 @@ import { eq, and } from 'drizzle-orm';
 
 const SS_BASE_URL = 'https://www.ssactivewear.com/';
 
+async function fetchWithRetry<T>(fn: () => Promise<T>, retries = 3, delay = 2000): Promise<T | null> {
+  for (let i = 0; i < retries; i++) {
+    try {
+      return await fn();
+    } catch (error: any) {
+      if (error.message?.includes('503') && i < retries - 1) {
+        console.log(`  Rate limited, waiting ${delay}ms before retry ${i + 2}/${retries}...`);
+        await new Promise(r => setTimeout(r, delay));
+        delay *= 2;
+      } else {
+        throw error;
+      }
+    }
+  }
+  return null;
+}
+
 async function syncAllApprovedProducts() {
   console.log('=== Full Product Sync with Inventory ===\n');
   console.log(`Started at: ${new Date().toISOString()}\n`);
@@ -32,9 +49,9 @@ async function syncAllApprovedProducts() {
     }
     
     try {
-      const ssProducts = await getSSProducts([styleId]);
+      const ssProducts = await fetchWithRetry(() => getSSProducts([styleId]));
       
-      if (ssProducts.length === 0) {
+      if (!ssProducts || ssProducts.length === 0) {
         console.log(`No data from S&S for ${product.styleName}`);
         continue;
       }
@@ -82,8 +99,8 @@ async function syncAllApprovedProducts() {
       const categoryName = categoryMap.get(product.categoryId || '') || 'Unknown';
       console.log(`${product.styleName} (${product.brandName}) [${categoryName}]: ${productVariants} variants, ${productOutOfStock} out of stock`);
       
-      // Rate limiting
-      await new Promise(r => setTimeout(r, 300));
+      // Rate limiting - 500ms between requests to avoid 503s
+      await new Promise(r => setTimeout(r, 500));
       
     } catch (error: any) {
       console.error(`Error syncing ${product.styleName}: ${error.message}`);

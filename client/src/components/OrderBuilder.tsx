@@ -240,22 +240,40 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   
   const variants = productDetail?.variants || [];
   
-  // Group unique colors with their data (hex, swatch image, product image)
+  // Group unique colors with their data (hex, swatch image, product image, stock status)
   const colorOptions = variants.reduce((acc, v) => {
-    if (!acc.find(c => c.colorName === v.colorName)) {
+    const existing = acc.find(c => c.colorName === v.colorName);
+    if (existing) {
+      // Add to total inventory for this color
+      existing.totalInventory += (v.inventory || 0);
+      if (v.isAvailable) existing.hasAvailableSizes = true;
+    } else {
       acc.push({
         colorName: v.colorName,
         colorHexCode: v.colorHexCode || null,
         colorSwatchImage: v.colorSwatchImage || null,
         imageUrl: v.imageUrl || null,
+        totalInventory: v.inventory || 0,
+        hasAvailableSizes: v.isAvailable ?? true,
       });
     }
     return acc;
-  }, [] as { colorName: string; colorHexCode: string | null; colorSwatchImage: string | null; imageUrl: string | null }[]);
+  }, [] as { colorName: string; colorHexCode: string | null; colorSwatchImage: string | null; imageUrl: string | null; totalInventory: number; hasAvailableSizes: boolean }[]);
   
   const availableColors = colorOptions.map(c => c.colorName);
   const selectedVariant = variants.find(v => v.colorName === selectedColor);
   const selectedColorOption = colorOptions.find(c => c.colorName === selectedColor);
+  
+  // Get size-level inventory for selected color
+  const sizeInventory = variants
+    .filter(v => v.colorName === selectedColor)
+    .reduce((acc, v) => {
+      acc[v.sizeName] = {
+        inventory: v.inventory || 0,
+        isAvailable: v.isAvailable ?? true,
+      };
+      return acc;
+    }, {} as Record<string, { inventory: number; isAvailable: boolean }>);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -477,45 +495,58 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                     {selectedColor && <span className="ml-1 font-medium">- {selectedColor}</span>}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {colorOptions.map((color) => (
-                      <button
-                        key={color.colorName}
-                        type="button"
-                        title={color.colorName}
-                        className={`relative w-10 h-10 rounded-md overflow-hidden border-2 transition-all ${
-                          selectedColor === color.colorName 
-                            ? 'border-primary ring-2 ring-primary ring-offset-2' 
-                            : 'border-border hover:border-primary/50'
-                        }`}
-                        onClick={() => {
-                          setSelectedColor(color.colorName);
-                          setTimeout(updateQuote, 0);
-                        }}
-                        data-testid={`color-swatch-${color.colorName.replace(/\s+/g, '-').toLowerCase()}`}
-                      >
-                        {color.colorSwatchImage ? (
-                          <img 
-                            src={color.colorSwatchImage} 
-                            alt={color.colorName}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : color.colorHexCode ? (
-                          <div 
-                            className="w-full h-full" 
-                            style={{ backgroundColor: color.colorHexCode }}
-                          />
-                        ) : (
-                          <div className="w-full h-full bg-muted flex items-center justify-center">
-                            <Palette className="h-4 w-4 text-muted-foreground" />
-                          </div>
-                        )}
-                        {selectedColor === color.colorName && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                            <Check className="h-4 w-4 text-white drop-shadow-md" />
-                          </div>
-                        )}
-                      </button>
-                    ))}
+                    {colorOptions.map((color) => {
+                      const isOutOfStock = !color.hasAvailableSizes || color.totalInventory === 0;
+                      return (
+                        <button
+                          key={color.colorName}
+                          type="button"
+                          title={isOutOfStock ? `${color.colorName} (Out of Stock)` : color.colorName}
+                          disabled={isOutOfStock}
+                          className={`relative w-10 h-10 rounded-md overflow-hidden border-2 transition-all ${
+                            selectedColor === color.colorName 
+                              ? 'border-primary ring-2 ring-primary ring-offset-2' 
+                              : isOutOfStock
+                                ? 'border-border opacity-40 cursor-not-allowed'
+                                : 'border-border hover:border-primary/50'
+                          }`}
+                          onClick={() => {
+                            if (!isOutOfStock) {
+                              setSelectedColor(color.colorName);
+                              setTimeout(updateQuote, 0);
+                            }
+                          }}
+                          data-testid={`color-swatch-${color.colorName.replace(/\s+/g, '-').toLowerCase()}`}
+                        >
+                          {color.colorSwatchImage ? (
+                            <img 
+                              src={color.colorSwatchImage} 
+                              alt={color.colorName}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : color.colorHexCode ? (
+                            <div 
+                              className="w-full h-full" 
+                              style={{ backgroundColor: color.colorHexCode }}
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-muted flex items-center justify-center">
+                              <Palette className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                          )}
+                          {selectedColor === color.colorName && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                              <Check className="h-4 w-4 text-white drop-shadow-md" />
+                            </div>
+                          )}
+                          {isOutOfStock && (
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <div className="w-full h-0.5 bg-red-500 rotate-45 absolute" />
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 
@@ -667,22 +698,34 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
               <Label className="text-base font-medium">Quantity by Size</Label>
               <p className="text-sm text-muted-foreground mb-4">Enter the quantity for each size</p>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-                {Object.entries(quantities).map(([size, qty]) => (
-                  <div key={size} className="space-y-1">
-                    <Label className="text-xs text-center block">{size}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={qty}
-                      onChange={(e) => {
-                        setQuantities(prev => ({ ...prev, [size]: parseInt(e.target.value) || 0 }));
-                        setTimeout(updateQuote, 0);
-                      }}
-                      className="text-center"
-                      data-testid={`input-qty-${size}`}
-                    />
-                  </div>
-                ))}
+                {Object.entries(quantities).map(([size, qty]) => {
+                  const sizeStock = sizeInventory[size];
+                  const isOutOfStock = sizeStock && !sizeStock.isAvailable;
+                  const stockLevel = sizeStock?.inventory || 0;
+                  const isLowStock = stockLevel > 0 && stockLevel < 50;
+                  
+                  return (
+                    <div key={size} className="space-y-1">
+                      <Label className={`text-xs text-center block ${isOutOfStock ? 'text-red-500' : ''}`}>
+                        {size}
+                        {isOutOfStock && <span className="block text-[10px]">Out of Stock</span>}
+                        {isLowStock && !isOutOfStock && <span className="block text-[10px] text-amber-500">Low Stock</span>}
+                      </Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={qty}
+                        disabled={isOutOfStock}
+                        onChange={(e) => {
+                          setQuantities(prev => ({ ...prev, [size]: parseInt(e.target.value) || 0 }));
+                          setTimeout(updateQuote, 0);
+                        }}
+                        className={`text-center ${isOutOfStock ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        data-testid={`input-qty-${size}`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
               <div className="mt-4 p-3 bg-muted/50 rounded-lg flex items-center justify-between">
                 <span className="text-sm">Total Units:</span>
