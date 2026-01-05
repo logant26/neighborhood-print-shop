@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Check, X, Search, Filter, Loader2, Trash2, Edit2, Plus, GripVertical, ToggleLeft, ToggleRight } from "lucide-react";
+import { RefreshCw, Check, X, Search, Filter, Loader2, Trash2, Edit2, Plus, GripVertical, ToggleLeft, ToggleRight, FolderInput } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -54,6 +54,9 @@ export default function AdminCatalog() {
   const [showNewCategoryDialog, setShowNewCategoryDialog] = useState(false);
   const [editingProduct, setEditingProduct] = useState<SupplierProduct | null>(null);
   const [editProductPrice, setEditProductPrice] = useState("");
+  const [editProductCategory, setEditProductCategory] = useState<string>("");
+  const [bulkMoveCategory, setBulkMoveCategory] = useState<string>("");
+  const [showBulkMoveDialog, setShowBulkMoveDialog] = useState(false);
 
   const { data: categoriesData, refetch: refetchCategories } = useQuery<CategoriesResponse>({
     queryKey: ["/api/catalog/categories"],
@@ -195,6 +198,40 @@ export default function AdminCatalog() {
     },
     onError: (error: Error) => {
       toast({ title: "Bulk update failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const setCategoryOverrideMutation = useMutation({
+    mutationFn: async ({ productId, categoryId }: { productId: string; categoryId: string }) => {
+      const response = await apiRequest("PATCH", `/api/admin/catalog/products/${productId}/category`, { categoryId });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
+      toast({ title: "Category updated" });
+      setEditingProduct(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to update category", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const bulkSetCategoryMutation = useMutation({
+    mutationFn: async ({ productIds, categoryId }: { productIds: string[]; categoryId: string }) => {
+      const response = await apiRequest("POST", "/api/admin/catalog/products/bulk-set-category", { productIds, categoryId });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
+      toast({ title: `Moved ${data.updatedCount} products to new category` });
+      setSelectedProducts(new Set());
+      setShowBulkMoveDialog(false);
+      setBulkMoveCategory("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to move products", description: error.message, variant: "destructive" });
     },
   });
 
@@ -424,6 +461,67 @@ export default function AdminCatalog() {
                       <ToggleLeft className="h-4 w-4 mr-1" />
                       Reject Retail
                     </Button>
+                    <Dialog open={showBulkMoveDialog} onOpenChange={setShowBulkMoveDialog}>
+                      <DialogTrigger asChild>
+                        <Button size="sm" variant="outline" data-testid="button-bulk-move-category">
+                          <FolderInput className="h-4 w-4 mr-1" />
+                          Move to Category
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Move Products to Category</DialogTitle>
+                          <DialogDescription>
+                            Move {selectedProducts.size} selected products to a different category. This sets a manual override that takes priority over automatic categorization.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4 py-4">
+                          <div className="space-y-2">
+                            <Label>Target Category</Label>
+                            <Select value={bulkMoveCategory} onValueChange={setBulkMoveCategory}>
+                              <SelectTrigger data-testid="select-bulk-move-category">
+                                <SelectValue placeholder="Select a category" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {categories.map((cat) => (
+                                  <SelectItem key={cat.id} value={cat.id}>
+                                    {cat.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <DialogFooter>
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              setShowBulkMoveDialog(false);
+                              setBulkMoveCategory("");
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              if (bulkMoveCategory) {
+                                bulkSetCategoryMutation.mutate({
+                                  productIds: Array.from(selectedProducts),
+                                  categoryId: bulkMoveCategory,
+                                });
+                              }
+                            }}
+                            disabled={!bulkMoveCategory || bulkSetCategoryMutation.isPending}
+                            data-testid="button-confirm-bulk-move"
+                          >
+                            {bulkSetCategoryMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                            ) : null}
+                            Move Products
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
                     <Button size="sm" variant="ghost" onClick={() => setSelectedProducts(new Set())} data-testid="button-clear-selection">
                       <X className="h-4 w-4" />
                       Clear
@@ -497,6 +595,18 @@ export default function AdminCatalog() {
                           <Badge variant="outline" className="text-xs">
                             {product.styleNumber}
                           </Badge>
+                          {(() => {
+                            const cat = categories.find(c => c.id === product.categoryId);
+                            return cat ? (
+                              <Badge 
+                                variant={product.manualCategoryId ? "default" : "secondary"} 
+                                className="text-xs"
+                                title={product.manualCategoryId ? "Manual override" : "Auto-categorized"}
+                              >
+                                {cat.name}
+                              </Badge>
+                            ) : null;
+                          })()}
                         </div>
                         <p className="text-sm text-muted-foreground">{product.brandName}</p>
                         {product.basePrice && (
@@ -528,6 +638,7 @@ export default function AdminCatalog() {
                               onClick={() => {
                                 setEditingProduct(product);
                                 setEditProductPrice(product.basePrice || "");
+                                setEditProductCategory(product.categoryId || "");
                               }}
                               data-testid={`button-edit-${product.id}`}
                             >
@@ -537,10 +648,30 @@ export default function AdminCatalog() {
                           <DialogContent>
                             <DialogHeader>
                               <DialogTitle>Edit Product</DialogTitle>
-                              <DialogDescription>Update product details</DialogDescription>
+                              <DialogDescription>Update product details for {product.styleName}</DialogDescription>
                             </DialogHeader>
                             <div className="space-y-4">
-                              <div>
+                              <div className="space-y-2">
+                                <Label>Category</Label>
+                                <Select value={editProductCategory} onValueChange={setEditProductCategory}>
+                                  <SelectTrigger data-testid="select-edit-category">
+                                    <SelectValue placeholder="Select a category" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {categories.map((cat) => (
+                                      <SelectItem key={cat.id} value={cat.id}>
+                                        {cat.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                {product.manualCategoryId && (
+                                  <p className="text-xs text-muted-foreground">
+                                    Manual override is active. This overrides automatic categorization.
+                                  </p>
+                                )}
+                              </div>
+                              <div className="space-y-2">
                                 <Label>Base Price</Label>
                                 <Input
                                   type="number"
@@ -551,7 +682,23 @@ export default function AdminCatalog() {
                                 />
                               </div>
                             </div>
-                            <DialogFooter>
+                            <DialogFooter className="gap-2">
+                              <Button
+                                variant="outline"
+                                onClick={() => {
+                                  if (editingProduct && editProductCategory) {
+                                    setCategoryOverrideMutation.mutate({
+                                      productId: editingProduct.id,
+                                      categoryId: editProductCategory,
+                                    });
+                                  }
+                                }}
+                                disabled={!editProductCategory || editProductCategory === product.categoryId || setCategoryOverrideMutation.isPending}
+                                data-testid="button-save-category"
+                              >
+                                {setCategoryOverrideMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+                                Move to Category
+                              </Button>
                               <Button
                                 onClick={() => {
                                   if (editingProduct) {
@@ -564,7 +711,7 @@ export default function AdminCatalog() {
                                 disabled={updateProductMutation.isPending}
                                 data-testid="button-save-product"
                               >
-                                {updateProductMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+                                {updateProductMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Price"}
                               </Button>
                             </DialogFooter>
                           </DialogContent>

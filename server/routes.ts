@@ -763,6 +763,43 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Set product category (PATCH version for consistency)
+  app.patch("/api/admin/catalog/products/:id/category", requireAdmin, async (req, res) => {
+    try {
+      const { categoryId } = req.body;
+      if (!categoryId) {
+        return res.status(400).json({ success: false, error: "Category ID required" });
+      }
+      
+      // Always set as manual override
+      const updates = { categoryId, manualCategoryId: categoryId };
+      const product = await storage.updateSupplierProduct(req.params.id, updates);
+      res.json({ success: true, product });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Admin: Bulk set category for multiple products
+  app.post("/api/admin/catalog/products/bulk-set-category", requireAdmin, async (req, res) => {
+    try {
+      const { productIds, categoryId } = req.body;
+      if (!Array.isArray(productIds) || productIds.length === 0) {
+        return res.status(400).json({ success: false, error: "No products selected" });
+      }
+      if (!categoryId) {
+        return res.status(400).json({ success: false, error: "Category ID required" });
+      }
+      
+      // Update all products with the new category and manual override
+      const updates = { categoryId, manualCategoryId: categoryId };
+      const count = await storage.bulkUpdateSupplierProducts(productIds, updates);
+      res.json({ success: true, updatedCount: count });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Admin: Get suppliers
   app.get("/api/admin/catalog/suppliers", requireAdmin, async (req, res) => {
     try {
