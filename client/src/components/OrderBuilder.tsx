@@ -25,6 +25,7 @@ import hatsIcon from "@assets/hats_1767633800102.png";
 import youthIcon from "@assets/youth_shirts_1767633890980.png";
 import polosIcon from "@assets/polos_1767633965517.png";
 import otherIcon from "@assets/other_1767634075455.png";
+import activewearIcon from "@assets/activewear_1767650214955.png";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
@@ -57,6 +58,7 @@ const categoryCustomImages: Record<string, string> = {
   "hats": hatsIcon,
   "youth": youthIcon,
   "polos": polosIcon,
+  "activewear": activewearIcon,
   "other": otherIcon,
 };
 
