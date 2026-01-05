@@ -13,6 +13,7 @@ import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiB
 import type { IconType } from "react-icons";
 import { Textarea } from "@/components/ui/textarea";
 import tshirtIcon from "@assets/shirt_1767632291377.png";
+import longSleeveIcon from "@assets/long_sleeve_1767632426778.png";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
@@ -34,6 +35,7 @@ interface ProductDetailResponse {
 
 const categoryCustomImages: Record<string, string> = {
   "t-shirts": tshirtIcon,
+  "long-sleeves": longSleeveIcon,
 };
 
 const categoryIcons: Record<string, IconType> = {
