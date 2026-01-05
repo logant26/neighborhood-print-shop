@@ -42,6 +42,8 @@ export interface IStorage {
   getRetailProducts(): Promise<RetailProduct[]>;
   getRetailProduct(id: string): Promise<RetailProduct | undefined>;
   createRetailProduct(product: InsertRetailProduct): Promise<RetailProduct>;
+  updateRetailProduct(id: string, updates: Partial<InsertRetailProduct>): Promise<RetailProduct | undefined>;
+  deleteRetailProduct(id: string): Promise<boolean>;
   
   getWholesaleOrders(): Promise<WholesaleOrder[]>;
   getWholesaleOrder(id: string): Promise<WholesaleOrder | undefined>;
@@ -122,6 +124,19 @@ export class DatabaseStorage implements IStorage {
   async createRetailProduct(product: InsertRetailProduct): Promise<RetailProduct> {
     const [created] = await db.insert(retailProducts).values(product).returning();
     return created;
+  }
+
+  async updateRetailProduct(id: string, updates: Partial<InsertRetailProduct>): Promise<RetailProduct | undefined> {
+    const [updated] = await db.update(retailProducts)
+      .set(updates)
+      .where(eq(retailProducts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteRetailProduct(id: string): Promise<boolean> {
+    const result = await db.delete(retailProducts).where(eq(retailProducts.id, id));
+    return true;
   }
 
   async getWholesaleOrders(): Promise<WholesaleOrder[]> {

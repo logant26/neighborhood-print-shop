@@ -777,5 +777,68 @@ export async function registerRoutes(
     }
   });
 
+  // ============ RETAIL PRODUCTS (Admin-added products for shop) ============
+
+  // Get all retail products (public)
+  app.get("/api/retail/products", async (req, res) => {
+    try {
+      const products = await storage.getRetailProducts();
+      res.json({ success: true, products });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch retail products" });
+    }
+  });
+
+  // Get single retail product (public)
+  app.get("/api/retail/products/:id", async (req, res) => {
+    try {
+      const product = await storage.getRetailProduct(req.params.id);
+      if (!product) {
+        return res.status(404).json({ success: false, error: "Product not found" });
+      }
+      res.json({ success: true, product });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch product" });
+    }
+  });
+
+  // Admin: Create retail product
+  app.post("/api/admin/retail/products", requireAdmin, async (req, res) => {
+    try {
+      const data = insertRetailProductSchema.parse(req.body);
+      const product = await storage.createRetailProduct(data);
+      res.json({ success: true, product });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ success: false, errors: error.errors });
+      } else {
+        res.status(500).json({ success: false, error: "Failed to create product" });
+      }
+    }
+  });
+
+  // Admin: Update retail product
+  app.patch("/api/admin/retail/products/:id", requireAdmin, async (req, res) => {
+    try {
+      const product = await storage.updateRetailProduct(req.params.id, req.body);
+      if (!product) {
+        return res.status(404).json({ success: false, error: "Product not found" });
+      }
+      res.json({ success: true, product });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update product" });
+    }
+  });
+
+  // Admin: Delete retail product
+  app.delete("/api/admin/retail/products/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteRetailProduct(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete product" });
+    }
+  });
+
   return httpServer;
 }

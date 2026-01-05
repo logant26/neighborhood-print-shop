@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2 } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
@@ -92,6 +92,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   });
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
   const [rushOrder, setRushOrder] = useState(false);
+  const [productSearch, setProductSearch] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: categoriesData, isLoading: isLoadingCategories } = useQuery<CategoriesResponse>({
@@ -119,7 +120,42 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   });
 
   const categories = categoriesData?.categories || [];
-  const products = productsData?.products || [];
+  
+  // Brand popularity ranking (most popular first)
+  const brandPopularity: Record<string, number> = {
+    "Bella + Canvas": 1,
+    "Gildan": 2,
+    "Comfort Colors": 3,
+    "Next Level Apparel": 4,
+    "Champion": 5,
+    "Hanes": 6,
+    "JERZEES": 7,
+    "Port & Company": 8,
+    "Alternative": 9,
+    "District": 10,
+    "Sport-Tek": 11,
+    "Augusta Sportswear": 12,
+  };
+  
+  // Filter and sort products
+  const rawProducts = productsData?.products || [];
+  const products = rawProducts
+    .filter(p => {
+      if (!productSearch.trim()) return true;
+      const search = productSearch.toLowerCase();
+      return (
+        p.brandName?.toLowerCase().includes(search) ||
+        p.styleName?.toLowerCase().includes(search) ||
+        p.styleNumber?.toLowerCase().includes(search) ||
+        p.description?.toLowerCase().includes(search)
+      );
+    })
+    .sort((a, b) => {
+      const popA = brandPopularity[a.brandName || ""] || 99;
+      const popB = brandPopularity[b.brandName || ""] || 99;
+      return popA - popB;
+    });
+  
   const variants = productDetail?.variants || [];
   const availableColors = Array.from(new Set(variants.map(v => v.colorName)));
   const selectedVariant = variants.find(v => v.colorName === selectedColor);
@@ -253,7 +289,30 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
             </div>
             <div>
               <Label className="text-base font-medium">Select Garment</Label>
-              <p className="text-sm text-muted-foreground mb-4">Choose from our catalog of premium blanks</p>
+              <p className="text-sm text-muted-foreground mb-3">Choose from our catalog of premium blanks</p>
+              
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search by brand, style, or keyword..."
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-product-search"
+                />
+                {productSearch && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+                    onClick={() => setProductSearch("")}
+                    data-testid="button-clear-search"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+              
               {isLoadingProducts ? (
                 <div className="space-y-3">
                   {[1,2,3].map(i => (
@@ -262,8 +321,12 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                 </div>
               ) : products.length === 0 ? (
                 <div className="text-center py-8 border rounded-lg">
-                  <p className="text-muted-foreground">No products available in this category yet.</p>
-                  <p className="text-sm text-muted-foreground mt-1">Products are being added. Check back soon!</p>
+                  <p className="text-muted-foreground">
+                    {productSearch ? "No products match your search." : "No products available in this category yet."}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {productSearch ? "Try a different search term." : "Products are being added. Check back soon!"}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -282,7 +345,11 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                     >
                       <div className="h-16 w-16 bg-muted rounded-md overflow-hidden flex-shrink-0">
                         {product.imageUrl ? (
-                          <img src={product.imageUrl} alt={product.styleName || ""} className="h-full w-full object-cover" />
+                          <img 
+                            src={product.imageUrl.startsWith('http') ? product.imageUrl : `https://www.ssactivewear.com/${product.imageUrl}`} 
+                            alt={product.brandName || ""} 
+                            className="h-full w-full object-cover" 
+                          />
                         ) : (
                           <div className="h-full w-full flex items-center justify-center">
                             <Shirt className="h-6 w-6 text-muted-foreground" />
@@ -290,9 +357,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="font-medium">{product.styleName}</div>
-                        <div className="text-sm text-muted-foreground">{product.brandName}</div>
-                        <Badge variant="outline" className="text-xs mt-1">{product.styleNumber}</Badge>
+                        <div className="font-medium">{product.brandName} {categories.find(c => c.id === selectedCategory)?.name?.replace(/s$/, '') || ''}</div>
+                        <div className="text-sm text-muted-foreground">Style: {product.styleNumber}</div>
                       </div>
                       <div className="text-right">
                         <div className="font-semibold">${product.basePrice}</div>
