@@ -184,6 +184,36 @@ function categorizeProduct(styleName: string, brandName: string, description?: s
   // Include description in search since styleName is often just a product code
   const searchText = ` ${styleName} ${brandName} ${description || ""} `.toLowerCase();
   
+  // PRIORITY: Known t-shirt style numbers that MUST stay in T-Shirts
+  // These are popular blank t-shirt styles that should never be miscategorized
+  const knownTshirtStyles = [
+    // Bella+Canvas
+    "3001", "3001c", "3001cvc", "3005", "3005cvc", "3006", "3413", "3413c", "3415", "3021", "3091", 
+    // Comfort Colors
+    "1717", "c1717", "6030", "6014",
+    // Gildan
+    "5000", "g500", "64000", "g640", "8000", "g800", "2000", "g200", "5000l", "5000b",
+    // Next Level
+    "3600", "6210", "6010", "3601", "6240", "6051", "3900", "1510",
+    // Hanes
+    "5250", "5280", "5180", "4980", "5170", "5370",
+    // JERZEES
+    "29m", "29mr", "29b", "363m", "560m", "560mr",
+    // Port & Company
+    "pc54", "pc55", "pc61", "pc61p", "pc099",
+    // District
+    "dt6000", "dt104", "dt5000",
+    // Alternative
+    "1070", "1070cv",
+    // Augusta
+    "790", "791",
+  ];
+  
+  const styleNameLower = styleName.toLowerCase().trim();
+  if (knownTshirtStyles.some(ts => styleNameLower === ts || styleNameLower.startsWith(ts))) {
+    return "t-shirts";
+  }
+  
   // Check categories in priority order - more specific first
   // Youth detection first (can be youth t-shirts, youth hoodies, etc.)
   if (/\byouth\b|\bkids\b|\bchildren\b|\btoddler\b|\binfant\b|\bbaby\b/i.test(searchText)) {
@@ -247,7 +277,8 @@ function categorizeProduct(styleName: string, brandName: string, description?: s
   }
   
   // T-shirts - broadest category, check last
-  if (/\btee\b|\bt-shirt\b|\btshirt\b/i.test(searchText)) {
+  // Expanded patterns to catch more t-shirts that don't explicitly say "tee"
+  if (/\btee\b|\bt-shirt\b|\btshirt\b|\bshort sleeve crew\b|\bss crew\b|\bunisex crew\b|\bringspun\b|\bsoftstyle\b|\btriblend crew\b/i.test(searchText)) {
     return "t-shirts";
   }
   
