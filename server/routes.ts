@@ -701,9 +701,9 @@ export async function registerRoutes(
   // Admin: Sync catalog from S&S
   app.post("/api/admin/catalog/sync", requireAdmin, async (req, res) => {
     try {
-      const { categoryFilter, limit } = req.body;
+      const { categoryFilter, limit, popularOnly, skipVariants } = req.body;
       const { syncSSCatalog } = await import("./ssActivewear");
-      const result = await syncSSCatalog({ categoryFilter, limit });
+      const result = await syncSSCatalog({ categoryFilter, limit, popularOnly, skipVariants });
       res.json({ success: true, ...result });
     } catch (error: any) {
       res.status(500).json({ success: false, error: error.message });

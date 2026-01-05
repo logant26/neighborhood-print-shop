@@ -223,9 +223,26 @@ export async function initializeCategories(): Promise<void> {
   console.log("Categories initialized");
 }
 
+const POPULAR_BRANDS = [
+  "Gildan",
+  "Bella+Canvas", 
+  "Next Level",
+  "Hanes",
+  "Comfort Colors",
+  "Champion",
+  "Port & Company",
+  "Sport-Tek",
+  "JERZEES",
+  "Alternative",
+  "District",
+  "Augusta Sportswear",
+];
+
 export async function syncSSCatalog(options?: { 
   categoryFilter?: string[];
   limit?: number;
+  popularOnly?: boolean;
+  skipVariants?: boolean;
 }): Promise<{ productsAdded: number; variantsAdded: number; errors: string[] }> {
   const errors: string[] = [];
   let productsAdded = 0;
@@ -250,7 +267,22 @@ export async function syncSSCatalog(options?: {
     const styles = await getSSStyles();
     console.log(`Found ${styles.length} styles`);
     
-    const stylesToProcess = options?.limit ? styles.slice(0, options.limit) : styles;
+    let stylesToProcess = styles;
+    
+    if (options?.popularOnly) {
+      stylesToProcess = styles.filter(style => 
+        POPULAR_BRANDS.some(brand => 
+          style.brandName.toLowerCase().includes(brand.toLowerCase())
+        )
+      );
+      console.log(`Filtered to ${stylesToProcess.length} popular brand products`);
+    }
+    
+    if (options?.limit) {
+      stylesToProcess = stylesToProcess.slice(0, options.limit);
+    }
+    
+    console.log(`Processing ${stylesToProcess.length} styles...`);
     
     for (const style of stylesToProcess) {
       try {
@@ -288,28 +320,34 @@ export async function syncSSCatalog(options?: {
         
         productsAdded++;
         
-        const products = await getSSProducts([style.styleID]);
-        
-        for (const variant of products) {
-          try {
-            await storage.createSupplierVariant({
-              productId: product.id,
-              supplierSku: variant.sku,
-              colorName: variant.colorName,
-              colorCode: variant.colorCode,
-              sizeName: variant.sizeName,
-              sizeCode: variant.sizeCode,
-              price: variant.piecePrice?.toString() || variant.customerPrice?.toString() || "0",
-              casePrice: variant.casePrice?.toString(),
-              caseQty: variant.caseQty,
-              inventory: variant.qty || 0,
-              isAvailable: (variant.qty || 0) > 0,
-              imageUrl: variant.colorFrontImage,
-            });
-            variantsAdded++;
-          } catch (variantError: any) {
-            errors.push(`Variant ${variant.sku}: ${variantError.message}`);
+        if (!options?.skipVariants) {
+          const products = await getSSProducts([style.styleID]);
+          
+          for (const variant of products) {
+            try {
+              await storage.createSupplierVariant({
+                productId: product.id,
+                supplierSku: variant.sku,
+                colorName: variant.colorName,
+                colorCode: variant.colorCode,
+                sizeName: variant.sizeName,
+                sizeCode: variant.sizeCode,
+                price: variant.piecePrice?.toString() || variant.customerPrice?.toString() || "0",
+                casePrice: variant.casePrice?.toString(),
+                caseQty: variant.caseQty,
+                inventory: variant.qty || 0,
+                isAvailable: (variant.qty || 0) > 0,
+                imageUrl: variant.colorFrontImage,
+              });
+              variantsAdded++;
+            } catch (variantError: any) {
+              errors.push(`Variant ${variant.sku}: ${variantError.message}`);
+            }
           }
+        }
+        
+        if (productsAdded % 50 === 0) {
+          console.log(`Progress: ${productsAdded} products added...`);
         }
         
       } catch (styleError: any) {
