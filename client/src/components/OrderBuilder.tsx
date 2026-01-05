@@ -160,7 +160,28 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
     enabled: !!selectedProduct?.id,
   });
 
-  const categories = categoriesData?.categories || [];
+  // Category popularity ranking (most popular first)
+  const categoryPopularity: Record<string, number> = {
+    "t-shirts": 1,
+    "hoodies": 2,
+    "long-sleeves": 3,
+    "sweatshirts": 4,
+    "tank-tops": 5,
+    "polos": 6,
+    "hats": 7,
+    "jackets": 8,
+    "shorts": 9,
+    "pants": 10,
+    "bags": 11,
+    "youth": 12,
+    "other": 99,
+  };
+  
+  const categories = (categoriesData?.categories || []).sort((a, b) => {
+    const popA = categoryPopularity[a.slug] || 50;
+    const popB = categoryPopularity[b.slug] || 50;
+    return popA - popB;
+  });
   
   // Brand popularity ranking (most popular first)
   const brandPopularity: Record<string, number> = {
@@ -370,7 +391,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                   </p>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2">
                   {products.map((product) => (
                     <div
                       key={product.id}
