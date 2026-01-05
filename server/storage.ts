@@ -9,14 +9,22 @@ import {
   type InsertCustomStoreProduct,
   type OrderStatusHistory,
   type InsertOrderStatusHistory,
+  type CalendarEvent,
+  type InsertCalendarEvent,
+  type EmailLog,
+  type InsertEmailLog,
   retailProducts,
   wholesaleOrders,
   customStores,
   customStoreProducts,
   orderStatusHistory,
+  calendarEvents,
+  emailLog,
+  orderDesignFiles,
 } from "@shared/schema";
+import { users, type User } from "@shared/models/auth";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, gte, lte, and, sql } from "drizzle-orm";
 
 export interface IStorage {
   getRetailProducts(): Promise<RetailProduct[]>;
@@ -29,7 +37,9 @@ export interface IStorage {
   createWholesaleOrder(order: InsertWholesaleOrder): Promise<WholesaleOrder>;
   updateWholesaleOrderStatus(id: string, status: string): Promise<WholesaleOrder | undefined>;
   updateOrderStatus(id: string, status: string, note?: string): Promise<WholesaleOrder | undefined>;
+  updateWholesaleOrder(id: string, updates: Partial<WholesaleOrder>): Promise<WholesaleOrder | undefined>;
   getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]>;
+  getOrderDesignFiles(orderId: string): Promise<any[]>;
   
   getCustomStores(): Promise<CustomStore[]>;
   getCustomStore(id: string): Promise<CustomStore | undefined>;
@@ -38,6 +48,28 @@ export interface IStorage {
   
   getCustomStoreProducts(storeId: string): Promise<CustomStoreProduct[]>;
   createCustomStoreProduct(product: InsertCustomStoreProduct): Promise<CustomStoreProduct>;
+
+  // Admin: User management
+  getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  setUserAdmin(userId: string, isAdmin: boolean): Promise<User | undefined>;
+  getAdminUsers(): Promise<User[]>;
+
+  // Admin: Calendar events
+  getCalendarEvents(startDate?: Date, endDate?: Date): Promise<CalendarEvent[]>;
+  getCalendarEvent(id: string): Promise<CalendarEvent | undefined>;
+  createCalendarEvent(event: InsertCalendarEvent): Promise<CalendarEvent>;
+  updateCalendarEvent(id: string, updates: Partial<InsertCalendarEvent>): Promise<CalendarEvent | undefined>;
+  deleteCalendarEvent(id: string): Promise<boolean>;
+
+  // Admin: Email log
+  getEmailLogs(orderId?: string): Promise<EmailLog[]>;
+  createEmailLog(log: InsertEmailLog): Promise<EmailLog>;
+  updateEmailLogStatus(id: string, status: string, errorMessage?: string): Promise<EmailLog | undefined>;
+
+  // Admin: Analytics
+  getOrderStats(): Promise<{ totalOrders: number; totalRevenue: number; avgOrderValue: number }>;
+  getOrdersByMonth(): Promise<{ month: string; count: number; revenue: number }[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -132,6 +164,133 @@ export class DatabaseStorage implements IStorage {
   async createCustomStoreProduct(product: InsertCustomStoreProduct): Promise<CustomStoreProduct> {
     const [created] = await db.insert(customStoreProducts).values(product).returning();
     return created;
+  }
+
+  async updateWholesaleOrder(id: string, updates: Partial<WholesaleOrder>): Promise<WholesaleOrder | undefined> {
+    const [updated] = await db.update(wholesaleOrders)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(wholesaleOrders.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getOrderDesignFiles(orderId: string): Promise<any[]> {
+    return db.select().from(orderDesignFiles).where(eq(orderDesignFiles.orderId, orderId));
+  }
+
+  // Admin: User management
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async setUserAdmin(userId: string, isAdmin: boolean): Promise<User | undefined> {
+    const [updated] = await db.update(users)
+      .set({ isAdmin, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated;
+  }
+
+  async getAdminUsers(): Promise<User[]> {
+    return db.select().from(users).where(eq(users.isAdmin, true));
+  }
+
+  // Admin: Calendar events
+  async getCalendarEvents(startDate?: Date, endDate?: Date): Promise<CalendarEvent[]> {
+    if (startDate && endDate) {
+      return db.select().from(calendarEvents)
+        .where(and(
+          gte(calendarEvents.startDate, startDate),
+          lte(calendarEvents.startDate, endDate)
+        ))
+        .orderBy(calendarEvents.startDate);
+    }
+    return db.select().from(calendarEvents).orderBy(calendarEvents.startDate);
+  }
+
+  async getCalendarEvent(id: string): Promise<CalendarEvent | undefined> {
+    const [event] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, id));
+    return event;
+  }
+
+  async createCalendarEvent(event: InsertCalendarEvent): Promise<CalendarEvent> {
+    const [created] = await db.insert(calendarEvents).values(event).returning();
+    return created;
+  }
+
+  async updateCalendarEvent(id: string, updates: Partial<InsertCalendarEvent>): Promise<CalendarEvent | undefined> {
+    const [updated] = await db.update(calendarEvents)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(calendarEvents.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCalendarEvent(id: string): Promise<boolean> {
+    const result = await db.delete(calendarEvents).where(eq(calendarEvents.id, id));
+    return true;
+  }
+
+  // Admin: Email log
+  async getEmailLogs(orderId?: string): Promise<EmailLog[]> {
+    if (orderId) {
+      return db.select().from(emailLog)
+        .where(eq(emailLog.orderId, orderId))
+        .orderBy(desc(emailLog.createdAt));
+    }
+    return db.select().from(emailLog).orderBy(desc(emailLog.createdAt));
+  }
+
+  async createEmailLog(log: InsertEmailLog): Promise<EmailLog> {
+    const [created] = await db.insert(emailLog).values(log).returning();
+    return created;
+  }
+
+  async updateEmailLogStatus(id: string, status: string, errorMessage?: string): Promise<EmailLog | undefined> {
+    const [updated] = await db.update(emailLog)
+      .set({ 
+        status, 
+        errorMessage,
+        sentAt: status === 'sent' ? new Date() : undefined 
+      })
+      .where(eq(emailLog.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Admin: Analytics
+  async getOrderStats(): Promise<{ totalOrders: number; totalRevenue: number; avgOrderValue: number }> {
+    const orders = await db.select().from(wholesaleOrders);
+    const totalOrders = orders.length;
+    const totalRevenue = orders.reduce((sum, order) => sum + parseFloat(order.totalPrice || '0'), 0);
+    const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+    return { totalOrders, totalRevenue, avgOrderValue };
+  }
+
+  async getOrdersByMonth(): Promise<{ month: string; count: number; revenue: number }[]> {
+    const orders = await db.select().from(wholesaleOrders).orderBy(wholesaleOrders.createdAt);
+    const monthlyData: Record<string, { count: number; revenue: number }> = {};
+    
+    orders.forEach(order => {
+      if (order.createdAt) {
+        const month = order.createdAt.toISOString().slice(0, 7);
+        if (!monthlyData[month]) {
+          monthlyData[month] = { count: 0, revenue: 0 };
+        }
+        monthlyData[month].count++;
+        monthlyData[month].revenue += parseFloat(order.totalPrice || '0');
+      }
+    });
+    
+    return Object.entries(monthlyData)
+      .map(([month, data]) => ({ month, ...data }))
+      .sort((a, b) => a.month.localeCompare(b.month));
   }
 }
 
