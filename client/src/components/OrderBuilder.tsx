@@ -235,8 +235,23 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
     });
   
   const variants = productDetail?.variants || [];
-  const availableColors = Array.from(new Set(variants.map(v => v.colorName)));
+  
+  // Group unique colors with their data (hex, swatch image, product image)
+  const colorOptions = variants.reduce((acc, v) => {
+    if (!acc.find(c => c.colorName === v.colorName)) {
+      acc.push({
+        colorName: v.colorName,
+        colorHexCode: v.colorHexCode || null,
+        colorSwatchImage: v.colorSwatchImage || null,
+        imageUrl: v.imageUrl || null,
+      });
+    }
+    return acc;
+  }, [] as { colorName: string; colorHexCode: string | null; colorSwatchImage: string | null; imageUrl: string | null }[]);
+  
+  const availableColors = colorOptions.map(c => c.colorName);
   const selectedVariant = variants.find(v => v.colorName === selectedColor);
+  const selectedColorOption = colorOptions.find(c => c.colorName === selectedColor);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -449,26 +464,76 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
               )}
             </div>
 
-            {selectedProduct && availableColors.length > 0 && (
-              <div>
-                <Label className="text-base font-medium">Select Color</Label>
-                <p className="text-sm text-muted-foreground mb-3">Choose a garment color</p>
-                <div className="flex flex-wrap gap-2">
-                  {availableColors.map((color) => (
-                    <Badge
-                      key={color}
-                      variant={selectedColor === color ? "default" : "outline"}
-                      className="cursor-pointer"
-                      onClick={() => {
-                        setSelectedColor(color);
-                        setTimeout(updateQuote, 0);
-                      }}
-                      data-testid={`color-${color}`}
-                    >
-                      {color}
-                    </Badge>
-                  ))}
+            {selectedProduct && colorOptions.length > 0 && (
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-base font-medium">Select Color</Label>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Choose from {colorOptions.length} available colors
+                    {selectedColor && <span className="ml-1 font-medium">- {selectedColor}</span>}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {colorOptions.map((color) => (
+                      <button
+                        key={color.colorName}
+                        type="button"
+                        title={color.colorName}
+                        className={`relative w-10 h-10 rounded-md overflow-hidden border-2 transition-all ${
+                          selectedColor === color.colorName 
+                            ? 'border-primary ring-2 ring-primary ring-offset-2' 
+                            : 'border-border hover:border-primary/50'
+                        }`}
+                        onClick={() => {
+                          setSelectedColor(color.colorName);
+                          setTimeout(updateQuote, 0);
+                        }}
+                        data-testid={`color-swatch-${color.colorName.replace(/\s+/g, '-').toLowerCase()}`}
+                      >
+                        {color.colorSwatchImage ? (
+                          <img 
+                            src={color.colorSwatchImage} 
+                            alt={color.colorName}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : color.colorHexCode ? (
+                          <div 
+                            className="w-full h-full" 
+                            style={{ backgroundColor: color.colorHexCode }}
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-muted flex items-center justify-center">
+                            <Palette className="h-4 w-4 text-muted-foreground" />
+                          </div>
+                        )}
+                        {selectedColor === color.colorName && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                            <Check className="h-4 w-4 text-white drop-shadow-md" />
+                          </div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+                
+                {selectedColorOption && selectedColorOption.imageUrl && (
+                  <div className="flex items-start gap-4 p-4 bg-muted/30 rounded-lg">
+                    <div className="w-32 h-32 rounded-lg overflow-hidden bg-white flex-shrink-0">
+                      <img 
+                        src={selectedColorOption.imageUrl}
+                        alt={`${selectedProduct.brandName} ${selectedProduct.styleName} in ${selectedColor}`}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <div className="font-medium">{selectedProduct.brandName} {selectedProduct.styleName}</div>
+                      <div className="text-sm text-muted-foreground mb-2">Color: {selectedColor}</div>
+                      <div className="text-lg font-semibold text-primary">
+                        ${(parseFloat(selectedVariant?.price || selectedProduct.basePrice || "0") * 1.35).toFixed(2)}
+                        <span className="text-sm text-muted-foreground font-normal ml-1">per unit</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
