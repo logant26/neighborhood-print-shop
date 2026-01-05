@@ -8,8 +8,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, HardHat, Baby } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag } from "lucide-react";
+import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
+import type { IconType } from "react-icons";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
@@ -30,23 +31,23 @@ interface ProductDetailResponse {
   variants: SupplierVariant[];
 }
 
-const categoryIcons: Record<string, LucideIcon> = {
-  "t-shirts": Shirt,
-  "long-sleeves": Shirt,
-  "tank-tops": Shirt,
-  "hoodies": Shirt,
-  "sweatshirts": Shirt,
-  "pants": Shirt,
-  "shorts": Shirt,
-  "jackets": Shirt,
-  "bags": ShoppingBag,
-  "hats": HardHat,
-  "youth": Baby,
-  "polos": Shirt,
+const categoryIcons: Record<string, IconType> = {
+  "t-shirts": GiTShirt,
+  "long-sleeves": GiShirt,
+  "tank-tops": GiSleevelessJacket,
+  "hoodies": GiHoodie,
+  "sweatshirts": GiHoodie,
+  "pants": GiTrousers,
+  "shorts": GiShorts,
+  "jackets": GiMonclerJacket,
+  "bags": GiBackpack,
+  "hats": GiBilledCap,
+  "youth": GiBabyFace,
+  "polos": GiPoloShirt,
 };
 
-const getCategoryIcon = (slug: string): LucideIcon => {
-  return categoryIcons[slug] || Shirt;
+const getCategoryIcon = (slug: string): IconType => {
+  return categoryIcons[slug] || GiTShirt;
 };
 
 const quantityBreaks = [
