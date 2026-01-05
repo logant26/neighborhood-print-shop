@@ -18,6 +18,7 @@ import tankTopIcon from "@assets/tanktop_1767632492747.png";
 import hoodieIcon from "@assets/hoodie_1767632648251.png";
 import crewneckIcon from "@assets/crewneck_1767632887469.png";
 import pantsIcon from "@assets/pants_1767633028487.png";
+import shortsIcon from "@assets/shorts_1767633134908.png";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
@@ -44,6 +45,7 @@ const categoryCustomImages: Record<string, string> = {
   "hoodies": hoodieIcon,
   "sweatshirts": crewneckIcon,
   "pants": pantsIcon,
+  "shorts": shortsIcon,
 };
 
 const categoryIcons: Record<string, IconType> = {
