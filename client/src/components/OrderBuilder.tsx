@@ -12,6 +12,7 @@ import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, 
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
 import { Textarea } from "@/components/ui/textarea";
+import tshirtIcon from "@assets/shirt_1767632291377.png";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
@@ -31,6 +32,10 @@ interface ProductDetailResponse {
   variants: SupplierVariant[];
 }
 
+const categoryCustomImages: Record<string, string> = {
+  "t-shirts": tshirtIcon,
+};
+
 const categoryIcons: Record<string, IconType> = {
   "t-shirts": GiTShirt,
   "long-sleeves": GiShirt,
@@ -44,6 +49,10 @@ const categoryIcons: Record<string, IconType> = {
   "hats": GiBilledCap,
   "youth": GiBabyFace,
   "polos": GiPoloShirt,
+};
+
+const getCategoryCustomImage = (slug: string): string | null => {
+  return categoryCustomImages[slug] || null;
 };
 
 const getCategoryIcon = (slug: string): IconType => {
@@ -274,6 +283,10 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       data-testid={`category-${category.slug}`}
                     >
                       {(() => {
+                        const customImage = getCategoryCustomImage(category.slug);
+                        if (customImage) {
+                          return <img src={customImage} alt={category.name} className="h-6 w-6 mb-2 dark:invert" />;
+                        }
                         const IconComponent = getCategoryIcon(category.slug);
                         return <IconComponent className="h-6 w-6 text-muted-foreground mb-2" />;
                       })()}
