@@ -13,11 +13,12 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
   
   const user = req.user as any;
-  if (!user?.id) {
+  const userId = user?.claims?.sub || user?.id;
+  if (!userId) {
     return res.status(401).json({ success: false, error: "User not found" });
   }
 
-  const dbUser = await storage.getUser(user.id);
+  const dbUser = await storage.getUser(userId);
   if (!dbUser?.isAdmin) {
     return res.status(403).json({ success: false, error: "Admin access required" });
   }
@@ -443,10 +444,11 @@ export async function registerRoutes(
       return res.json({ success: true, isAdmin: false, isAuthenticated: false });
     }
     const user = req.user as any;
-    if (!user?.id) {
+    const userId = user?.claims?.sub || user?.id;
+    if (!userId) {
       return res.json({ success: true, isAdmin: false, isAuthenticated: true });
     }
-    const dbUser = await storage.getUser(user.id);
+    const dbUser = await storage.getUser(userId);
     res.json({ success: true, isAdmin: dbUser?.isAdmin || false, isAuthenticated: true, user: dbUser });
   });
 
@@ -456,18 +458,19 @@ export async function registerRoutes(
       return res.status(401).json({ success: false, error: "Not authenticated" });
     }
     const user = req.user as any;
-    if (!user?.id) {
+    const userId = user?.claims?.sub || user?.id;
+    if (!userId) {
       return res.status(401).json({ success: false, error: "User not found" });
     }
     
-    const currentUser = await storage.getUser(user.id);
+    const currentUser = await storage.getUser(userId);
     const hasAnyAdmin = await storage.hasAnyAdmin();
     
     if (hasAnyAdmin && !currentUser?.isAdmin) {
       return res.status(403).json({ success: false, error: "Only admins can promote users" });
     }
     
-    const targetUserId = req.body.userId || user.id;
+    const targetUserId = req.body.userId || userId;
     const updated = await storage.setUserAdmin(targetUserId, true);
     res.json({ success: true, user: updated });
   });
