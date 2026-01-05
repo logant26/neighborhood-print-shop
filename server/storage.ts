@@ -422,12 +422,15 @@ export class DatabaseStorage implements IStorage {
     }
     
     if (conditions.length > 0) {
-      // Order by display order first (nulls last), then by style name
+      // Order by display order first (nulls last), then by style name (with fallback to styleNumber)
       return db.select().from(supplierProducts)
         .where(and(...conditions))
-        .orderBy(sql`COALESCE(${supplierProducts.wholesaleDisplayOrder}, 999999)`, supplierProducts.styleName);
+        .orderBy(
+          sql`COALESCE(${supplierProducts.wholesaleDisplayOrder}, 999999)`,
+          sql`COALESCE(${supplierProducts.styleName}, ${supplierProducts.styleNumber}, '')`
+        );
     }
-    return db.select().from(supplierProducts).orderBy(supplierProducts.styleName);
+    return db.select().from(supplierProducts).orderBy(sql`COALESCE(${supplierProducts.styleName}, ${supplierProducts.styleNumber}, '')`);
   }
 
   async getSupplierProduct(id: string): Promise<SupplierProduct | undefined> {

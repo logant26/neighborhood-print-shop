@@ -272,8 +272,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
-  const baseCost = selectedVariant ? parseFloat(selectedVariant.price || "0") : parseFloat(selectedProduct?.basePrice || "0");
-  const garmentCost = baseCost * 1.35; // 35% markup
+  // garmentCost is the raw supplier cost - QuoteCalculator applies its own profit margin
+  const garmentCost = selectedVariant ? parseFloat(selectedVariant.price || "0") : parseFloat(selectedProduct?.basePrice || "0");
 
   const updateQuote = () => {
     if (selectedProduct && onQuoteUpdate) {
