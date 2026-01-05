@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useLocation, Route, Switch } from "wouter";
 import {
   LayoutDashboard,
@@ -24,6 +24,9 @@ import {
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import AdminDashboard from "./AdminDashboard";
 import AdminOrders from "./AdminOrders";
 import AdminArtwork from "./AdminArtwork";
@@ -123,6 +126,62 @@ function AdminSidebar({ user }: { user?: AdminUser }) {
   );
 }
 
+function BecomeAdminScreen({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const { toast } = useToast();
+  
+  const becomeAdminMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/admin/make-admin");
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Success", description: "You are now an admin!" });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/status"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-semibold text-foreground">Access Denied</h1>
+          <p className="mt-2 text-muted-foreground">Please log in to access the admin dashboard.</p>
+          <a href="/api/login" className="mt-4 inline-block" data-testid="link-login">
+            <Button>Sign In</Button>
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen items-center justify-center">
+      <div className="text-center max-w-md">
+        <h1 className="text-2xl font-semibold text-foreground">Admin Setup</h1>
+        <p className="mt-2 text-muted-foreground">
+          You are logged in but don't have admin access yet. Click below to become the first administrator.
+        </p>
+        <Button 
+          onClick={() => becomeAdminMutation.mutate()}
+          disabled={becomeAdminMutation.isPending}
+          className="mt-4"
+          data-testid="button-become-admin"
+        >
+          {becomeAdminMutation.isPending ? "Setting up..." : "Become Admin"}
+        </Button>
+        <div className="mt-4">
+          <Link href="/" className="text-sm text-muted-foreground underline" data-testid="link-go-home">
+            Go to Homepage
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminLayout() {
   const { data, isLoading, error } = useQuery<AdminStatusResponse>({
     queryKey: ["/api/admin/status"],
@@ -139,32 +198,8 @@ export default function AdminLayout() {
     );
   }
 
-  if (error || !data?.isAuthenticated) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-semibold text-foreground">Access Denied</h1>
-          <p className="mt-2 text-muted-foreground">Please log in to access the admin dashboard.</p>
-          <Link href="/" className="mt-4 inline-block text-primary underline" data-testid="link-go-home">
-            Go to Homepage
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (!data?.isAdmin) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-semibold text-foreground">Admin Access Required</h1>
-          <p className="mt-2 text-muted-foreground">You do not have administrator privileges.</p>
-          <Link href="/" className="mt-4 inline-block text-primary underline" data-testid="link-go-home">
-            Go to Homepage
-          </Link>
-        </div>
-      </div>
-    );
+  if (error || !data?.isAdmin) {
+    return <BecomeAdminScreen isAuthenticated={data?.isAuthenticated || false} />;
   }
 
   const sidebarStyle = {
