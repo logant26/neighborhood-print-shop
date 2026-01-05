@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import tshirtIcon from "@assets/shirt_1767632291377.png";
 import longSleeveIcon from "@assets/long_sleeve_1767632426778.png";
 import tankTopIcon from "@assets/tanktop_1767632492747.png";
+import hoodieIcon from "@assets/hoodie_1767632648251.png";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
@@ -38,6 +39,7 @@ const categoryCustomImages: Record<string, string> = {
   "t-shirts": tshirtIcon,
   "long-sleeves": longSleeveIcon,
   "tank-tops": tankTopIcon,
+  "hoodies": hoodieIcon,
 };
 
 const categoryIcons: Record<string, IconType> = {
