@@ -800,6 +800,93 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Set up curated category products with specific ordering
+  app.post("/api/admin/catalog/setup-curated", requireAdmin, async (req, res) => {
+    try {
+      const { categorySlug, styleNumbers, preferredBrands } = req.body;
+      if (!categorySlug || !Array.isArray(styleNumbers)) {
+        return res.status(400).json({ success: false, error: "categorySlug and styleNumbers array required" });
+      }
+      
+      // Get the category by slug
+      const categories = await storage.getProductCategories();
+      const category = categories.find(c => c.slug === categorySlug);
+      if (!category) {
+        return res.status(404).json({ success: false, error: "Category not found" });
+      }
+      
+      // Get all products in the category
+      const allProducts = await storage.getSupplierProducts();
+      
+      // First, clear all wholesaleDisplayOrder and approval for this category
+      const categoryProducts = allProducts.filter(p => p.categoryId === category.id);
+      for (const product of categoryProducts) {
+        await storage.updateSupplierProduct(product.id, { 
+          wholesaleDisplayOrder: null,
+          isApprovedForWholesale: false 
+        });
+      }
+      
+      const preferredBrandList = preferredBrands || [
+        "BELLA + CANVAS", "Gildan", "Next Level", "Comfort Colors", "Hanes", "ComfortWash by Hanes"
+      ];
+      
+      // Find and set up each requested product in order
+      const results: { styleNumber: string; found: boolean; productId?: string; brand?: string }[] = [];
+      let displayOrder = 1;
+      
+      for (const styleNumber of styleNumbers) {
+        const normalizedStyle = styleNumber.toString().toUpperCase().trim();
+        
+        // Find matching products (may be multiple from different brands)
+        const matches = allProducts.filter(p => 
+          p.styleName?.toUpperCase() === normalizedStyle
+        );
+        
+        if (matches.length === 0) {
+          results.push({ styleNumber, found: false });
+          continue;
+        }
+        
+        // Prefer products from preferred brands
+        let selectedProduct = matches[0];
+        for (const brand of preferredBrandList) {
+          const brandMatch = matches.find(p => p.brandName?.toLowerCase().includes(brand.toLowerCase()));
+          if (brandMatch) {
+            selectedProduct = brandMatch;
+            break;
+          }
+        }
+        
+        // Update the product
+        await storage.updateSupplierProduct(selectedProduct.id, {
+          categoryId: category.id,
+          manualCategoryId: category.id,
+          isApprovedForWholesale: true,
+          wholesaleDisplayOrder: displayOrder,
+        });
+        
+        results.push({ 
+          styleNumber, 
+          found: true, 
+          productId: selectedProduct.id,
+          brand: selectedProduct.brandName || undefined
+        });
+        displayOrder++;
+      }
+      
+      res.json({ 
+        success: true, 
+        categoryId: category.id,
+        results,
+        foundCount: results.filter(r => r.found).length,
+        notFoundCount: results.filter(r => !r.found).length
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Admin: Get suppliers
   app.get("/api/admin/catalog/suppliers", requireAdmin, async (req, res) => {
     try {

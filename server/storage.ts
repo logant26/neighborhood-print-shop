@@ -422,7 +422,10 @@ export class DatabaseStorage implements IStorage {
     }
     
     if (conditions.length > 0) {
-      return db.select().from(supplierProducts).where(and(...conditions)).orderBy(supplierProducts.styleName);
+      // Order by display order first (nulls last), then by style name
+      return db.select().from(supplierProducts)
+        .where(and(...conditions))
+        .orderBy(sql`COALESCE(${supplierProducts.wholesaleDisplayOrder}, 999999)`, supplierProducts.styleName);
     }
     return db.select().from(supplierProducts).orderBy(supplierProducts.styleName);
   }

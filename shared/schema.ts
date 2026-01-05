@@ -278,6 +278,8 @@ export const supplierProducts = pgTable("supplier_products", {
   isApprovedForWholesale: boolean("is_approved_for_wholesale").default(false),
   isApprovedForRetail: boolean("is_approved_for_retail").default(false),
   retailMarkup: decimal("retail_markup", { precision: 5, scale: 2 }),
+  // Display order for curated category lists (lower = shown first, null = not featured)
+  wholesaleDisplayOrder: integer("wholesale_display_order"),
   lastSyncAt: timestamp("last_sync_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
