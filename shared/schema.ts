@@ -300,6 +300,8 @@ export const supplierVariants = pgTable("supplier_variants", {
   supplierSku: text("supplier_sku").notNull(),
   colorName: text("color_name").notNull(),
   colorCode: text("color_code"),
+  colorHexCode: text("color_hex_code"),
+  colorSwatchImage: text("color_swatch_image"),
   sizeName: text("size_name").notNull(),
   sizeCode: text("size_code"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
