@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Check, X, Search, Filter, Loader2 } from "lucide-react";
+import { RefreshCw, Check, X, Search, Filter, Loader2, Trash2, Edit2, Plus, GripVertical, ToggleLeft, ToggleRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { SupplierProduct, ProductCategory } from "@shared/schema";
@@ -38,8 +41,15 @@ export default function AdminCatalog() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [approvalFilter, setApprovalFilter] = useState<string>("all");
+  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
+  const [editingCategory, setEditingCategory] = useState<ProductCategory | null>(null);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategorySlug, setNewCategorySlug] = useState("");
+  const [showNewCategoryDialog, setShowNewCategoryDialog] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<SupplierProduct | null>(null);
+  const [editProductPrice, setEditProductPrice] = useState("");
 
-  const { data: categoriesData } = useQuery<CategoriesResponse>({
+  const { data: categoriesData, refetch: refetchCategories } = useQuery<CategoriesResponse>({
     queryKey: ["/api/catalog/categories"],
   });
 
@@ -116,9 +126,89 @@ export default function AdminCatalog() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
       toast({ title: "Product updated" });
+      setEditingProduct(null);
     },
     onError: (error: Error) => {
       toast({ title: "Update failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteProductMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiRequest("DELETE", `/api/admin/catalog/products/${id}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
+      toast({ title: "Product deleted" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Delete failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const bulkUpdateMutation = useMutation({
+    mutationFn: async ({ ids, updates }: { ids: string[]; updates: Partial<SupplierProduct> }) => {
+      const response = await apiRequest("POST", "/api/admin/catalog/products/bulk-update", { ids, updates });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
+      toast({ title: `Updated ${data.updatedCount} products` });
+      setSelectedProducts(new Set());
+    },
+    onError: (error: Error) => {
+      toast({ title: "Bulk update failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const createCategoryMutation = useMutation({
+    mutationFn: async (category: { name: string; slug: string; isActive: boolean; displayOrder: number }) => {
+      const response = await apiRequest("POST", "/api/admin/catalog/categories", category);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
+      toast({ title: "Category created" });
+      setShowNewCategoryDialog(false);
+      setNewCategoryName("");
+      setNewCategorySlug("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to create category", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: async ({ id, updates }: { id: string; updates: Partial<ProductCategory> }) => {
+      const response = await apiRequest("PATCH", `/api/admin/catalog/categories/${id}`, updates);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
+      toast({ title: "Category updated" });
+      setEditingCategory(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Update failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiRequest("DELETE", `/api/admin/catalog/categories/${id}`);
+      const data = await response.json();
+      if (!data.success) {
+        throw new Error(data.error || "Failed to delete category");
+      }
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
+      toast({ title: "Category deleted" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Delete failed", description: error.message, variant: "destructive" });
     },
   });
 
@@ -140,6 +230,34 @@ export default function AdminCatalog() {
       ? { isApprovedForWholesale: !product.isApprovedForWholesale }
       : { isApprovedForRetail: !product.isApprovedForRetail };
     updateProductMutation.mutate({ id: product.id, updates });
+  };
+
+  const toggleProductSelection = (id: string) => {
+    setSelectedProducts(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) {
+        newSet.delete(id);
+      } else {
+        newSet.add(id);
+      }
+      return newSet;
+    });
+  };
+
+  const toggleAllProducts = () => {
+    if (selectedProducts.size === filteredProducts.length) {
+      setSelectedProducts(new Set());
+    } else {
+      setSelectedProducts(new Set(filteredProducts.map(p => p.id)));
+    }
+  };
+
+  const handleBulkApprove = (type: "wholesale" | "retail", approve: boolean) => {
+    const ids = Array.from(selectedProducts);
+    const updates = type === "wholesale"
+      ? { isApprovedForWholesale: approve }
+      : { isApprovedForRetail: approve };
+    bulkUpdateMutation.mutate({ ids, updates });
   };
 
   return (
@@ -180,133 +298,360 @@ export default function AdminCatalog() {
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Filter className="h-5 w-5" />
-            Filters
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex-1 min-w-64">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="Search by name, style number, or brand..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
-                  data-testid="input-search-products"
-                />
-              </div>
-            </div>
-            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-              <SelectTrigger className="w-48" data-testid="select-category">
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={approvalFilter} onValueChange={setApprovalFilter}>
-              <SelectTrigger className="w-48" data-testid="select-approval">
-                <SelectValue placeholder="All Products" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Products</SelectItem>
-                <SelectItem value="true">Approved Only</SelectItem>
-                <SelectItem value="false">Not Approved</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="products">
+        <TabsList>
+          <TabsTrigger value="products" data-testid="tab-products">Products</TabsTrigger>
+          <TabsTrigger value="categories" data-testid="tab-categories">Categories</TabsTrigger>
+        </TabsList>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Products ({filteredProducts.length})</CardTitle>
-          <CardDescription>
-            Toggle approvals to make products available in wholesale ordering or retail shop
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoadingProducts ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-muted-foreground">
-                {products.length === 0
-                  ? "No products in catalog. Click 'Sync from S&S' to import products."
-                  : "No products match your filters."}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {filteredProducts.map((product) => (
-                <div
-                  key={product.id}
-                  className="flex flex-wrap items-center gap-4 p-4 border rounded-md"
-                  data-testid={`product-row-${product.id}`}
-                >
-                  <div className="w-16 h-16 bg-muted rounded-md overflow-hidden flex-shrink-0">
-                    {product.imageUrl ? (
-                      <img
-                        src={product.imageUrl}
-                        alt={product.styleName || "Product"}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">
-                        No Image
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="font-medium text-foreground truncate">
-                        {product.styleName}
-                      </h4>
-                      <Badge variant="outline" className="text-xs">
-                        {product.styleNumber}
-                      </Badge>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{product.brandName}</p>
-                    {product.basePrice && (
-                      <p className="text-sm font-medium">${product.basePrice}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-6">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <Checkbox
-                        checked={product.isApprovedForWholesale || false}
-                        onCheckedChange={() => handleApprovalToggle(product, "wholesale")}
-                        data-testid={`checkbox-wholesale-${product.id}`}
-                      />
-                      <span className="text-sm">Wholesale</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <Checkbox
-                        checked={product.isApprovedForRetail || false}
-                        onCheckedChange={() => handleApprovalToggle(product, "retail")}
-                        data-testid={`checkbox-retail-${product.id}`}
-                      />
-                      <span className="text-sm">Retail</span>
-                    </label>
+        <TabsContent value="products" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Filter className="h-5 w-5" />
+                Filters
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex-1 min-w-64">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by name, style number, or brand..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-10"
+                      data-testid="input-search-products"
+                    />
                   </div>
                 </div>
-              ))}
-            </div>
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger className="w-48" data-testid="select-category">
+                    <SelectValue placeholder="All Categories" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Categories</SelectItem>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={approvalFilter} onValueChange={setApprovalFilter}>
+                  <SelectTrigger className="w-48" data-testid="select-approval">
+                    <SelectValue placeholder="All Products" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Products</SelectItem>
+                    <SelectItem value="true">Approved Only</SelectItem>
+                    <SelectItem value="false">Not Approved</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+
+          {selectedProducts.size > 0 && (
+            <Card>
+              <CardContent className="py-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-sm font-medium">{selectedProducts.size} selected</span>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => handleBulkApprove("wholesale", true)} data-testid="button-bulk-approve-wholesale">
+                      <ToggleRight className="h-4 w-4 mr-1" />
+                      Approve Wholesale
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => handleBulkApprove("wholesale", false)} data-testid="button-bulk-reject-wholesale">
+                      <ToggleLeft className="h-4 w-4 mr-1" />
+                      Reject Wholesale
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => handleBulkApprove("retail", true)} data-testid="button-bulk-approve-retail">
+                      <ToggleRight className="h-4 w-4 mr-1" />
+                      Approve Retail
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => handleBulkApprove("retail", false)} data-testid="button-bulk-reject-retail">
+                      <ToggleLeft className="h-4 w-4 mr-1" />
+                      Reject Retail
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setSelectedProducts(new Set())} data-testid="button-clear-selection">
+                      <X className="h-4 w-4" />
+                      Clear
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           )}
-        </CardContent>
-      </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <CardTitle>Products ({filteredProducts.length})</CardTitle>
+                  <CardDescription>
+                    Toggle approvals to make products available in wholesale ordering or retail shop
+                  </CardDescription>
+                </div>
+                {filteredProducts.length > 0 && (
+                  <Button variant="outline" size="sm" onClick={toggleAllProducts} data-testid="button-select-all">
+                    {selectedProducts.size === filteredProducts.length ? "Deselect All" : "Select All"}
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {isLoadingProducts ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : filteredProducts.length === 0 ? (
+                <div className="text-center py-12">
+                  <p className="text-muted-foreground">
+                    {products.length === 0
+                      ? "No products in catalog. Click 'Sync from S&S' to import products."
+                      : "No products match your filters."}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredProducts.map((product) => (
+                    <div
+                      key={product.id}
+                      className={`flex flex-wrap items-center gap-4 p-4 border rounded-md ${selectedProducts.has(product.id) ? 'bg-muted/50 border-primary/50' : ''}`}
+                      data-testid={`product-row-${product.id}`}
+                    >
+                      <Checkbox
+                        checked={selectedProducts.has(product.id)}
+                        onCheckedChange={() => toggleProductSelection(product.id)}
+                        data-testid={`checkbox-select-${product.id}`}
+                      />
+                      <div className="w-16 h-16 bg-muted rounded-md overflow-hidden flex-shrink-0">
+                        {product.imageUrl ? (
+                          <img
+                            src={product.imageUrl}
+                            alt={product.styleName || "Product"}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">
+                            No Image
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="font-medium text-foreground truncate">
+                            {product.styleName}
+                          </h4>
+                          <Badge variant="outline" className="text-xs">
+                            {product.styleNumber}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground">{product.brandName}</p>
+                        {product.basePrice && (
+                          <p className="text-sm font-medium">${product.basePrice}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <Checkbox
+                            checked={product.isApprovedForWholesale || false}
+                            onCheckedChange={() => handleApprovalToggle(product, "wholesale")}
+                            data-testid={`checkbox-wholesale-${product.id}`}
+                          />
+                          <span className="text-sm">Wholesale</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <Checkbox
+                            checked={product.isApprovedForRetail || false}
+                            onCheckedChange={() => handleApprovalToggle(product, "retail")}
+                            data-testid={`checkbox-retail-${product.id}`}
+                          />
+                          <span className="text-sm">Retail</span>
+                        </label>
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => {
+                                setEditingProduct(product);
+                                setEditProductPrice(product.basePrice || "");
+                              }}
+                              data-testid={`button-edit-${product.id}`}
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Edit Product</DialogTitle>
+                              <DialogDescription>Update product details</DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-4">
+                              <div>
+                                <Label>Base Price</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={editProductPrice}
+                                  onChange={(e) => setEditProductPrice(e.target.value)}
+                                  data-testid="input-edit-price"
+                                />
+                              </div>
+                            </div>
+                            <DialogFooter>
+                              <Button
+                                onClick={() => {
+                                  if (editingProduct) {
+                                    updateProductMutation.mutate({
+                                      id: editingProduct.id,
+                                      updates: { basePrice: editProductPrice },
+                                    });
+                                  }
+                                }}
+                                disabled={updateProductMutation.isPending}
+                                data-testid="button-save-product"
+                              >
+                                {updateProductMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+                              </Button>
+                            </DialogFooter>
+                          </DialogContent>
+                        </Dialog>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => deleteProductMutation.mutate(product.id)}
+                          disabled={deleteProductMutation.isPending}
+                          data-testid={`button-delete-${product.id}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="categories" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <CardTitle>Categories</CardTitle>
+                  <CardDescription>Organize products into clothing types</CardDescription>
+                </div>
+                <Dialog open={showNewCategoryDialog} onOpenChange={setShowNewCategoryDialog}>
+                  <DialogTrigger asChild>
+                    <Button data-testid="button-add-category">
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Category
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>New Category</DialogTitle>
+                      <DialogDescription>Create a new product category</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div>
+                        <Label>Name</Label>
+                        <Input
+                          value={newCategoryName}
+                          onChange={(e) => {
+                            setNewCategoryName(e.target.value);
+                            setNewCategorySlug(e.target.value.toLowerCase().replace(/\s+/g, "-"));
+                          }}
+                          placeholder="T-Shirts"
+                          data-testid="input-category-name"
+                        />
+                      </div>
+                      <div>
+                        <Label>Slug</Label>
+                        <Input
+                          value={newCategorySlug}
+                          onChange={(e) => setNewCategorySlug(e.target.value)}
+                          placeholder="t-shirts"
+                          data-testid="input-category-slug"
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button
+                        onClick={() => {
+                          createCategoryMutation.mutate({
+                            name: newCategoryName,
+                            slug: newCategorySlug,
+                            isActive: true,
+                            displayOrder: categories.length,
+                          });
+                        }}
+                        disabled={createCategoryMutation.isPending || !newCategoryName || !newCategorySlug}
+                        data-testid="button-create-category"
+                      >
+                        {createCategoryMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {categories.length === 0 ? (
+                  <p className="text-muted-foreground text-center py-8">
+                    No categories yet. Sync from S&S to create categories automatically, or add them manually.
+                  </p>
+                ) : (
+                  categories.map((category) => (
+                    <div
+                      key={category.id}
+                      className="flex items-center gap-4 p-3 border rounded-md"
+                      data-testid={`category-row-${category.id}`}
+                    >
+                      <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab" />
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{category.name}</span>
+                          <Badge variant="outline" className="text-xs">{category.slug}</Badge>
+                          {!category.isActive && (
+                            <Badge variant="secondary" className="text-xs">Inactive</Badge>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => updateCategoryMutation.mutate({
+                          id: category.id,
+                          updates: { isActive: !category.isActive }
+                        })}
+                        data-testid={`button-toggle-category-${category.id}`}
+                      >
+                        {category.isActive ? "Deactivate" : "Activate"}
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => deleteCategoryMutation.mutate(category.id)}
+                        disabled={deleteCategoryMutation.isPending}
+                        data-testid={`button-delete-category-${category.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

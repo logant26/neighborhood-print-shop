@@ -720,5 +720,62 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Delete a product
+  app.delete("/api/admin/catalog/products/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteSupplierProduct(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete product" });
+    }
+  });
+
+  // Admin: Bulk update products
+  app.post("/api/admin/catalog/products/bulk-update", requireAdmin, async (req, res) => {
+    try {
+      const { ids, updates } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ success: false, error: "No products selected" });
+      }
+      const count = await storage.bulkUpdateSupplierProducts(ids, updates);
+      res.json({ success: true, updatedCount: count });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to bulk update products" });
+    }
+  });
+
+  // Admin: Create category
+  app.post("/api/admin/catalog/categories", requireAdmin, async (req, res) => {
+    try {
+      const category = await storage.createProductCategory(req.body);
+      res.json({ success: true, category });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to create category" });
+    }
+  });
+
+  // Admin: Update category
+  app.patch("/api/admin/catalog/categories/:id", requireAdmin, async (req, res) => {
+    try {
+      const category = await storage.updateProductCategory(req.params.id, req.body);
+      if (!category) {
+        return res.status(404).json({ success: false, error: "Category not found" });
+      }
+      res.json({ success: true, category });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update category" });
+    }
+  });
+
+  // Admin: Delete category
+  app.delete("/api/admin/catalog/categories/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteProductCategory(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ success: false, error: error.message || "Failed to delete category" });
+    }
+  });
+
   return httpServer;
 }

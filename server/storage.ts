@@ -36,7 +36,7 @@ import {
 } from "@shared/schema";
 import { users, type User } from "@shared/models/auth";
 import { db } from "./db";
-import { eq, desc, gte, lte, and, sql } from "drizzle-orm";
+import { eq, desc, gte, lte, and, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
   getRetailProducts(): Promise<RetailProduct[]>;
@@ -93,12 +93,16 @@ export interface IStorage {
   getProductCategories(): Promise<ProductCategory[]>;
   getProductCategory(id: string): Promise<ProductCategory | undefined>;
   createProductCategory(category: InsertProductCategory): Promise<ProductCategory>;
+  updateProductCategory(id: string, updates: Partial<InsertProductCategory>): Promise<ProductCategory | undefined>;
+  deleteProductCategory(id: string): Promise<boolean>;
 
   getSupplierProducts(options?: { categoryId?: string; supplierId?: string; approvedForWholesale?: boolean; approvedForRetail?: boolean }): Promise<SupplierProduct[]>;
   getSupplierProduct(id: string): Promise<SupplierProduct | undefined>;
   getSupplierProductByStyleId(supplierId: string, styleId: string): Promise<SupplierProduct | undefined>;
   createSupplierProduct(product: InsertSupplierProduct): Promise<SupplierProduct>;
   updateSupplierProduct(id: string, updates: Partial<InsertSupplierProduct>): Promise<SupplierProduct | undefined>;
+  deleteSupplierProduct(id: string): Promise<boolean>;
+  bulkUpdateSupplierProducts(ids: string[], updates: Partial<InsertSupplierProduct>): Promise<number>;
 
   getSupplierVariants(productId: string): Promise<SupplierVariant[]>;
   getSupplierVariant(id: string): Promise<SupplierVariant | undefined>;
@@ -368,6 +372,23 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  async updateProductCategory(id: string, updates: Partial<InsertProductCategory>): Promise<ProductCategory | undefined> {
+    const [updated] = await db.update(productCategories)
+      .set(updates)
+      .where(eq(productCategories.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteProductCategory(id: string): Promise<boolean> {
+    const productsInCategory = await db.select().from(supplierProducts).where(eq(supplierProducts.categoryId, id)).limit(1);
+    if (productsInCategory.length > 0) {
+      throw new Error("Cannot delete category with products. Remove or reassign products first.");
+    }
+    await db.delete(productCategories).where(eq(productCategories.id, id));
+    return true;
+  }
+
   async getSupplierProducts(options?: { categoryId?: string; supplierId?: string; approvedForWholesale?: boolean; approvedForRetail?: boolean }): Promise<SupplierProduct[]> {
     let query = db.select().from(supplierProducts);
     const conditions = [];
@@ -416,6 +437,20 @@ export class DatabaseStorage implements IStorage {
       .where(eq(supplierProducts.id, id))
       .returning();
     return updated;
+  }
+
+  async deleteSupplierProduct(id: string): Promise<boolean> {
+    await db.delete(supplierVariants).where(eq(supplierVariants.productId, id));
+    await db.delete(supplierProducts).where(eq(supplierProducts.id, id));
+    return true;
+  }
+
+  async bulkUpdateSupplierProducts(ids: string[], updates: Partial<InsertSupplierProduct>): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.update(supplierProducts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(inArray(supplierProducts.id, ids));
+    return ids.length;
   }
 
   async getSupplierVariants(productId: string): Promise<SupplierVariant[]> {
