@@ -272,7 +272,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
-  const garmentCost = selectedVariant ? parseFloat(selectedVariant.price || "0") : parseFloat(selectedProduct?.basePrice || "0");
+  const baseCost = selectedVariant ? parseFloat(selectedVariant.price || "0") : parseFloat(selectedProduct?.basePrice || "0");
+  const garmentCost = baseCost * 1.35; // 35% markup
 
   const updateQuote = () => {
     if (selectedProduct && onQuoteUpdate) {
@@ -435,11 +436,11 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="font-medium">{product.brandName} {categories.find(c => c.id === selectedCategory)?.name?.replace(/s$/, '') || ''}</div>
-                        <div className="text-sm text-muted-foreground">Style: {product.styleNumber}</div>
+                        <div className="font-medium">{product.brandName} {product.styleName || ''}</div>
+                        <div className="text-sm text-muted-foreground">Style #{product.styleName || product.styleNumber}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-semibold">${product.basePrice}</div>
+                        <div className="font-semibold">${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}</div>
                         <div className="text-xs text-muted-foreground">per unit</div>
                       </div>
                     </div>
