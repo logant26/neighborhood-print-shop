@@ -110,85 +110,137 @@ const CATEGORY_MAPPING: Record<string, { name: string; slug: string; icon: strin
     name: "T-Shirts",
     slug: "t-shirts",
     icon: "Shirt",
-    keywords: ["tee", "t-shirt", "short sleeve", "crew neck tee"],
+    keywords: ["tee", "t-shirt"],
   },
   "long-sleeves": {
     name: "Long Sleeves",
     slug: "long-sleeves",
     icon: "Shirt",
-    keywords: ["long sleeve", "ls tee"],
+    keywords: ["long sleeve", "longsleeve", "ls tee", "l/s"],
   },
   "tank-tops": {
     name: "Tank Tops",
     slug: "tank-tops",
     icon: "Shirt",
-    keywords: ["tank", "sleeveless", "muscle"],
+    keywords: ["tank top", "tank ", "sleeveless", "muscle tee", "muscle tank"],
   },
   "hoodies": {
     name: "Hoodies",
     slug: "hoodies",
     icon: "Shirt",
-    keywords: ["hoodie", "hooded", "pullover hood", "zip hood"],
+    keywords: ["hoodie", "hooded sweatshirt", "pullover hood", "zip hood", "hooded pullover"],
   },
   "sweatshirts": {
     name: "Sweatshirts & Crews",
     slug: "sweatshirts",
     icon: "Shirt",
-    keywords: ["sweatshirt", "crewneck", "crew sweat", "fleece crew"],
+    keywords: ["sweatshirt", "crewneck sweat", "crew sweat", "fleece crew", "crew neck fleece"],
   },
   "pants": {
     name: "Pants & Joggers",
     slug: "pants",
     icon: "Shirt",
-    keywords: ["pant", "jogger", "sweatpant"],
+    keywords: ["pants", "joggers", "sweatpants", "jogger pant"],
   },
   "shorts": {
     name: "Shorts",
     slug: "shorts",
     icon: "Shirt",
-    keywords: ["short", "gym short", "athletic short"],
+    keywords: ["shorts", "gym shorts", "athletic shorts", "running shorts", "mesh shorts"],
   },
   "jackets": {
     name: "Jackets & Outerwear",
     slug: "jackets",
     icon: "Shirt",
-    keywords: ["jacket", "windbreaker", "coach", "bomber", "outerwear"],
+    keywords: ["jacket", "windbreaker", "coach jacket", "bomber", "outerwear", "vest", "coat", "parka", "anorak"],
   },
   "bags": {
     name: "Bags & Totes",
     slug: "bags",
     icon: "ShoppingBag",
-    keywords: ["bag", "tote", "backpack", "duffle", "drawstring"],
+    keywords: ["bag", "tote", "backpack", "duffle", "drawstring bag", "cinch", "sack"],
   },
   "hats": {
     name: "Hats & Caps",
     slug: "hats",
     icon: "HardHat",
-    keywords: ["hat", "cap", "beanie", "visor", "trucker"],
+    keywords: ["hat", "cap", "beanie", "visor", "trucker", "snapback", "headwear", "headband"],
   },
   "youth": {
     name: "Youth Apparel",
     slug: "youth",
     icon: "Baby",
-    keywords: ["youth", "kids", "children", "toddler", "infant"],
+    keywords: ["youth", "kids", "children", "toddler", "infant", "baby"],
   },
   "polos": {
     name: "Polos",
     slug: "polos",
     icon: "Shirt",
-    keywords: ["polo", "golf shirt"],
+    keywords: ["polo", "golf shirt", "pique"],
   },
 };
 
 function categorizeProduct(styleName: string, brandName: string): string {
-  const searchText = `${styleName} ${brandName}`.toLowerCase();
+  const searchText = ` ${styleName} ${brandName} `.toLowerCase();
   
-  for (const [categorySlug, config] of Object.entries(CATEGORY_MAPPING)) {
-    for (const keyword of config.keywords) {
-      if (searchText.includes(keyword.toLowerCase())) {
-        return categorySlug;
-      }
-    }
+  // Check categories in priority order - more specific first
+  // Youth detection first (can be youth t-shirts, youth hoodies, etc.)
+  if (/\byouth\b|\bkids\b|\bchildren\b|\btoddler\b|\binfant\b|\bbaby\b/i.test(searchText)) {
+    return "youth";
+  }
+  
+  // Hats and bags - distinct categories
+  if (/\bhat\b|\bcap\b|\bbeanie\b|\bvisor\b|\btrucker\b|\bsnapback\b|\bheadwear\b|\bheadband\b/i.test(searchText)) {
+    return "hats";
+  }
+  
+  if (/\bbag\b|\btote\b|\bbackpack\b|\bduffle\b|\bdrawstring\b|\bcinch\b|\bsack\b/i.test(searchText)) {
+    return "bags";
+  }
+  
+  // Outerwear - jackets, vests, coats
+  if (/\bjacket\b|\bwindbreaker\b|\bbomber\b|\bouterwear\b|\bvest\b|\bcoat\b|\bparka\b|\banorak\b/i.test(searchText)) {
+    return "jackets";
+  }
+  
+  // Hoodies (before sweatshirts - hoodies are more specific)
+  if (/\bhoodie\b|\bhooded\b|\bhood\b/i.test(searchText)) {
+    return "hoodies";
+  }
+  
+  // Sweatshirts / crews (no hood)
+  if (/\bsweatshirt\b|\bcrewneck\b|\bfleece crew\b/i.test(searchText)) {
+    return "sweatshirts";
+  }
+  
+  // Polos
+  if (/\bpolo\b|\bgolf shirt\b|\bpique\b/i.test(searchText)) {
+    return "polos";
+  }
+  
+  // Tank tops (before t-shirts)
+  if (/\btank\b|\bsleeveless\b|\bmuscle\b/i.test(searchText)) {
+    return "tank-tops";
+  }
+  
+  // Long sleeves (before t-shirts - more specific)
+  if (/\blong sleeve\b|\blongsleeve\b|\bl\/s\b|\bls tee\b|\blong-sleeve\b/i.test(searchText)) {
+    return "long-sleeves";
+  }
+  
+  // Pants and joggers
+  if (/\bpants\b|\bpant\b|\bjoggers\b|\bjogger\b|\bsweatpants\b/i.test(searchText)) {
+    return "pants";
+  }
+  
+  // Shorts - must NOT match "short sleeve"
+  if (/\bshorts\b/i.test(searchText)) {
+    return "shorts";
+  }
+  
+  // T-shirts - broadest category, check last
+  if (/\btee\b|\bt-shirt\b|\btshirt\b/i.test(searchText)) {
+    return "t-shirts";
   }
   
   return "other";
@@ -377,4 +429,34 @@ export async function testSSConnection(): Promise<{ success: boolean; message: s
       message: error.message,
     };
   }
+}
+
+export async function recategorizeProducts(): Promise<{ updated: number; errors: string[] }> {
+  const errors: string[] = [];
+  let updated = 0;
+  
+  try {
+    const categories = await storage.getProductCategories();
+    const categoryMap = new Map(categories.map(c => [c.slug, c.id]));
+    
+    const products = await storage.getSupplierProducts();
+    
+    for (const product of products) {
+      try {
+        const newCategorySlug = categorizeProduct(product.styleName || "", product.brandName || "");
+        const newCategoryId = categoryMap.get(newCategorySlug) || categoryMap.get("other")!;
+        
+        if (product.categoryId !== newCategoryId && newCategoryId) {
+          await storage.updateSupplierProduct(product.id, { categoryId: newCategoryId });
+          updated++;
+        }
+      } catch (error: any) {
+        errors.push(`Product ${product.id}: ${error.message}`);
+      }
+    }
+  } catch (error: any) {
+    errors.push(`Recategorize error: ${error.message}`);
+  }
+  
+  return { updated, errors };
 }

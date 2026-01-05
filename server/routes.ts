@@ -710,6 +710,17 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Recategorize all products
+  app.post("/api/admin/catalog/recategorize", requireAdmin, async (req, res) => {
+    try {
+      const { recategorizeProducts } = await import("./ssActivewear");
+      const result = await recategorizeProducts();
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Admin: Get suppliers
   app.get("/api/admin/catalog/suppliers", requireAdmin, async (req, res) => {
     try {

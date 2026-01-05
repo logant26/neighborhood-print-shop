@@ -31,6 +31,12 @@ interface SyncResult {
   errors: string[];
 }
 
+interface RecategorizeResult {
+  success: boolean;
+  updated: number;
+  errors: string[];
+}
+
 interface ConnectionTestResult {
   success: boolean;
   message: string;
@@ -112,6 +118,36 @@ export default function AdminCatalog() {
     onError: (error: Error) => {
       toast({
         title: "Sync Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const recategorizeMutation = useMutation({
+    mutationFn: async (): Promise<RecategorizeResult> => {
+      const response = await apiRequest("POST", "/api/admin/catalog/recategorize", {});
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({
+          title: "Recategorization Complete",
+          description: `Updated ${data.updated} products`,
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
+      } else {
+        toast({
+          title: "Recategorization Issues",
+          description: `Completed with ${data.errors?.length || 0} errors`,
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Recategorization Failed",
         description: error.message,
         variant: "destructive",
       });
@@ -294,6 +330,19 @@ export default function AdminCatalog() {
               <RefreshCw className="h-4 w-4" />
             )}
             Sync from S&S
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => recategorizeMutation.mutate()}
+            disabled={recategorizeMutation.isPending}
+            data-testid="button-recategorize"
+          >
+            {recategorizeMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            Fix Categories
           </Button>
         </div>
       </div>
