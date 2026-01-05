@@ -205,27 +205,34 @@ function categorizeProduct(styleName: string, brandName: string, description?: s
   }
   
   // Hoodies (before sweatshirts - hoodies are more specific)
-  if (/\bhoodie\b|\bhooded\b|\bhood\b/i.test(searchText)) {
+  // "with hood" catches products like "jersey with hood"
+  if (/\bhoodie\b|\bhooded\b|\bwith hood\b|\bhood\b/i.test(searchText)) {
     return "hoodies";
   }
   
   // Sweatshirts / crews (no hood)
-  if (/\bsweatshirt\b|\bcrewneck\b|\bfleece crew\b/i.test(searchText)) {
+  if (/\bsweatshirt\b|\bcrewneck\b|\bfleece crew\b|\bcrew sweat\b/i.test(searchText)) {
     return "sweatshirts";
   }
   
-  // Polos
+  // Polos - detect by "collar" + "placket" or "button placket" patterns
   if (/\bpolo\b|\bgolf shirt\b|\bpique\b/i.test(searchText)) {
     return "polos";
   }
+  if (/\bplacket\b/i.test(searchText) && /\bcollar\b/i.test(searchText)) {
+    return "polos";
+  }
+  if (/\bbutton placket\b|\bthree-button\b|\bthree button\b/i.test(searchText)) {
+    return "polos";
+  }
   
-  // Tank tops (before t-shirts)
-  if (/\btank\b|\bsleeveless\b|\bmuscle\b/i.test(searchText)) {
+  // Tank tops (before t-shirts) - include racerback styles
+  if (/\btank\b|\bsleeveless\b|\bmuscle\b|\bracerback\b|\bracer back\b/i.test(searchText)) {
     return "tank-tops";
   }
   
   // Long sleeves (before t-shirts - more specific)
-  if (/\blong sleeve\b|\blongsleeve\b|\bl\/s\b|\bls tee\b|\blong-sleeve\b/i.test(searchText)) {
+  if (/\blong sleeve\b|\blongsleeve\b|\bl\/s\b|\bls tee\b|\blong-sleeve\b|\blong sleeves\b/i.test(searchText)) {
     return "long-sleeves";
   }
   
