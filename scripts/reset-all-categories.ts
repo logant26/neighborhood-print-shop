@@ -16,8 +16,8 @@ const CURATED_PRODUCTS: Record<string, string[]> = {
   ],
   't-shirts': [
     "3001", "3001CVC", "3600", "3413", "5000", "1717", "64000CVC", "6210",
-    "290", "6010", "5100", "64000", "8000", "6901", "202", "2000", "6030",
-    "TT11", "4980", "2300", "SHGD", "GDH100"
+    "290", "6010", "5100", "64000", "8000", "LAT:6901", "202", "BELLA + CANVAS:2000", "6030",
+    "TT11", "4980", "Gildan:2300", "SHGD", "GDH100"
   ],
   'hoodies': [
     "4719", "1567", "19500", "18500", "SS4500", "PRM4500", "P170", "18600",
@@ -30,7 +30,7 @@ const CURATED_PRODUCTS: Record<string, string[]> = {
   'long-sleeves': [
     "2400", "5400", "6014", "6071", "202LS", "4410", "5104", "5186",
     "3501", "8400", "TT11L", "6211", "29LSR", "3501CVC", "64400", "2410",
-    "3513", "3601", "3512", "291", "210", "TT41", "48400", "CE10L"
+    "3513", "3601", "3512", "291", "210", "TT41", "48400", "CE10L", "Colortone:2000", "Colortone:2300"
   ],
   'tank-tops': [
     "6008", "3480", "5200", "3480CVC", "2200", "6733", "TT11M", "1533",
@@ -95,10 +95,36 @@ async function resetAllCategories() {
     const notFound: string[] = [];
     let order = 1;
 
-    for (const styleNum of styles) {
-      const product = allProducts.find(p => 
+    for (const styleSpec of styles) {
+      let targetBrand: string | null = null;
+      let styleNum = styleSpec;
+      
+      // Check for "Brand:StyleName" format
+      if (styleSpec.includes(':')) {
+        const [brand, style] = styleSpec.split(':');
+        targetBrand = brand;
+        styleNum = style;
+      }
+      
+      // Find all matching products by styleName
+      const matches = allProducts.filter(p => 
         p.styleName?.toUpperCase() === styleNum.toUpperCase()
       );
+      
+      // If a specific brand is requested, filter to that brand
+      let product = matches[0];
+      if (targetBrand && matches.length > 0) {
+        const brandMatch = matches.find(p => p.brandName?.toUpperCase() === targetBrand?.toUpperCase());
+        if (brandMatch) {
+          product = brandMatch;
+        }
+      } else if (matches.length > 1) {
+        // If multiple matches with no specific brand, prefer LAT over Augusta Sportswear for 6901
+        const latProduct = matches.find(p => p.brandName === 'LAT');
+        if (latProduct) {
+          product = latProduct;
+        }
+      }
       
       if (product) {
         await db.update(supplierProducts)
