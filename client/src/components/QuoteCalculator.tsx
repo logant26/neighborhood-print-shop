@@ -62,7 +62,7 @@ export default function QuoteCalculator({
           <div className="flex items-center gap-2 mt-1">
             <Badge variant="secondary" className="text-xs">
               <Printer className="h-3 w-3 mr-1" />
-              {printMethod === 'screen' ? `Screen Print (${colorCount} color${colorCount > 1 ? 's' : ''})` : 'Digital Print'}
+              {printMethod === 'screen' ? `Screen Print (${colorCount} color${colorCount > 1 ? 's' : ''})` : 'Digital Print (full-color)'}
             </Badge>
           </div>
           {printMethod === 'dtf' && (
@@ -82,8 +82,8 @@ export default function QuoteCalculator({
           <div className="flex justify-between">
             <span className="text-muted-foreground">
               {printMethod === 'screen' 
-                ? `Decoration (${colorCount} color${colorCount > 1 ? 's' : ''} × ${printLocations} loc)`
-                : `Decoration (${printLocations} location${printLocations > 1 ? 's' : ''})`
+                ? `Screen print (${colorCount} color${colorCount > 1 ? 's' : ''} × ${printLocations} loc)`
+                : `Digital print (full-color × ${printLocations} loc)`
               }
             </span>
             <span>${breakdown.decorationTotal.toFixed(2)}</span>
