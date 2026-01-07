@@ -340,8 +340,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
-  // garmentCost includes 35% profit margin - use basePrice consistently regardless of color selection
-  const garmentCost = parseFloat(selectedProduct?.basePrice || "0") * 1.35;
+  // garmentCost includes 35% profit margin - use variant price if available, otherwise base price
+  const garmentCost = parseFloat(selectedVariant?.price || selectedProduct?.basePrice || "0") * 1.35;
 
   // Auto-recommend print method based on quantity and colors
   useEffect(() => {
@@ -532,7 +532,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       </div>
                       <div className="text-right">
                         <div className="font-semibold">${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}</div>
-                        <div className="text-xs text-muted-foreground">per unit</div>
+                        <div className="text-xs text-muted-foreground">starting price</div>
                       </div>
                     </div>
                   ))}
