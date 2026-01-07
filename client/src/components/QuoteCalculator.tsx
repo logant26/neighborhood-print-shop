@@ -25,11 +25,11 @@ export default function QuoteCalculator({
   colorCount,
   laborRate = 2.5,
   setupFee = 25,
-  profitMargin = 0.35,
+  profitMargin = 0,
   rushOrder = false,
   onRequestQuote,
 }: QuoteCalculatorProps) {
-  // Calculate costs
+  // Calculate costs - garmentCost already includes 35% markup from OrderBuilder
   const garmentTotal = garmentCost * quantity;
   const colorCharge = colorCount * 0.50 * quantity;
   const locationCharge = printLocations * 1.00 * quantity;
