@@ -45,12 +45,15 @@ export default function QuoteCalculator({
 
   const { breakdown, total, pricePerPiece } = pricing;
 
+  // Calculate combined subtotal (garments + decoration + handling + overhead)
+  const subtotal = breakdown.garmentTotal + breakdown.decorationTotal + breakdown.handlingTotal + breakdown.overheadAmount;
+
   return (
     <Card className="sticky top-20" data-testid="card-quote-calculator">
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2">
           <Calculator className="h-5 w-5" />
-          Quote Summary
+          Quote Estimate
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -65,47 +68,20 @@ export default function QuoteCalculator({
               {printMethod === 'screen' ? `Screen Print (${colorCount} color${colorCount > 1 ? 's' : ''})` : 'Digital Print (full-color)'}
             </Badge>
           </div>
-          {printMethod === 'dtf' && (
-            <div className="text-xs text-muted-foreground mt-1">
-              Artwork: {artworkWidth}" × {artworkHeight}"
-            </div>
-          )}
         </div>
 
         <Separator />
 
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Garments ({safeQuantity} × ${garmentCost.toFixed(2)})</span>
-            <span>${breakdown.garmentTotal.toFixed(2)}</span>
+            <span className="text-muted-foreground">Subtotal</span>
+            <span>${subtotal.toFixed(2)}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">
-              {printMethod === 'screen' 
-                ? `Screen print (${colorCount} color${colorCount > 1 ? 's' : ''} × ${printLocations} loc)`
-                : `Digital print (full-color × ${printLocations} loc)`
-              }
-            </span>
-            <span>${breakdown.decorationTotal.toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Handling & Production</span>
-            <span>${breakdown.handlingTotal.toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Shop overhead (12%)</span>
-            <span>${breakdown.overheadAmount.toFixed(2)}</span>
-          </div>
-        </div>
-
-        <Separator />
-
-        <div className="space-y-2 text-sm">
           {rushOrder && breakdown.rushFee > 0 && (
             <div className="flex justify-between text-amber-600 dark:text-amber-400">
               <span className="flex items-center gap-1">
                 <Zap className="h-3 w-3" />
-                Rush fee (25%)
+                Rush order
               </span>
               <span>+${breakdown.rushFee.toFixed(2)}</span>
             </div>
@@ -116,7 +92,7 @@ export default function QuoteCalculator({
 
         <div className="space-y-1">
           <div className="flex justify-between font-bold text-lg">
-            <span>Total</span>
+            <span>Estimated Total</span>
             <span data-testid="text-quote-total">${total.toFixed(2)}</span>
           </div>
           <div className="flex justify-between text-sm text-muted-foreground">
@@ -132,13 +108,7 @@ export default function QuoteCalculator({
         )}
 
         <div className="bg-muted/50 rounded-md p-3 text-xs text-muted-foreground">
-          <div className="font-medium mb-1">Pricing includes:</div>
-          <ul className="list-disc list-inside space-y-0.5">
-            <li>Garment cost with 35% markup</li>
-            <li>Decoration (facility cost × 2)</li>
-            <li>Handling, QC, and packing</li>
-            <li>12% shop overhead</li>
-          </ul>
+          Final pricing confirmed upon quote request. Volume discounts may apply for larger orders.
         </div>
 
         <Button className="w-full gap-2" size="lg" onClick={onRequestQuote} data-testid="button-request-quote">

@@ -16,14 +16,28 @@ export const SCREEN_PRINT_FACILITY_COSTS: Record<number, Record<string, number>>
 };
 
 // ============================================
-// DTF (DIGITAL) PRICING - Gang Sheet Model
+// DTF (DIGITAL) PRICING - Height-Based Gang Sheet Model
 // ============================================
+// Gang sheets are always 22" wide, cost scales with height
+export const DTF_GANG_SHEET_COSTS: { height: number; cost: number }[] = [
+  { height: 12, cost: 6 },
+  { height: 24, cost: 12 },
+  { height: 36, cost: 18 },
+  { height: 48, cost: 24 },
+  { height: 60, cost: 30 },
+  { height: 80, cost: 40 },
+  { height: 100, cost: 50 },
+  { height: 120, cost: 56 },
+  { height: 140, cost: 64 },
+  { height: 160, cost: 70 },
+  { height: 180, cost: 78 },
+  { height: 200, cost: 86 },
+];
+
 export const DTF_CONFIG = {
-  gangSheetCost: 24.00,        // Cost per gang sheet from DTFNC
-  gangSheetWidth: 22,          // inches
-  gangSheetHeight: 48,         // inches
-  wasteBuffer: 0.10,           // 10% waste/inefficiency buffer
-  spacingBetweenPrints: 0.5,   // inches between prints
+  gangSheetWidth: 22,           // inches (fixed)
+  cuttingLaborPerArtwork: 0.35, // $0.35 per artwork for cutting
+  spacingBetweenPrints: 0.5,    // inches between prints
 };
 
 // Common artwork size presets (width x height in inches)
@@ -92,33 +106,59 @@ export function calculateScreenPrintCostPerPiece(colorCount: number, quantity: n
 }
 
 /**
- * Calculate how many prints fit on a gang sheet
+ * Calculate DTF gang sheet cost for a given quantity of artworks
+ * Returns: { facilityCost, customerCost } where customerCost = facilityCost × 2
  */
-export function calculatePrintsPerGangSheet(artworkWidth: number, artworkHeight: number): number {
-  const { gangSheetWidth, gangSheetHeight, wasteBuffer, spacingBetweenPrints } = DTF_CONFIG;
-  
-  // Calculate usable area after waste buffer
-  const usableWidth = gangSheetWidth * (1 - wasteBuffer);
-  const usableHeight = gangSheetHeight * (1 - wasteBuffer);
+export function calculateDTFCost(artworkWidth: number, artworkHeight: number, quantity: number): {
+  facilityCost: number;
+  customerCost: number;
+  costPerPiece: number;
+} {
+  const { gangSheetWidth, cuttingLaborPerArtwork, spacingBetweenPrints } = DTF_CONFIG;
   
   // Add spacing to artwork dimensions
   const printWidth = artworkWidth + spacingBetweenPrints;
   const printHeight = artworkHeight + spacingBetweenPrints;
   
-  // Calculate how many fit
-  const printsAcross = Math.floor(usableWidth / printWidth);
-  const printsDown = Math.floor(usableHeight / printHeight);
+  // Calculate how many prints fit across the 22" width
+  const printsAcross = Math.max(1, Math.floor(gangSheetWidth / printWidth));
   
-  return Math.max(1, printsAcross * printsDown);
-}
-
-/**
- * Calculate DTF cost per piece (customer price = cost × 2)
- */
-export function calculateDTFCostPerPiece(artworkWidth: number, artworkHeight: number): number {
-  const printsPerSheet = calculatePrintsPerGangSheet(artworkWidth, artworkHeight);
-  const facilityCostPerPiece = DTF_CONFIG.gangSheetCost / printsPerSheet;
-  return facilityCostPerPiece * OVERHEAD_CONFIG.decorationMarkup;
+  // Calculate how many rows we need
+  const rowsNeeded = Math.ceil(quantity / printsAcross);
+  
+  // Calculate total height needed
+  const totalHeightNeeded = rowsNeeded * printHeight;
+  
+  // Find the smallest gang sheet that fits, or calculate multiple sheets
+  let totalSheetCost = 0;
+  let remainingHeight = totalHeightNeeded;
+  
+  while (remainingHeight > 0) {
+    // Find the best sheet size for remaining height
+    let bestSheet = DTF_GANG_SHEET_COSTS[DTF_GANG_SHEET_COSTS.length - 1]; // Default to largest
+    for (const sheet of DTF_GANG_SHEET_COSTS) {
+      if (sheet.height >= remainingHeight) {
+        bestSheet = sheet;
+        break;
+      }
+    }
+    totalSheetCost += bestSheet.cost;
+    remainingHeight -= bestSheet.height;
+  }
+  
+  // Add cutting labor
+  const cuttingLabor = quantity * cuttingLaborPerArtwork;
+  
+  // Total facility cost
+  const facilityCost = totalSheetCost + cuttingLabor;
+  
+  // Customer cost with 2x markup
+  const customerCost = facilityCost * OVERHEAD_CONFIG.decorationMarkup;
+  
+  // Cost per piece
+  const costPerPiece = customerCost / quantity;
+  
+  return { facilityCost, customerCost, costPerPiece };
 }
 
 /**
@@ -178,17 +218,25 @@ export function calculateDecorationPricing(params: {
     rushOrder,
   } = params;
 
-  // Calculate decoration cost per piece per location
-  let decorationCostPerPiecePerLocation: number;
+  // Calculate decoration cost per location
+  let decorationTotal: number;
+  let decorationCostPerPiece: number;
+  
   if (printMethod === 'screen') {
-    decorationCostPerPiecePerLocation = calculateScreenPrintCostPerPiece(colorCount, quantity);
+    // Screen print: cost per piece × locations × quantity
+    const costPerPiecePerLocation = calculateScreenPrintCostPerPiece(colorCount, quantity);
+    decorationCostPerPiece = costPerPiecePerLocation * printLocations;
+    decorationTotal = decorationCostPerPiece * quantity;
   } else {
-    decorationCostPerPiecePerLocation = calculateDTFCostPerPiece(artworkWidth, artworkHeight);
+    // DTF: calculate gang sheet cost for total quantity per location
+    let totalDTFCost = 0;
+    for (let loc = 0; loc < printLocations; loc++) {
+      const dtfResult = calculateDTFCost(artworkWidth, artworkHeight, quantity);
+      totalDTFCost += dtfResult.customerCost;
+    }
+    decorationTotal = totalDTFCost;
+    decorationCostPerPiece = decorationTotal / quantity;
   }
-
-  // Total decoration cost = per piece × locations × quantity
-  const decorationCostPerPiece = decorationCostPerPiecePerLocation * printLocations;
-  const decorationTotal = decorationCostPerPiece * quantity;
 
   // Garment total
   const garmentTotal = garmentCostPerPiece * quantity;
