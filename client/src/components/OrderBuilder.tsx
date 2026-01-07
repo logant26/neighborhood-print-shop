@@ -826,6 +826,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                         max={22}
                         value={artworkWidth}
                         onChange={(e) => setArtworkWidth(parseFloat(e.target.value) || 1)}
+                        onFocus={(e) => e.target.select()}
                         data-testid="input-artwork-width"
                       />
                     </div>
@@ -837,6 +838,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                         max={48}
                         value={artworkHeight}
                         onChange={(e) => setArtworkHeight(parseFloat(e.target.value) || 1)}
+                        onFocus={(e) => e.target.select()}
                         data-testid="input-artwork-height"
                       />
                     </div>
@@ -884,6 +886,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                         onChange={(e) => {
                           setQuantities(prev => ({ ...prev, [size]: parseInt(e.target.value) || 0 }));
                         }}
+                        onFocus={(e) => e.target.select()}
                         className={`text-center ${isOutOfStock ? 'opacity-50 cursor-not-allowed' : ''}`}
                         data-testid={`input-qty-${size}`}
                       />
