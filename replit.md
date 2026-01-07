@@ -66,6 +66,20 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### January 7, 2026
+- Implemented comprehensive pricing system in `shared/pricing.ts` with:
+  - Screen print tier pricing (1-6 colors, quantity-based from TDF wholesale rates)
+  - DTF gang sheet calculator ($24 per 22"×48" sheet with 10% waste buffer)
+  - Configurable overhead/handling fees (12% shop overhead, $1/piece handling)
+- Updated OrderBuilder with print method selection (Screen vs Digital)
+- Added artwork size presets (left chest, standard front, full front, custom) for DTF pricing
+- Refactored QuoteCalculator to use shared pricing utilities with itemized breakdown:
+  - Garments (basePrice × 1.35 markup)
+  - Decoration (facility cost × 2 markup)
+  - Handling & Production ($1/piece)
+  - Shop overhead (12%)
+  - Rush fee (25% premium when applicable)
+
 ### January 3, 2026
 - Added order tracking page (`/track-order`) with order lookup by order number
 - Added order confirmation page (`/order-confirmation/:orderNumber`) showing order details after checkout
