@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -159,6 +159,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   const [rushOrder, setRushOrder] = useState(false);
   const [productSearch, setProductSearch] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const prevQuoteRef = useRef<string>("");
 
   const { data: categoriesData, isLoading: isLoadingCategories } = useQuery<CategoriesResponse>({
     queryKey: ["/api/catalog/categories"],
@@ -334,10 +335,10 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   // garmentCost is the raw supplier cost - QuoteCalculator applies its own profit margin
   const garmentCost = selectedVariant ? parseFloat(selectedVariant.price || "0") : parseFloat(selectedProduct?.basePrice || "0");
 
-  const updateQuote = () => {
-    if (selectedProduct && onQuoteUpdate) {
-      onQuoteUpdate({
-        garment: `${selectedProduct.brandName} ${selectedProduct.styleName}${selectedColor ? ` - ${selectedColor}` : ''}`,
+  useEffect(() => {
+    if (onQuoteUpdate) {
+      const quoteData = {
+        garment: selectedProduct ? `${selectedProduct.brandName} ${selectedProduct.styleName}${selectedColor ? ` - ${selectedColor}` : ''}` : '',
         garmentCost,
         quantity: totalQuantity,
         locations: selectedLocations.map(loc => ({ 
@@ -346,15 +347,19 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
         })),
         colors: colorCount,
         rushOrder,
-      });
+      };
+      const quoteKey = JSON.stringify(quoteData);
+      if (quoteKey !== prevQuoteRef.current) {
+        prevQuoteRef.current = quoteKey;
+        onQuoteUpdate(quoteData);
+      }
     }
-  };
+  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, colorCount, rushOrder, onQuoteUpdate]);
 
   const toggleLocation = (id: string) => {
     setSelectedLocations(prev => 
       prev.includes(id) ? prev.filter(l => l !== id) : [...prev, id]
     );
-    setTimeout(updateQuote, 0);
   };
 
   const canProceed = () => {
@@ -477,7 +482,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       onClick={() => {
                         setSelectedProduct(product);
                         setSelectedColor("");
-                        setTimeout(updateQuote, 0);
                       }}
                       data-testid={`product-${product.id}`}
                     >
@@ -498,8 +502,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                         <div className="font-medium">{product.brandName} {product.styleName || ''}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-semibold">${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}</div>
-                        <div className="text-xs text-muted-foreground">per unit</div>
+                        <div className="font-semibold">${parseFloat(product.basePrice || "0").toFixed(2)}</div>
+                        <div className="text-xs text-muted-foreground">base cost</div>
                       </div>
                     </div>
                   ))}
@@ -534,7 +538,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                           onClick={() => {
                             if (!isOutOfStock) {
                               setSelectedColor(color.colorName);
-                              setTimeout(updateQuote, 0);
                             }
                           }}
                           data-testid={`color-swatch-${color.colorName.replace(/\s+/g, '-').toLowerCase()}`}
@@ -698,7 +701,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
             <div>
               <Label className="text-base font-medium">Colors in Design</Label>
               <p className="text-sm text-muted-foreground mb-4">How many ink colors are in your design?</p>
-              <Select value={colorCount.toString()} onValueChange={(v) => { setColorCount(parseInt(v)); setTimeout(updateQuote, 0); }}>
+              <Select value={colorCount.toString()} onValueChange={(v) => setColorCount(parseInt(v))}>
                 <SelectTrigger className="w-full" data-testid="select-colors">
                   <SelectValue />
                 </SelectTrigger>
@@ -741,7 +744,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                         disabled={isOutOfStock}
                         onChange={(e) => {
                           setQuantities(prev => ({ ...prev, [size]: parseInt(e.target.value) || 0 }));
-                          setTimeout(updateQuote, 0);
                         }}
                         className={`text-center ${isOutOfStock ? 'opacity-50 cursor-not-allowed' : ''}`}
                         data-testid={`input-qty-${size}`}
@@ -791,9 +793,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                 rushOrder ? 'border-amber-500 bg-amber-500/5' : 'hover:bg-muted/50'
               }`}
               onClick={() => {
-                const newRushOrder = !rushOrder;
-                setRushOrder(newRushOrder);
-                setTimeout(updateQuote, 0);
+                setRushOrder(prev => !prev);
               }}
               data-testid="toggle-rush-order"
             >
@@ -933,7 +933,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
           </Button>
           {step < 6 ? (
             <Button
-              onClick={() => { setStep(s => s + 1); updateQuote(); }}
+              onClick={() => setStep(s => s + 1)}
               disabled={!canProceed()}
               data-testid="button-next-step"
             >
