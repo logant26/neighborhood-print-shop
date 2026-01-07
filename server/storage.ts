@@ -21,6 +21,8 @@ import {
   type InsertSupplierProduct,
   type SupplierVariant,
   type InsertSupplierVariant,
+  type BlogPost,
+  type InsertBlogPost,
   retailProducts,
   wholesaleOrders,
   customStores,
@@ -33,6 +35,7 @@ import {
   productCategories,
   supplierProducts,
   supplierVariants,
+  blogPosts,
 } from "@shared/schema";
 import { users, type User } from "@shared/models/auth";
 import { db } from "./db";
@@ -109,6 +112,14 @@ export interface IStorage {
   getSupplierVariants(productId: string): Promise<SupplierVariant[]>;
   getSupplierVariant(id: string): Promise<SupplierVariant | undefined>;
   createSupplierVariant(variant: InsertSupplierVariant): Promise<SupplierVariant>;
+
+  // Blog posts
+  getBlogPosts(publishedOnly?: boolean): Promise<BlogPost[]>;
+  getBlogPost(id: string): Promise<BlogPost | undefined>;
+  getBlogPostBySlug(slug: string): Promise<BlogPost | undefined>;
+  createBlogPost(post: InsertBlogPost): Promise<BlogPost>;
+  updateBlogPost(id: string, updates: Partial<InsertBlogPost>): Promise<BlogPost | undefined>;
+  deleteBlogPost(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -488,6 +499,44 @@ export class DatabaseStorage implements IStorage {
   async createSupplierVariant(variant: InsertSupplierVariant): Promise<SupplierVariant> {
     const [created] = await db.insert(supplierVariants).values(variant).returning();
     return created;
+  }
+
+  // Blog posts
+  async getBlogPosts(publishedOnly: boolean = true): Promise<BlogPost[]> {
+    if (publishedOnly) {
+      return db.select().from(blogPosts)
+        .where(eq(blogPosts.isPublished, true))
+        .orderBy(desc(blogPosts.publishedAt));
+    }
+    return db.select().from(blogPosts).orderBy(desc(blogPosts.publishedAt));
+  }
+
+  async getBlogPost(id: string): Promise<BlogPost | undefined> {
+    const [post] = await db.select().from(blogPosts).where(eq(blogPosts.id, id));
+    return post;
+  }
+
+  async getBlogPostBySlug(slug: string): Promise<BlogPost | undefined> {
+    const [post] = await db.select().from(blogPosts).where(eq(blogPosts.slug, slug));
+    return post;
+  }
+
+  async createBlogPost(post: InsertBlogPost): Promise<BlogPost> {
+    const [created] = await db.insert(blogPosts).values(post).returning();
+    return created;
+  }
+
+  async updateBlogPost(id: string, updates: Partial<InsertBlogPost>): Promise<BlogPost | undefined> {
+    const [updated] = await db.update(blogPosts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(blogPosts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteBlogPost(id: string): Promise<boolean> {
+    await db.delete(blogPosts).where(eq(blogPosts.id, id));
+    return true;
   }
 }
 

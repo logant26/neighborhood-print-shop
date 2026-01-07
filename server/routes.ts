@@ -1032,5 +1032,273 @@ export async function registerRoutes(
     }
   });
 
+  // ============ BLOG POSTS (SEO Content) ============
+
+  // Get all published blog posts (public)
+  app.get("/api/blog/posts", async (req, res) => {
+    try {
+      const posts = await storage.getBlogPosts(true);
+      res.json({ success: true, posts });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch blog posts" });
+    }
+  });
+
+  // Get single blog post by slug (public)
+  app.get("/api/blog/posts/:slug", async (req, res) => {
+    try {
+      const post = await storage.getBlogPostBySlug(req.params.slug);
+      if (!post || !post.isPublished) {
+        return res.status(404).json({ success: false, error: "Post not found" });
+      }
+      res.json({ success: true, post });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch blog post" });
+    }
+  });
+
+  // Seed initial blog posts (public - one-time setup)
+  app.post("/api/blog/seed", async (req, res) => {
+    try {
+      const existingPosts = await storage.getBlogPosts(false);
+      if (existingPosts.length > 0) {
+        return res.json({ success: true, message: "Blog already seeded", count: existingPosts.length });
+      }
+
+      const seedPosts = [
+        {
+          slug: "screen-printing-vs-dtf-which-is-right-for-your-project",
+          title: "Screen Printing vs DTF: Which is Right for Your Project?",
+          excerpt: "Learn the key differences between traditional screen printing and modern DTF (Direct-to-Film) printing to choose the best method for your custom apparel order.",
+          content: `<h2>Understanding Your Options for Custom Apparel Printing</h2>
+<p>When it comes to creating custom t-shirts, hoodies, and other apparel, two popular methods stand out: traditional screen printing and modern DTF (Direct-to-Film) printing. Each has its strengths, and choosing the right one can make a big difference in quality, cost, and appearance.</p>
+
+<h3>Screen Printing: The Classic Choice</h3>
+<p>Screen printing has been the industry standard for decades. It works by pushing ink through a mesh screen onto fabric, creating vibrant, durable prints that last for years.</p>
+<p><strong>Best for:</strong></p>
+<ul>
+<li>Large orders (50+ pieces)</li>
+<li>Designs with 1-6 colors</li>
+<li>Bold, solid graphics</li>
+<li>Athletic wear and uniforms</li>
+</ul>
+
+<h3>DTF Printing: The Modern Alternative</h3>
+<p>DTF printing transfers a full-color design onto a special film, which is then heat-pressed onto the garment. This method excels at complex, multi-color designs.</p>
+<p><strong>Best for:</strong></p>
+<ul>
+<li>Smaller orders (under 50 pieces)</li>
+<li>Photo-realistic or highly detailed designs</li>
+<li>Designs with many colors or gradients</li>
+<li>Quick turnaround projects</li>
+</ul>
+
+<h3>Cost Comparison</h3>
+<p>Screen printing typically costs less per piece for large orders because once screens are made, production is fast. DTF has no setup cost, making it more economical for smaller runs.</p>
+
+<h3>Our Recommendation</h3>
+<p>At Neighborhood Print Shop, we'll help you choose the right method based on your design, quantity, and budget. Contact us for a free quote and we'll recommend the best approach for your project.</p>`,
+          category: "Printing Guide",
+          tags: ["screen printing", "DTF", "custom apparel", "printing methods"],
+          metaTitle: "Screen Printing vs DTF Printing - Which Method is Best? | Neighborhood Print Shop",
+          metaDescription: "Compare screen printing and DTF printing methods for custom t-shirts. Learn which is best for your order based on quantity, design complexity, and budget.",
+          author: "Neighborhood Print Shop",
+        },
+        {
+          slug: "how-to-design-custom-team-uniforms",
+          title: "How to Design Custom Team Uniforms: A Complete Guide",
+          excerpt: "Everything you need to know about creating professional-looking team uniforms for sports, corporate events, and organizations.",
+          content: `<h2>Creating Uniforms That Unite Your Team</h2>
+<p>Whether you're outfitting a youth soccer team, a corporate bowling league, or a volunteer organization, well-designed uniforms create team identity and pride. Here's how to get it right.</p>
+
+<h3>Start With Your Brand</h3>
+<p>Before picking colors or fonts, consider what you want your uniforms to communicate:</p>
+<ul>
+<li>Your team or organization name</li>
+<li>Colors that represent your brand</li>
+<li>Any logos or mascots</li>
+<li>Sponsor logos (if applicable)</li>
+</ul>
+
+<h3>Choose the Right Garments</h3>
+<p>Different activities need different apparel:</p>
+<ul>
+<li><strong>Sports teams:</strong> Moisture-wicking performance fabrics</li>
+<li><strong>Corporate teams:</strong> Professional polos or soft cotton tees</li>
+<li><strong>Events:</strong> Comfortable, affordable t-shirts</li>
+</ul>
+
+<h3>Design Tips for Great-Looking Uniforms</h3>
+<ol>
+<li><strong>Keep it simple:</strong> Don't overcrowd your design</li>
+<li><strong>Consider all sizes:</strong> Your design should look good from S to 4XL</li>
+<li><strong>Think about placement:</strong> Left chest for logos, full back for numbers/names</li>
+<li><strong>Choose readable fonts:</strong> Avoid overly decorative text for names and numbers</li>
+</ol>
+
+<h3>Sizing and Ordering</h3>
+<p>Collect sizes before ordering. We recommend ordering a few extras in popular sizes. Most teams find M, L, and XL are most requested.</p>
+
+<h3>Get a Quote</h3>
+<p>Ready to outfit your team? Neighborhood Print Shop offers volume discounts and can help with design. Contact us today!</p>`,
+          category: "Design Tips",
+          tags: ["team uniforms", "sports apparel", "custom design", "bulk orders"],
+          metaTitle: "Custom Team Uniform Design Guide | Neighborhood Print Shop",
+          metaDescription: "Learn how to design professional custom team uniforms for sports, corporate events, and organizations. Tips on colors, sizing, and ordering.",
+          author: "Neighborhood Print Shop",
+        },
+        {
+          slug: "best-t-shirt-brands-for-custom-printing",
+          title: "Best T-Shirt Brands for Custom Printing in 2025",
+          excerpt: "A guide to the top blank t-shirt brands for screen printing and DTF, including Bella+Canvas, Gildan, Next Level, and more.",
+          content: `<h2>Choosing Quality Blanks for Your Custom Apparel</h2>
+<p>The foundation of great custom apparel is choosing the right blank garment. Here are our top recommendations for 2025.</p>
+
+<h3>Bella+Canvas 3001</h3>
+<p>The industry favorite for soft, retail-quality t-shirts.</p>
+<ul>
+<li>100% airlume combed cotton</li>
+<li>Slim, modern fit</li>
+<li>Over 90 color options</li>
+<li>Great for: Retail brands, events, merchandise</li>
+</ul>
+
+<h3>Gildan 5000</h3>
+<p>The reliable workhorse for budget-conscious orders.</p>
+<ul>
+<li>100% cotton, preshrunk</li>
+<li>Classic, relaxed fit</li>
+<li>Very affordable at volume</li>
+<li>Great for: Giveaways, large events, promotional items</li>
+</ul>
+
+<h3>Next Level 6210</h3>
+<p>Premium quality with a fashion-forward fit.</p>
+<ul>
+<li>60% cotton, 40% polyester blend</li>
+<li>Ultra-soft hand feel</li>
+<li>Fitted modern silhouette</li>
+<li>Great for: Streetwear brands, retail</li>
+</ul>
+
+<h3>Comfort Colors 1717</h3>
+<p>Vintage, garment-dyed aesthetic.</p>
+<ul>
+<li>100% ring-spun cotton</li>
+<li>Pre-shrunk, relaxed fit</li>
+<li>Unique muted color palette</li>
+<li>Great for: Greek life, beach/vacation themes, vintage looks</li>
+</ul>
+
+<h3>How to Choose</h3>
+<p>Consider your audience, budget, and desired feel. We stock all these brands and can send you samples. Contact Neighborhood Print Shop to discuss your project!</p>`,
+          category: "Product Guide",
+          tags: ["t-shirt brands", "Bella Canvas", "Gildan", "blank apparel", "custom printing"],
+          metaTitle: "Best T-Shirt Brands for Custom Printing 2025 | Neighborhood Print Shop",
+          metaDescription: "Compare top blank t-shirt brands for custom printing: Bella+Canvas, Gildan, Next Level, Comfort Colors. Find the perfect fit for your project.",
+          author: "Neighborhood Print Shop",
+        },
+        {
+          slug: "custom-t-shirt-printing-turnaround-times-explained",
+          title: "Custom T-Shirt Printing Turnaround Times Explained",
+          excerpt: "How long does custom apparel printing take? Learn about standard and rush turnaround times for screen printing and DTF orders.",
+          content: `<h2>When Will My Custom Apparel Be Ready?</h2>
+<p>One of the most common questions we get is "How long will my order take?" Here's what to expect.</p>
+
+<h3>Standard Turnaround Times</h3>
+<ul>
+<li><strong>Screen printing:</strong> 10-14 business days</li>
+<li><strong>DTF printing:</strong> 7-10 business days</li>
+<li><strong>Embroidery:</strong> 14-21 business days</li>
+</ul>
+
+<h3>What Affects Turnaround Time?</h3>
+<ol>
+<li><strong>Order size:</strong> Larger orders take longer</li>
+<li><strong>Design complexity:</strong> More colors/locations = more time</li>
+<li><strong>Proof approval:</strong> We don't start until you approve the design</li>
+<li><strong>Garment availability:</strong> Some styles may need to be ordered</li>
+</ol>
+
+<h3>Rush Orders</h3>
+<p>Need it faster? We offer rush production for an additional 25% fee:</p>
+<ul>
+<li><strong>Rush screen printing:</strong> 5-7 business days</li>
+<li><strong>Rush DTF:</strong> 3-5 business days</li>
+</ul>
+
+<h3>Tips for Faster Turnaround</h3>
+<ul>
+<li>Have your design ready to go</li>
+<li>Approve proofs quickly</li>
+<li>Be flexible on garment colors/styles</li>
+<li>Order early for events</li>
+</ul>
+
+<h3>Planning for Events</h3>
+<p>We recommend ordering at least 3 weeks before your event date. For large orders (500+ pieces), allow 4-6 weeks.</p>
+
+<p>Questions about timing? Contact Neighborhood Print Shop and we'll work with your deadline.</p>`,
+          category: "FAQ",
+          tags: ["turnaround time", "rush orders", "custom printing", "delivery"],
+          metaTitle: "Custom T-Shirt Printing Turnaround Times | Neighborhood Print Shop",
+          metaDescription: "Learn how long custom apparel printing takes. Standard and rush turnaround times for screen printing, DTF, and embroidery orders.",
+          author: "Neighborhood Print Shop",
+        },
+      ];
+
+      for (const post of seedPosts) {
+        await storage.createBlogPost(post);
+      }
+
+      res.json({ success: true, message: "Blog seeded successfully", count: seedPosts.length });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message || "Failed to seed blog" });
+    }
+  });
+
+  // Admin: Get all blog posts (including unpublished)
+  app.get("/api/admin/blog/posts", requireAdmin, async (req, res) => {
+    try {
+      const posts = await storage.getBlogPosts(false);
+      res.json({ success: true, posts });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch blog posts" });
+    }
+  });
+
+  // Admin: Create blog post
+  app.post("/api/admin/blog/posts", requireAdmin, async (req, res) => {
+    try {
+      const post = await storage.createBlogPost(req.body);
+      res.json({ success: true, post });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to create blog post" });
+    }
+  });
+
+  // Admin: Update blog post
+  app.patch("/api/admin/blog/posts/:id", requireAdmin, async (req, res) => {
+    try {
+      const post = await storage.updateBlogPost(req.params.id, req.body);
+      if (!post) {
+        return res.status(404).json({ success: false, error: "Post not found" });
+      }
+      res.json({ success: true, post });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update blog post" });
+    }
+  });
+
+  // Admin: Delete blog post
+  app.delete("/api/admin/blog/posts/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteBlogPost(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete blog post" });
+    }
+  });
+
   return httpServer;
 }
