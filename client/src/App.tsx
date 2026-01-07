@@ -15,6 +15,8 @@ import About from "@/pages/about";
 import Contact from "@/pages/contact";
 import OrderTracking from "@/pages/order-tracking";
 import OrderConfirmation from "@/pages/order-confirmation";
+import Blog from "@/pages/blog";
+import BlogPost from "@/pages/blog-post";
 import NotFound from "@/pages/not-found";
 import AdminLayout from "@/pages/admin/AdminLayout";
 
@@ -36,6 +38,8 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
       <Route path="/contact" component={Contact} />
       <Route path="/track-order" component={OrderTracking} />
       <Route path="/order-confirmation/:orderNumber" component={OrderConfirmation} />
+      <Route path="/blog" component={Blog} />
+      <Route path="/blog/:slug" component={BlogPost} />
       <Route component={NotFound} />
     </Switch>
   );
