@@ -340,8 +340,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
-  // garmentCost includes 35% profit margin - use variant price if available, otherwise base price
-  const garmentCost = parseFloat(selectedVariant?.price || selectedProduct?.basePrice || "0") * 1.35;
+  // garmentCost includes 35% profit margin - always use base price for consistency
+  const garmentCost = parseFloat(selectedProduct?.basePrice || "0") * 1.35;
 
   // Auto-recommend print method based on quantity and colors
   useEffect(() => {
@@ -532,7 +532,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       </div>
                       <div className="text-right">
                         <div className="font-semibold">${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}</div>
-                        <div className="text-xs text-muted-foreground">starting price</div>
+                        <div className="text-xs text-muted-foreground">per unit</div>
                       </div>
                     </div>
                   ))}
@@ -616,7 +616,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       <div className="font-medium">{selectedProduct.brandName} {selectedProduct.styleName}</div>
                       <div className="text-sm text-muted-foreground mb-2">Color: {selectedColor}</div>
                       <div className="text-lg font-semibold text-primary">
-                        ${(parseFloat(selectedVariant?.price || selectedProduct.basePrice || "0") * 1.35).toFixed(2)}
+                        ${(parseFloat(selectedProduct.basePrice || "0") * 1.35).toFixed(2)}
                         <span className="text-sm text-muted-foreground font-normal ml-1">per unit</span>
                       </div>
                     </div>
