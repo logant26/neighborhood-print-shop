@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2 } from "lucide-react";
+import { Loader2, CreditCard, FileText } from "lucide-react";
 import type { PrintMethod } from "@shared/pricing";
 
 interface OrderData {
@@ -30,11 +30,13 @@ interface OrderData {
   printMethod: PrintMethod;
   artworkWidth?: number;
   artworkHeight?: number;
+  isComplete?: boolean;
 }
 
 export default function Wholesale() {
   const { toast } = useToast();
   const [showContactDialog, setShowContactDialog] = useState(false);
+  const [dialogMode, setDialogMode] = useState<'quote' | 'pay'>('quote');
   const [contactForm, setContactForm] = useState({
     name: "",
     email: "",
@@ -53,6 +55,7 @@ export default function Wholesale() {
     printMethod: 'screen',
     artworkWidth: 10,
     artworkHeight: 12,
+    isComplete: false,
   });
 
   const submitQuoteMutation = useMutation({
@@ -66,6 +69,7 @@ export default function Wholesale() {
         title: "Quote Request Submitted",
         description: "We'll review your order and contact you within 24 hours with a detailed quote.",
       });
+      resetForm();
     },
     onError: (error) => {
       toast({
@@ -76,15 +80,58 @@ export default function Wholesale() {
     },
   });
 
+  const checkoutMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const response = await apiRequest("POST", "/api/wholesale/checkout", data);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+      }
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to start checkout. Please try again or request a quote instead.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const resetForm = () => {
+    setContactForm({
+      name: "",
+      email: "",
+      phone: "",
+      organization: "",
+      notes: "",
+    });
+  };
+
   const handleRequestQuote = () => {
     if (quoteData.quantity < 12) {
       toast({
         title: "Minimum Order Required",
-        description: "Please order at least 12 units to request a quote.",
+        description: "Please order at least 12 units to continue.",
         variant: "destructive",
       });
       return;
     }
+    setDialogMode('quote');
+    setShowContactDialog(true);
+  };
+
+  const handlePayNow = () => {
+    if (quoteData.quantity < 12) {
+      toast({
+        title: "Minimum Order Required",
+        description: "Please order at least 12 units to continue.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setDialogMode('pay');
     setShowContactDialog(true);
   };
 
@@ -98,7 +145,7 @@ export default function Wholesale() {
         }))
       : [{ location: "Front Center", colors: quoteData.colors }];
 
-    submitQuoteMutation.mutate({
+    const orderData = {
       garmentStyle: quoteData.garment,
       garmentColor: "To be discussed",
       garmentCost: quoteData.garmentCost,
@@ -110,8 +157,17 @@ export default function Wholesale() {
       contactPhone: contactForm.phone || undefined,
       organizationName: contactForm.organization || undefined,
       notes: contactForm.notes || undefined,
-    });
+    };
+
+    if (dialogMode === 'pay') {
+      checkoutMutation.mutate(orderData);
+    } else {
+      submitQuoteMutation.mutate(orderData);
+    }
   };
+
+  const isOrderReady = quoteData.isComplete && quoteData.quantity >= 12;
+  const isPending = submitQuoteMutation.isPending || checkoutMutation.isPending;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -144,8 +200,10 @@ export default function Wholesale() {
                   printMethod: data.printMethod,
                   artworkWidth: data.artworkWidth,
                   artworkHeight: data.artworkHeight,
+                  isComplete: data.isComplete,
                 })}
-                onSubmit={handleRequestQuote}
+                onSubmit={handlePayNow}
+                onRequestQuote={handleRequestQuote}
               />
             </div>
             <div>
@@ -160,6 +218,7 @@ export default function Wholesale() {
                 artworkHeight={quoteData.artworkHeight}
                 rushOrder={quoteData.rushOrder}
                 onRequestQuote={handleRequestQuote}
+                onPayNow={isOrderReady ? handlePayNow : undefined}
               />
             </div>
           </div>
@@ -169,9 +228,24 @@ export default function Wholesale() {
       <Dialog open={showContactDialog} onOpenChange={setShowContactDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Contact Information</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              {dialogMode === 'pay' ? (
+                <>
+                  <CreditCard className="h-5 w-5" />
+                  Complete Your Order
+                </>
+              ) : (
+                <>
+                  <FileText className="h-5 w-5" />
+                  Request a Quote
+                </>
+              )}
+            </DialogTitle>
             <DialogDescription>
-              Please provide your contact details so we can send you a detailed quote.
+              {dialogMode === 'pay' 
+                ? "Enter your contact details to proceed to secure checkout."
+                : "Please provide your contact details so we can send you a detailed quote."
+              }
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmitContact} className="space-y-4">
@@ -237,11 +311,11 @@ export default function Wholesale() {
               <Button 
                 type="submit" 
                 className="flex-1"
-                disabled={submitQuoteMutation.isPending}
-                data-testid="button-submit-quote"
+                disabled={isPending}
+                data-testid="button-submit-contact"
               >
-                {submitQuoteMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Submit Request
+                {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {dialogMode === 'pay' ? 'Proceed to Payment' : 'Submit Request'}
               </Button>
             </div>
           </form>

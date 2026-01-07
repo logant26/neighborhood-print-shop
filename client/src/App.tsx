@@ -19,6 +19,7 @@ import Blog from "@/pages/blog";
 import BlogPost from "@/pages/blog-post";
 import NotFound from "@/pages/not-found";
 import AdminLayout from "@/pages/admin/AdminLayout";
+import SupportBubble from "@/components/SupportBubble";
 
 // Cart starts empty - items added from shop
 const initialCartItems: { id: number; name: string; price: number; quantity: number; size: string; color: string }[] = [];
@@ -101,6 +102,7 @@ function App() {
               onUpdateQuantity={handleUpdateQuantity}
               onRemoveItem={handleRemoveItem}
             />
+            <SupportBubble />
           </div>
           <Toaster />
         </TooltipProvider>

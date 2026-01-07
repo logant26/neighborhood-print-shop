@@ -138,6 +138,69 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/wholesale/checkout", async (req, res) => {
+    try {
+      const data = quoteRequestSchema.parse(req.body);
+      const quote = calculateQuote(data);
+      
+      const order = await storage.createWholesaleOrder({
+        orderNumber: generateOrderNumber(),
+        contactName: data.contactName,
+        contactEmail: data.contactEmail,
+        contactPhone: data.contactPhone,
+        organizationName: data.organizationName,
+        status: "pending_payment",
+        garmentStyle: data.garmentStyle,
+        garmentColor: data.garmentColor,
+        garmentCost: String(data.garmentCost),
+        quantity: data.quantity,
+        printLocations: data.printLocations,
+        totalPrintColors: quote.totalPrintColors,
+        laborCost: String(quote.laborCost),
+        subtotal: String(quote.subtotal),
+        profitMargin: String(quote.profitMargin),
+        totalPrice: String(quote.totalPrice),
+        pricePerItem: String(quote.pricePerItem),
+        notes: data.notes,
+      });
+
+      const stripe = await getUncachableStripeClient();
+      const totalAmountCents = Math.round(quote.totalPrice * 100);
+      
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [{
+          price_data: {
+            currency: 'usd',
+            product_data: {
+              name: `Custom Order: ${data.garmentStyle}`,
+              description: `Quantity: ${data.quantity} | Locations: ${data.printLocations.length} | Colors: ${quote.totalPrintColors}`,
+            },
+            unit_amount: totalAmountCents,
+          },
+          quantity: 1,
+        }],
+        mode: 'payment',
+        success_url: `${req.protocol}://${req.get('host')}/order-confirmation/${order.orderNumber}`,
+        cancel_url: `${req.protocol}://${req.get('host')}/wholesale`,
+        customer_email: data.contactEmail,
+        metadata: {
+          orderNumber: order.orderNumber,
+          orderId: order.id.toString(),
+        },
+      });
+
+      res.json({ success: true, checkoutUrl: session.url, order });
+    } catch (error) {
+      console.error("Checkout error:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ success: false, errors: error.errors });
+      } else {
+        res.status(500).json({ success: false, error: "Failed to create checkout session" });
+      }
+    }
+  });
+
   app.get("/api/wholesale/orders/:id", async (req, res) => {
     try {
       const order = await storage.getWholesaleOrder(req.params.id);

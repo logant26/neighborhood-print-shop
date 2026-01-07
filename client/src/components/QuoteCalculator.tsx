@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Calculator, FileText, Zap, Printer } from "lucide-react";
+import { Calculator, FileText, Zap, Printer, CreditCard } from "lucide-react";
 import { calculateDecorationPricing, type PrintMethod } from "@shared/pricing";
 
 interface QuoteCalculatorProps {
@@ -16,6 +16,7 @@ interface QuoteCalculatorProps {
   artworkHeight?: number;
   rushOrder?: boolean;
   onRequestQuote?: () => void;
+  onPayNow?: () => void;
 }
 
 export default function QuoteCalculator({
@@ -29,6 +30,7 @@ export default function QuoteCalculator({
   artworkHeight = 12,
   rushOrder = false,
   onRequestQuote,
+  onPayNow,
 }: QuoteCalculatorProps) {
   const safeQuantity = Math.max(quantity, 1);
   
@@ -111,10 +113,23 @@ export default function QuoteCalculator({
           Final pricing confirmed upon quote request. Volume discounts may apply for larger orders.
         </div>
 
-        <Button className="w-full gap-2" size="lg" onClick={onRequestQuote} data-testid="button-request-quote">
-          <FileText className="h-4 w-4" />
-          Request Quote
-        </Button>
+        {onPayNow ? (
+          <div className="space-y-2">
+            <Button className="w-full gap-2" size="lg" onClick={onPayNow} data-testid="button-pay-now-quote">
+              <CreditCard className="h-4 w-4" />
+              Pay Now
+            </Button>
+            <Button variant="outline" className="w-full gap-2" onClick={onRequestQuote} data-testid="button-request-quote">
+              <FileText className="h-4 w-4" />
+              Request Quote Instead
+            </Button>
+          </div>
+        ) : (
+          <Button className="w-full gap-2" size="lg" onClick={onRequestQuote} data-testid="button-request-quote">
+            <FileText className="h-4 w-4" />
+            Request Quote
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

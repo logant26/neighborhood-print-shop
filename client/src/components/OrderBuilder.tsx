@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard } from "lucide-react";
 import { ARTWORK_SIZE_PRESETS, getRecommendedPrintMethod, type PrintMethod } from "@shared/pricing";
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
@@ -136,8 +136,10 @@ interface OrderBuilderProps {
     printMethod: PrintMethod;
     artworkWidth?: number;
     artworkHeight?: number;
+    isComplete?: boolean;
   }) => void;
   onSubmit?: () => void;
+  onRequestQuote?: () => void;
 }
 
 const printLocations = [
@@ -149,7 +151,7 @@ const printLocations = [
   { id: "right-sleeve", label: "Right Sleeve" },
 ];
 
-export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderProps) {
+export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }: OrderBuilderProps) {
   const [step, setStep] = useState(1);
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [selectedProduct, setSelectedProduct] = useState<SupplierProduct | null>(null);
@@ -374,6 +376,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
     }
   }, [artworkPreset]);
 
+  const isOrderComplete = step === 6 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
+
   useEffect(() => {
     if (onQuoteUpdate) {
       const quoteData = {
@@ -389,6 +393,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
         printMethod,
         artworkWidth: printMethod === 'dtf' ? artworkWidth : undefined,
         artworkHeight: printMethod === 'dtf' ? artworkHeight : undefined,
+        isComplete: !!selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12,
       };
       const quoteKey = JSON.stringify(quoteData);
       if (quoteKey !== prevQuoteRef.current) {
@@ -396,7 +401,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
         onQuoteUpdate(quoteData);
       }
     }
-  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, colorCount, rushOrder, printMethod, artworkWidth, artworkHeight, onQuoteUpdate]);
+  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, colorCount, rushOrder, printMethod, artworkWidth, artworkHeight, onQuoteUpdate, step]);
 
   const toggleLocation = (id: string) => {
     setSelectedLocations(prev => 
@@ -1075,14 +1080,24 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
               <ArrowRight className="h-4 w-4 ml-2" />
             </Button>
           ) : (
-            <Button
-              onClick={onSubmit}
-              className="bg-primary"
-              data-testid="button-submit-order"
-            >
-              <Check className="h-4 w-4 mr-2" />
-              Submit Quote Request
-            </Button>
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                variant="outline"
+                onClick={onRequestQuote}
+                data-testid="button-request-quote"
+              >
+                <FileText className="h-4 w-4 mr-2" />
+                Request Quote
+              </Button>
+              <Button
+                onClick={onSubmit}
+                className="bg-primary"
+                data-testid="button-pay-now"
+              >
+                <CreditCard className="h-4 w-4 mr-2" />
+                Pay Now
+              </Button>
+            </div>
           )}
         </div>
       </CardContent>
