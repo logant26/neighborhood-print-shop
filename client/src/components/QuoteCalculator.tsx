@@ -2,7 +2,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Calculator, FileText, Zap } from "lucide-react";
+import { Calculator, FileText, Zap, Printer } from "lucide-react";
+import { calculateDecorationPricing, type PrintMethod } from "@shared/pricing";
 
 interface QuoteCalculatorProps {
   garmentName: string;
@@ -10,9 +11,9 @@ interface QuoteCalculatorProps {
   quantity: number;
   printLocations: number;
   colorCount: number;
-  laborRate?: number;
-  setupFee?: number;
-  profitMargin?: number;
+  printMethod: PrintMethod;
+  artworkWidth?: number;
+  artworkHeight?: number;
   rushOrder?: boolean;
   onRequestQuote?: () => void;
 }
@@ -23,40 +24,26 @@ export default function QuoteCalculator({
   quantity,
   printLocations,
   colorCount,
-  laborRate = 2.5,
-  setupFee = 25,
-  profitMargin = 0,
+  printMethod,
+  artworkWidth = 10,
+  artworkHeight = 12,
   rushOrder = false,
   onRequestQuote,
 }: QuoteCalculatorProps) {
-  // Calculate costs - garmentCost already includes 35% markup from OrderBuilder
-  const garmentTotal = garmentCost * quantity;
-  const colorCharge = colorCount * 0.50 * quantity;
-  const locationCharge = printLocations * 1.00 * quantity;
-  const laborTotal = laborRate * quantity;
-  const setupTotal = setupFee * printLocations;
+  const safeQuantity = Math.max(quantity, 1);
   
-  const subtotal = garmentTotal + colorCharge + locationCharge + laborTotal + setupTotal;
-  const marginAmount = subtotal * profitMargin;
-  const baseTotal = subtotal + marginAmount;
-  
-  // Apply rush order premium (25%)
-  const rushFee = rushOrder ? baseTotal * 0.25 : 0;
-  const total = baseTotal + rushFee;
-  const pricePerUnit = total / quantity;
+  const pricing = calculateDecorationPricing({
+    garmentCostPerPiece: garmentCost,
+    quantity: safeQuantity,
+    printMethod,
+    colorCount,
+    artworkWidth,
+    artworkHeight,
+    printLocations: Math.max(printLocations, 1),
+    rushOrder,
+  });
 
-  // Quantity break pricing (example)
-  const getQuantityDiscount = (qty: number) => {
-    if (qty >= 100) return 0.15;
-    if (qty >= 50) return 0.10;
-    if (qty >= 24) return 0.05;
-    return 0;
-  };
-
-  const discount = getQuantityDiscount(quantity);
-  const discountAmount = total * discount;
-  const finalTotal = total - discountAmount;
-  const finalPricePerUnit = finalTotal / quantity;
+  const { breakdown, total, pricePerPiece } = pricing;
 
   return (
     <Card className="sticky top-20" data-testid="card-quote-calculator">
@@ -70,55 +57,57 @@ export default function QuoteCalculator({
         <div className="text-sm">
           <div className="font-medium mb-2">{garmentName}</div>
           <div className="text-muted-foreground">
-            Qty: {quantity} | Locations: {printLocations} | Colors: {colorCount}
+            Qty: {quantity} | Locations: {printLocations}
           </div>
+          <div className="flex items-center gap-2 mt-1">
+            <Badge variant="secondary" className="text-xs">
+              <Printer className="h-3 w-3 mr-1" />
+              {printMethod === 'screen' ? `Screen Print (${colorCount} color${colorCount > 1 ? 's' : ''})` : 'Digital Print'}
+            </Badge>
+          </div>
+          {printMethod === 'dtf' && (
+            <div className="text-xs text-muted-foreground mt-1">
+              Artwork: {artworkWidth}" × {artworkHeight}"
+            </div>
+          )}
         </div>
 
         <Separator />
 
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Garments ({quantity} × ${garmentCost.toFixed(2)})</span>
-            <span>${garmentTotal.toFixed(2)}</span>
+            <span className="text-muted-foreground">Garments ({safeQuantity} × ${garmentCost.toFixed(2)})</span>
+            <span>${breakdown.garmentTotal.toFixed(2)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Color charges ({colorCount} colors)</span>
-            <span>${colorCharge.toFixed(2)}</span>
+            <span className="text-muted-foreground">
+              {printMethod === 'screen' 
+                ? `Decoration (${colorCount} color${colorCount > 1 ? 's' : ''} × ${printLocations} loc)`
+                : `Decoration (${printLocations} location${printLocations > 1 ? 's' : ''})`
+              }
+            </span>
+            <span>${breakdown.decorationTotal.toFixed(2)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Print locations ({printLocations})</span>
-            <span>${locationCharge.toFixed(2)}</span>
+            <span className="text-muted-foreground">Handling & Production</span>
+            <span>${breakdown.handlingTotal.toFixed(2)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Labor</span>
-            <span>${laborTotal.toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Setup fee</span>
-            <span>${setupTotal.toFixed(2)}</span>
+            <span className="text-muted-foreground">Shop overhead (12%)</span>
+            <span>${breakdown.overheadAmount.toFixed(2)}</span>
           </div>
         </div>
 
         <Separator />
 
         <div className="space-y-2 text-sm">
-          <div className="flex justify-between">
-            <span>Subtotal</span>
-            <span>${baseTotal.toFixed(2)}</span>
-          </div>
-          {rushOrder && (
+          {rushOrder && breakdown.rushFee > 0 && (
             <div className="flex justify-between text-amber-600 dark:text-amber-400">
               <span className="flex items-center gap-1">
                 <Zap className="h-3 w-3" />
                 Rush fee (25%)
               </span>
-              <span>+${rushFee.toFixed(2)}</span>
-            </div>
-          )}
-          {discount > 0 && (
-            <div className="flex justify-between text-green-600">
-              <span>Quantity discount ({(discount * 100).toFixed(0)}%)</span>
-              <span>-${discountAmount.toFixed(2)}</span>
+              <span>+${breakdown.rushFee.toFixed(2)}</span>
             </div>
           )}
         </div>
@@ -128,19 +117,29 @@ export default function QuoteCalculator({
         <div className="space-y-1">
           <div className="flex justify-between font-bold text-lg">
             <span>Total</span>
-            <span data-testid="text-quote-total">${finalTotal.toFixed(2)}</span>
+            <span data-testid="text-quote-total">${total.toFixed(2)}</span>
           </div>
           <div className="flex justify-between text-sm text-muted-foreground">
             <span>Per unit</span>
-            <span data-testid="text-quote-per-unit">${finalPricePerUnit.toFixed(2)}</span>
+            <span data-testid="text-quote-per-unit">${pricePerPiece.toFixed(2)}</span>
           </div>
         </div>
 
-        {quantity < 24 && (
-          <div className="bg-muted/50 rounded-md p-3 text-xs text-muted-foreground">
-            Order 24+ units to unlock quantity discounts!
+        {quantity < 12 && (
+          <div className="bg-amber-500/10 border border-amber-500/20 rounded-md p-3 text-xs text-amber-700 dark:text-amber-400">
+            Minimum order is 12 units for wholesale pricing.
           </div>
         )}
+
+        <div className="bg-muted/50 rounded-md p-3 text-xs text-muted-foreground">
+          <div className="font-medium mb-1">Pricing includes:</div>
+          <ul className="list-disc list-inside space-y-0.5">
+            <li>Garment cost with 35% markup</li>
+            <li>Decoration (facility cost × 2)</li>
+            <li>Handling, QC, and packing</li>
+            <li>12% shop overhead</li>
+          </ul>
+        </div>
 
         <Button className="w-full gap-2" size="lg" onClick={onRequestQuote} data-testid="button-request-quote">
           <FileText className="h-4 w-4" />

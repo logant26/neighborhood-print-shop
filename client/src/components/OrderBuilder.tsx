@@ -8,7 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer } from "lucide-react";
+import { ARTWORK_SIZE_PRESETS, getRecommendedPrintMethod, type PrintMethod } from "@shared/pricing";
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
 import { Textarea } from "@/components/ui/textarea";
@@ -132,6 +133,9 @@ interface OrderBuilderProps {
     locations: { location: string; colors: number }[];
     colors: number;
     rushOrder?: boolean;
+    printMethod: PrintMethod;
+    artworkWidth?: number;
+    artworkHeight?: number;
   }) => void;
   onSubmit?: () => void;
 }
@@ -158,6 +162,10 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
   const [rushOrder, setRushOrder] = useState(false);
   const [productSearch, setProductSearch] = useState("");
+  const [printMethod, setPrintMethod] = useState<PrintMethod>('screen');
+  const [artworkPreset, setArtworkPreset] = useState('standard-front');
+  const [artworkWidth, setArtworkWidth] = useState(10);
+  const [artworkHeight, setArtworkHeight] = useState(12);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const prevQuoteRef = useRef<string>("");
 
@@ -335,6 +343,24 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   // garmentCost includes 35% profit margin - use basePrice consistently regardless of color selection
   const garmentCost = parseFloat(selectedProduct?.basePrice || "0") * 1.35;
 
+  // Auto-recommend print method based on quantity and colors
+  useEffect(() => {
+    const recommended = getRecommendedPrintMethod(totalQuantity, colorCount);
+    // Only auto-switch if user selected more than 6 colors (forces DTF)
+    if (colorCount > 6 && printMethod !== 'dtf') {
+      setPrintMethod('dtf');
+    }
+  }, [totalQuantity, colorCount]);
+
+  // Update artwork dimensions when preset changes
+  useEffect(() => {
+    const preset = ARTWORK_SIZE_PRESETS.find(p => p.id === artworkPreset);
+    if (preset && preset.id !== 'custom') {
+      setArtworkWidth(preset.width);
+      setArtworkHeight(preset.height);
+    }
+  }, [artworkPreset]);
+
   useEffect(() => {
     if (onQuoteUpdate) {
       const quoteData = {
@@ -347,6 +373,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
         })),
         colors: colorCount,
         rushOrder,
+        printMethod,
+        artworkWidth: printMethod === 'dtf' ? artworkWidth : undefined,
+        artworkHeight: printMethod === 'dtf' ? artworkHeight : undefined,
       };
       const quoteKey = JSON.stringify(quoteData);
       if (quoteKey !== prevQuoteRef.current) {
@@ -354,7 +383,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
         onQuoteUpdate(quoteData);
       }
     }
-  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, colorCount, rushOrder, onQuoteUpdate]);
+  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, colorCount, rushOrder, printMethod, artworkWidth, artworkHeight, onQuoteUpdate]);
 
   const toggleLocation = (id: string) => {
     setSelectedLocations(prev => 
@@ -699,19 +728,105 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
             </div>
 
             <div>
-              <Label className="text-base font-medium">Colors in Design</Label>
-              <p className="text-sm text-muted-foreground mb-4">How many ink colors are in your design?</p>
-              <Select value={colorCount.toString()} onValueChange={(v) => setColorCount(parseInt(v))}>
-                <SelectTrigger className="w-full" data-testid="select-colors">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                    <SelectItem key={n} value={n.toString()}>{n} color{n > 1 ? 's' : ''}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label className="text-base font-medium">Print Method</Label>
+              <p className="text-sm text-muted-foreground mb-4">Choose your printing method</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div
+                  className={`flex flex-col gap-2 p-4 rounded-lg border cursor-pointer transition-colors ${
+                    printMethod === 'screen' ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
+                  }`}
+                  onClick={() => setPrintMethod('screen')}
+                  data-testid="method-screen"
+                >
+                  <div className="flex items-center gap-2">
+                    <Checkbox checked={printMethod === 'screen'} />
+                    <span className="font-medium">Screen Printing</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Best for 1-6 colors. Great for larger orders.</p>
+                </div>
+                <div
+                  className={`flex flex-col gap-2 p-4 rounded-lg border cursor-pointer transition-colors ${
+                    printMethod === 'dtf' ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
+                  }`}
+                  onClick={() => setPrintMethod('dtf')}
+                  data-testid="method-dtf"
+                >
+                  <div className="flex items-center gap-2">
+                    <Checkbox checked={printMethod === 'dtf'} />
+                    <span className="font-medium">Digital Printing</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Full-color designs. Any number of colors.</p>
+                </div>
+              </div>
             </div>
+
+            {printMethod === 'screen' && (
+              <div>
+                <Label className="text-base font-medium">Colors in Design</Label>
+                <p className="text-sm text-muted-foreground mb-4">How many ink colors are in your design? (1-6 for screen printing)</p>
+                <Select value={colorCount.toString()} onValueChange={(v) => setColorCount(parseInt(v))}>
+                  <SelectTrigger className="w-full" data-testid="select-colors">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[1, 2, 3, 4, 5, 6].map((n) => (
+                      <SelectItem key={n} value={n.toString()}>{n} color{n > 1 ? 's' : ''}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {printMethod === 'dtf' && (
+              <div>
+                <Label className="text-base font-medium">Artwork Size</Label>
+                <p className="text-sm text-muted-foreground mb-4">Select the size of your design (affects pricing)</p>
+                <Select value={artworkPreset} onValueChange={setArtworkPreset}>
+                  <SelectTrigger className="w-full" data-testid="select-artwork-size">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ARTWORK_SIZE_PRESETS.map((preset) => (
+                      <SelectItem key={preset.id} value={preset.id}>{preset.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                
+                {artworkPreset === 'custom' && (
+                  <div className="grid grid-cols-2 gap-3 mt-3">
+                    <div>
+                      <Label className="text-sm">Width (inches)</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={22}
+                        value={artworkWidth}
+                        onChange={(e) => setArtworkWidth(parseFloat(e.target.value) || 1)}
+                        data-testid="input-artwork-width"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-sm">Height (inches)</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={48}
+                        value={artworkHeight}
+                        onChange={(e) => setArtworkHeight(parseFloat(e.target.value) || 1)}
+                        data-testid="input-artwork-height"
+                      />
+                    </div>
+                  </div>
+                )}
+                
+                <div className="mt-3 p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Ruler className="h-4 w-4 text-muted-foreground" />
+                    <span>Current size: {artworkWidth}" × {artworkHeight}"</span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         );
 

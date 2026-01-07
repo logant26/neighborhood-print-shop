@@ -1,0 +1,231 @@
+// Pricing configuration for Neighborhood Print Shop
+// All facility costs are doubled (2x markup) when calculating customer prices
+
+// ============================================
+// SCREEN PRINTING PRICING (from TDF Wholesale)
+// ============================================
+// Facility costs per piece - these get doubled for customer price
+export const SCREEN_PRINT_FACILITY_COSTS: Record<number, Record<string, number>> = {
+  // Colors: { quantity tier: cost per piece }
+  1: { '1-5': 7.50, '6-23': 2.65, '24-47': 2.10, '48-95': 1.50, '96-143': 1.35, '144-287': 1.25, '288-499': 1.00, '500-999': 0.85, '1000+': 0.80 },
+  2: { '1-5': 8.25, '6-23': 3.80, '24-47': 3.05, '48-95': 2.20, '96-143': 1.90, '144-287': 1.65, '288-499': 1.20, '500-999': 1.05, '1000+': 1.00 },
+  3: { '1-5': 8.65, '6-23': 5.50, '24-47': 4.50, '48-95': 2.65, '96-143': 2.30, '144-287': 2.10, '288-499': 1.35, '500-999': 1.25, '1000+': 1.20 },
+  4: { '1-5': 9.10, '6-23': 6.50, '24-47': 6.40, '48-95': 3.05, '96-143': 2.75, '144-287': 2.35, '288-499': 1.50, '500-999': 1.35, '1000+': 1.35 },
+  5: { '1-5': 11.50, '6-23': 8.20, '24-47': 7.40, '48-95': 3.40, '96-143': 3.00, '144-287': 2.70, '288-499': 1.60, '500-999': 1.45, '1000+': 1.45 },
+  6: { '1-5': 12.50, '6-23': 9.00, '24-47': 8.00, '48-95': 3.80, '96-143': 3.40, '144-287': 3.00, '288-499': 1.80, '500-999': 1.60, '1000+': 1.60 },
+};
+
+// ============================================
+// DTF (DIGITAL) PRICING - Gang Sheet Model
+// ============================================
+export const DTF_CONFIG = {
+  gangSheetCost: 24.00,        // Cost per gang sheet from DTFNC
+  gangSheetWidth: 22,          // inches
+  gangSheetHeight: 48,         // inches
+  wasteBuffer: 0.10,           // 10% waste/inefficiency buffer
+  spacingBetweenPrints: 0.5,   // inches between prints
+};
+
+// Common artwork size presets (width x height in inches)
+export const ARTWORK_SIZE_PRESETS = [
+  { id: 'left-chest', label: 'Left Chest (4" x 4")', width: 4, height: 4 },
+  { id: 'standard-front', label: 'Standard Front (10" x 12")', width: 10, height: 12 },
+  { id: 'full-front', label: 'Full Front (12" x 14")', width: 12, height: 14 },
+  { id: 'back-large', label: 'Large Back (14" x 16")', width: 14, height: 16 },
+  { id: 'sleeve', label: 'Sleeve (3" x 3")', width: 3, height: 3 },
+  { id: 'custom', label: 'Custom Size', width: 0, height: 0 },
+];
+
+// ============================================
+// EMBROIDERY PRICING (from TDF Wholesale)
+// ============================================
+export const EMBROIDERY_FACILITY_COSTS: Record<string, Record<string, number>> = {
+  'up-to-7k': { '1-4': 10.50, '5-18': 4.00, '19-72': 3.50, '73-99': 3.25, '100+': 3.00 },
+  '7k-12k': { '1-4': 15.50, '5-18': 5.25, '19-72': 4.50, '73-99': 4.50, '100+': 4.25 },
+  '12k-20k': { '1-4': 17.50, '5-18': 10.50, '19-72': 8.50, '73-99': 8.00, '100+': 6.00 },
+};
+
+// ============================================
+// ADDITIONAL COSTS & OVERHEAD
+// ============================================
+export const OVERHEAD_CONFIG = {
+  handlingFeePerPiece: 1.00,   // Folding, QC, packing per piece
+  overheadPercentage: 0.12,   // 12% shop overhead on subtotal
+  rushOrderPremium: 0.25,     // 25% premium for rush orders
+  decorationMarkup: 2.0,      // Double facility costs (2x markup)
+};
+
+export const ART_FEES = {
+  artFeePerHour: 30.00,
+  embroideryDigitizing: 35.00,
+  embroideryDigitizingLarge: 50.00,
+  editingFee: 15.00,
+};
+
+// ============================================
+// PRICING CALCULATION FUNCTIONS
+// ============================================
+
+/**
+ * Get the quantity tier key for screen printing
+ */
+function getQuantityTier(quantity: number): string {
+  if (quantity <= 5) return '1-5';
+  if (quantity <= 23) return '6-23';
+  if (quantity <= 47) return '24-47';
+  if (quantity <= 95) return '48-95';
+  if (quantity <= 143) return '96-143';
+  if (quantity <= 287) return '144-287';
+  if (quantity <= 499) return '288-499';
+  if (quantity <= 999) return '500-999';
+  return '1000+';
+}
+
+/**
+ * Calculate screen printing cost per piece (customer price = facility cost × 2)
+ */
+export function calculateScreenPrintCostPerPiece(colorCount: number, quantity: number): number {
+  const colors = Math.min(Math.max(colorCount, 1), 6); // Clamp to 1-6
+  const tier = getQuantityTier(quantity);
+  const facilityCost = SCREEN_PRINT_FACILITY_COSTS[colors][tier];
+  return facilityCost * OVERHEAD_CONFIG.decorationMarkup;
+}
+
+/**
+ * Calculate how many prints fit on a gang sheet
+ */
+export function calculatePrintsPerGangSheet(artworkWidth: number, artworkHeight: number): number {
+  const { gangSheetWidth, gangSheetHeight, wasteBuffer, spacingBetweenPrints } = DTF_CONFIG;
+  
+  // Calculate usable area after waste buffer
+  const usableWidth = gangSheetWidth * (1 - wasteBuffer);
+  const usableHeight = gangSheetHeight * (1 - wasteBuffer);
+  
+  // Add spacing to artwork dimensions
+  const printWidth = artworkWidth + spacingBetweenPrints;
+  const printHeight = artworkHeight + spacingBetweenPrints;
+  
+  // Calculate how many fit
+  const printsAcross = Math.floor(usableWidth / printWidth);
+  const printsDown = Math.floor(usableHeight / printHeight);
+  
+  return Math.max(1, printsAcross * printsDown);
+}
+
+/**
+ * Calculate DTF cost per piece (customer price = cost × 2)
+ */
+export function calculateDTFCostPerPiece(artworkWidth: number, artworkHeight: number): number {
+  const printsPerSheet = calculatePrintsPerGangSheet(artworkWidth, artworkHeight);
+  const facilityCostPerPiece = DTF_CONFIG.gangSheetCost / printsPerSheet;
+  return facilityCostPerPiece * OVERHEAD_CONFIG.decorationMarkup;
+}
+
+/**
+ * Determine recommended print method based on quantity and colors
+ */
+export function getRecommendedPrintMethod(quantity: number, colorCount: number): 'screen' | 'dtf' {
+  // DTF is better for: high color counts (>6) or very small quantities
+  if (colorCount > 6) return 'dtf';
+  if (quantity < 12) return 'dtf'; // Very small orders are easier with DTF
+  return 'screen';
+}
+
+export type PrintMethod = 'screen' | 'dtf';
+
+export interface DecorationPricing {
+  printMethod: PrintMethod;
+  decorationCostPerPiece: number;
+  decorationTotal: number;
+  handlingTotal: number;
+  subtotalBeforeOverhead: number;
+  overheadAmount: number;
+  subtotal: number;
+  rushFee: number;
+  total: number;
+  pricePerPiece: number;
+  // Breakdown for display
+  breakdown: {
+    garmentTotal: number;
+    decorationTotal: number;
+    handlingTotal: number;
+    overheadAmount: number;
+    rushFee: number;
+  };
+}
+
+/**
+ * Calculate complete decoration pricing
+ */
+export function calculateDecorationPricing(params: {
+  garmentCostPerPiece: number;
+  quantity: number;
+  printMethod: PrintMethod;
+  colorCount?: number;           // For screen printing
+  artworkWidth?: number;         // For DTF
+  artworkHeight?: number;        // For DTF
+  printLocations: number;
+  rushOrder: boolean;
+}): DecorationPricing {
+  const {
+    garmentCostPerPiece,
+    quantity,
+    printMethod,
+    colorCount = 1,
+    artworkWidth = 10,
+    artworkHeight = 12,
+    printLocations,
+    rushOrder,
+  } = params;
+
+  // Calculate decoration cost per piece per location
+  let decorationCostPerPiecePerLocation: number;
+  if (printMethod === 'screen') {
+    decorationCostPerPiecePerLocation = calculateScreenPrintCostPerPiece(colorCount, quantity);
+  } else {
+    decorationCostPerPiecePerLocation = calculateDTFCostPerPiece(artworkWidth, artworkHeight);
+  }
+
+  // Total decoration cost = per piece × locations × quantity
+  const decorationCostPerPiece = decorationCostPerPiecePerLocation * printLocations;
+  const decorationTotal = decorationCostPerPiece * quantity;
+
+  // Garment total
+  const garmentTotal = garmentCostPerPiece * quantity;
+
+  // Handling fee
+  const handlingTotal = OVERHEAD_CONFIG.handlingFeePerPiece * quantity;
+
+  // Subtotal before overhead
+  const subtotalBeforeOverhead = garmentTotal + decorationTotal + handlingTotal;
+
+  // Overhead
+  const overheadAmount = subtotalBeforeOverhead * OVERHEAD_CONFIG.overheadPercentage;
+  const subtotal = subtotalBeforeOverhead + overheadAmount;
+
+  // Rush fee
+  const rushFee = rushOrder ? subtotal * OVERHEAD_CONFIG.rushOrderPremium : 0;
+  const total = subtotal + rushFee;
+
+  const pricePerPiece = quantity > 0 ? total / quantity : 0;
+
+  return {
+    printMethod,
+    decorationCostPerPiece,
+    decorationTotal,
+    handlingTotal,
+    subtotalBeforeOverhead,
+    overheadAmount,
+    subtotal,
+    rushFee,
+    total,
+    pricePerPiece,
+    breakdown: {
+      garmentTotal,
+      decorationTotal,
+      handlingTotal,
+      overheadAmount,
+      rushFee,
+    },
+  };
+}

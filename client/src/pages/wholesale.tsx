@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
+import type { PrintMethod } from "@shared/pricing";
 
 interface OrderData {
   garment: string;
@@ -26,6 +27,9 @@ interface OrderData {
   locations: { location: string; colors: number }[];
   colors: number;
   rushOrder?: boolean;
+  printMethod: PrintMethod;
+  artworkWidth?: number;
+  artworkHeight?: number;
 }
 
 export default function Wholesale() {
@@ -46,6 +50,9 @@ export default function Wholesale() {
     locations: [],
     colors: 1,
     rushOrder: false,
+    printMethod: 'screen',
+    artworkWidth: 10,
+    artworkHeight: 12,
   });
 
   const submitQuoteMutation = useMutation({
@@ -134,6 +141,9 @@ export default function Wholesale() {
                   locations: data.locations,
                   colors: data.colors,
                   rushOrder: data.rushOrder,
+                  printMethod: data.printMethod,
+                  artworkWidth: data.artworkWidth,
+                  artworkHeight: data.artworkHeight,
                 })}
                 onSubmit={handleRequestQuote}
               />
@@ -145,6 +155,9 @@ export default function Wholesale() {
                 quantity={quoteData.quantity || 1}
                 printLocations={quoteData.locations.length || 1}
                 colorCount={quoteData.colors}
+                printMethod={quoteData.printMethod}
+                artworkWidth={quoteData.artworkWidth}
+                artworkHeight={quoteData.artworkHeight}
                 rushOrder={quoteData.rushOrder}
                 onRequestQuote={handleRequestQuote}
               />
