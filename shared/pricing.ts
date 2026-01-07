@@ -162,7 +162,59 @@ export function calculateDTFCost(artworkWidth: number, artworkHeight: number, qu
 }
 
 /**
+ * Automatically choose the cheapest print method by comparing actual costs
+ * Returns the method that gives the customer the best price
+ */
+export function chooseBestPrintMethod(params: {
+  garmentCostPerPiece: number;
+  quantity: number;
+  colorCount: number;
+  artworkWidth: number;
+  artworkHeight: number;
+  printLocations: number;
+  rushOrder: boolean;
+}): { method: PrintMethod; pricing: DecorationPricing; reason: string } {
+  const { quantity, colorCount } = params;
+  
+  // If more than 6 colors, screen print isn't an option
+  if (colorCount > 6) {
+    const pricing = calculateDecorationPricing({
+      ...params,
+      printMethod: 'dtf',
+    });
+    return { method: 'dtf', pricing, reason: 'More than 6 colors requires digital printing' };
+  }
+  
+  // Calculate both methods
+  const screenPricing = calculateDecorationPricing({
+    ...params,
+    printMethod: 'screen',
+  });
+  
+  const dtfPricing = calculateDecorationPricing({
+    ...params,
+    printMethod: 'dtf',
+  });
+  
+  // Compare totals and return the cheaper option
+  if (dtfPricing.total < screenPricing.total) {
+    let reason = 'Digital printing is more cost-effective for this order';
+    if (quantity < 20) {
+      reason = 'Digital printing is typically cheaper for orders under 20 pieces';
+    }
+    return { method: 'dtf', pricing: dtfPricing, reason };
+  } else {
+    let reason = 'Screen printing is more cost-effective for this order';
+    if (quantity >= 50 && colorCount <= 3) {
+      reason = 'Screen printing is typically cheaper for larger orders with few colors';
+    }
+    return { method: 'screen', pricing: screenPricing, reason };
+  }
+}
+
+/**
  * Determine recommended print method based on quantity and colors
+ * @deprecated Use chooseBestPrintMethod instead for accurate cost comparison
  */
 export function getRecommendedPrintMethod(quantity: number, colorCount: number): 'screen' | 'dtf' {
   // DTF is better for: high color counts (>6) or very small quantities

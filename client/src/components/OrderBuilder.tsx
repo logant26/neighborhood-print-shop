@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard } from "lucide-react";
-import { ARTWORK_SIZE_PRESETS, getRecommendedPrintMethod, type PrintMethod } from "@shared/pricing";
+import { ARTWORK_SIZE_PRESETS, chooseBestPrintMethod, type PrintMethod } from "@shared/pricing";
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
 import { Textarea } from "@/components/ui/textarea";
@@ -358,14 +358,23 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const effectiveBasePrice = getEffectiveBasePrice(selectedProduct);
   const garmentCost = effectiveBasePrice * 1.35;
 
-  // Auto-recommend print method based on quantity and colors
+  // Auto-select cheapest print method based on actual cost comparison
   useEffect(() => {
-    const recommended = getRecommendedPrintMethod(totalQuantity, colorCount);
-    // Only auto-switch if user selected more than 6 colors (forces DTF)
-    if (colorCount > 6 && printMethod !== 'dtf') {
-      setPrintMethod('dtf');
+    if (totalQuantity > 0 && garmentCost > 0 && selectedLocations.length > 0) {
+      const result = chooseBestPrintMethod({
+        garmentCostPerPiece: garmentCost,
+        quantity: totalQuantity,
+        colorCount,
+        artworkWidth,
+        artworkHeight,
+        printLocations: selectedLocations.length,
+        rushOrder,
+      });
+      if (result.method !== printMethod) {
+        setPrintMethod(result.method);
+      }
     }
-  }, [totalQuantity, colorCount]);
+  }, [totalQuantity, colorCount, garmentCost, selectedLocations.length, artworkWidth, artworkHeight, rushOrder]);
 
   // Update artwork dimensions when preset changes
   useEffect(() => {
@@ -752,107 +761,72 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             </div>
 
             <div>
-              <Label className="text-base font-medium">Print Method</Label>
-              <p className="text-sm text-muted-foreground mb-4">Choose your printing method</p>
-              <div className="grid grid-cols-2 gap-3">
-                <div
-                  className={`flex flex-col gap-2 p-4 rounded-lg border cursor-pointer transition-colors ${
-                    printMethod === 'screen' ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
-                  }`}
-                  onClick={() => setPrintMethod('screen')}
-                  data-testid="method-screen"
-                >
-                  <div className="flex items-center gap-2">
-                    <Checkbox checked={printMethod === 'screen'} />
-                    <span className="font-medium">Screen Printing</span>
+              <Label className="text-base font-medium">Colors in Design</Label>
+              <p className="text-sm text-muted-foreground mb-4">How many ink colors are in your design?</p>
+              <Select value={colorCount.toString()} onValueChange={(v) => setColorCount(parseInt(v))}>
+                <SelectTrigger className="w-full" data-testid="select-colors">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <SelectItem key={n} value={n.toString()}>
+                      {n === 7 ? '7+ colors (full color)' : n === 8 ? 'Photo/complex image' : `${n} color${n > 1 ? 's' : ''}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label className="text-base font-medium">Artwork Size</Label>
+              <p className="text-sm text-muted-foreground mb-4">Select the size of your design</p>
+              <Select value={artworkPreset} onValueChange={setArtworkPreset}>
+                <SelectTrigger className="w-full" data-testid="select-artwork-size">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ARTWORK_SIZE_PRESETS.map((preset) => (
+                    <SelectItem key={preset.id} value={preset.id}>{preset.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              
+              {artworkPreset === 'custom' && (
+                <div className="grid grid-cols-2 gap-3 mt-3">
+                  <div>
+                    <Label className="text-sm">Width (inches)</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={22}
+                      value={artworkWidth}
+                      onChange={(e) => setArtworkWidth(parseFloat(e.target.value) || 1)}
+                      onFocus={(e) => e.target.select()}
+                      data-testid="input-artwork-width"
+                    />
                   </div>
-                  <p className="text-xs text-muted-foreground">Best for 1-6 colors. Great for larger orders.</p>
+                  <div>
+                    <Label className="text-sm">Height (inches)</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={48}
+                      value={artworkHeight}
+                      onChange={(e) => setArtworkHeight(parseFloat(e.target.value) || 1)}
+                      onFocus={(e) => e.target.select()}
+                      data-testid="input-artwork-height"
+                    />
+                  </div>
                 </div>
-                <div
-                  className={`flex flex-col gap-2 p-4 rounded-lg border cursor-pointer transition-colors ${
-                    printMethod === 'dtf' ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
-                  }`}
-                  onClick={() => setPrintMethod('dtf')}
-                  data-testid="method-dtf"
-                >
-                  <div className="flex items-center gap-2">
-                    <Checkbox checked={printMethod === 'dtf'} />
-                    <span className="font-medium">Digital Printing</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Full-color designs. Any number of colors.</p>
+              )}
+              
+              <div className="mt-3 p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-2 text-sm">
+                  <Ruler className="h-4 w-4 text-muted-foreground" />
+                  <span>Current size: {artworkWidth}" × {artworkHeight}"</span>
                 </div>
               </div>
             </div>
-
-            {printMethod === 'screen' && (
-              <div>
-                <Label className="text-base font-medium">Colors in Design</Label>
-                <p className="text-sm text-muted-foreground mb-4">How many ink colors are in your design? (1-6 for screen printing)</p>
-                <Select value={colorCount.toString()} onValueChange={(v) => setColorCount(parseInt(v))}>
-                  <SelectTrigger className="w-full" data-testid="select-colors">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[1, 2, 3, 4, 5, 6].map((n) => (
-                      <SelectItem key={n} value={n.toString()}>{n} color{n > 1 ? 's' : ''}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {printMethod === 'dtf' && (
-              <div>
-                <Label className="text-base font-medium">Artwork Size</Label>
-                <p className="text-sm text-muted-foreground mb-4">Select the size of your design (affects pricing)</p>
-                <Select value={artworkPreset} onValueChange={setArtworkPreset}>
-                  <SelectTrigger className="w-full" data-testid="select-artwork-size">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ARTWORK_SIZE_PRESETS.map((preset) => (
-                      <SelectItem key={preset.id} value={preset.id}>{preset.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                
-                {artworkPreset === 'custom' && (
-                  <div className="grid grid-cols-2 gap-3 mt-3">
-                    <div>
-                      <Label className="text-sm">Width (inches)</Label>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={22}
-                        value={artworkWidth}
-                        onChange={(e) => setArtworkWidth(parseFloat(e.target.value) || 1)}
-                        onFocus={(e) => e.target.select()}
-                        data-testid="input-artwork-width"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-sm">Height (inches)</Label>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={48}
-                        value={artworkHeight}
-                        onChange={(e) => setArtworkHeight(parseFloat(e.target.value) || 1)}
-                        onFocus={(e) => e.target.select()}
-                        data-testid="input-artwork-height"
-                      />
-                    </div>
-                  </div>
-                )}
-                
-                <div className="mt-3 p-3 bg-muted/50 rounded-lg">
-                  <div className="flex items-center gap-2 text-sm">
-                    <Ruler className="h-4 w-4 text-muted-foreground" />
-                    <span>Current size: {artworkWidth}" × {artworkHeight}"</span>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         );
 
