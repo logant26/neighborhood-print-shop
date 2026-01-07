@@ -295,6 +295,18 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   const selectedVariant = variants.find(v => v.colorName === selectedColor);
   const selectedColorOption = colorOptions.find(c => c.colorName === selectedColor);
   
+  // Calculate minimum variant price as fallback when basePrice is missing
+  const minVariantPrice = variants.length > 0 
+    ? Math.min(...variants.map(v => parseFloat(v.price || "0")))
+    : 0;
+  
+  // Get the effective base price (use minVariantPrice if basePrice is empty)
+  const getEffectiveBasePrice = (product: typeof selectedProduct) => {
+    if (!product) return 0;
+    const base = parseFloat(product.basePrice || "0");
+    return base > 0 ? base : minVariantPrice;
+  };
+  
   // Get size-level inventory for selected color
   const sizeInventory = variants
     .filter(v => v.colorName === selectedColor)
@@ -340,8 +352,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
   };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
-  // garmentCost includes 35% profit margin - always use base price for consistency
-  const garmentCost = parseFloat(selectedProduct?.basePrice || "0") * 1.35;
+  // garmentCost includes 35% profit margin - use effective base price (from product or min variant)
+  const effectiveBasePrice = getEffectiveBasePrice(selectedProduct);
+  const garmentCost = effectiveBasePrice * 1.35;
 
   // Auto-recommend print method based on quantity and colors
   useEffect(() => {
@@ -531,8 +544,14 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                         <div className="font-medium">{product.brandName} {product.styleName || ''}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-semibold">${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}</div>
-                        <div className="text-xs text-muted-foreground">per unit</div>
+                        {parseFloat(product.basePrice || "0") > 0 ? (
+                          <>
+                            <div className="font-semibold">${(parseFloat(product.basePrice) * 1.35).toFixed(2)}</div>
+                            <div className="text-xs text-muted-foreground">per unit</div>
+                          </>
+                        ) : (
+                          <div className="text-xs text-muted-foreground">Select for price</div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -616,7 +635,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       <div className="font-medium">{selectedProduct.brandName} {selectedProduct.styleName}</div>
                       <div className="text-sm text-muted-foreground mb-2">Color: {selectedColor}</div>
                       <div className="text-lg font-semibold text-primary">
-                        ${(parseFloat(selectedProduct.basePrice || "0") * 1.35).toFixed(2)}
+                        ${garmentCost.toFixed(2)}
                         <span className="text-sm text-muted-foreground font-normal ml-1">per unit</span>
                       </div>
                     </div>
