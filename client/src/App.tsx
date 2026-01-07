@@ -20,10 +20,8 @@ import BlogPost from "@/pages/blog-post";
 import NotFound from "@/pages/not-found";
 import AdminLayout from "@/pages/admin/AdminLayout";
 
-// todo: remove mock functionality
-const initialCartItems = [
-  { id: 1, name: "Classic Cotton Tee", price: 24.99, quantity: 2, size: "L", color: "Black" },
-];
+// Cart starts empty - items added from shop
+const initialCartItems: { id: number; name: string; price: number; quantity: number; size: string; color: string }[] = [];
 
 function Router({ onAddToCart }: { onAddToCart: () => void }) {
   return (
