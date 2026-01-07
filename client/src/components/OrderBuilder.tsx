@@ -496,9 +496,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-medium">{product.brandName} {product.styleName || ''}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {getProductSubtitle(categories.find(c => c.id === selectedCategory)?.slug || '')}
-                        </div>
                       </div>
                       <div className="text-right">
                         <div className="font-semibold">${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}</div>
@@ -520,7 +517,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit }: OrderBuilderPr
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {colorOptions.map((color) => {
-                      const isOutOfStock = !color.hasAvailableSizes || color.totalInventory === 0;
+                      const isOutOfStock = !color.hasAvailableSizes;
                       return (
                         <button
                           key={color.colorName}
