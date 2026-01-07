@@ -59,7 +59,7 @@ export default function Blog() {
           ) : (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {posts.map((post) => (
-                <Link key={post.id} href={`/blog/${post.slug}`}>
+                <Link key={post.id} href={`/blog/${post.slug}`} data-testid={`link-blog-post-${post.slug}`}>
                   <Card className="h-full hover-elevate cursor-pointer transition-all" data-testid={`card-blog-post-${post.slug}`}>
                     {post.featuredImage && (
                       <div className="aspect-video bg-muted overflow-hidden rounded-t-lg">

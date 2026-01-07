@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema, insertCustomStoreProductSchema, insertCalendarEventSchema } from "@shared/schema";
+import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema, insertCustomStoreProductSchema, insertCalendarEventSchema, insertBlogPostSchema } from "@shared/schema";
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
@@ -1057,8 +1057,8 @@ export async function registerRoutes(
     }
   });
 
-  // Seed initial blog posts (public - one-time setup)
-  app.post("/api/blog/seed", async (req, res) => {
+  // Seed initial blog posts (admin only - one-time setup)
+  app.post("/api/blog/seed", requireAdmin, async (req, res) => {
     try {
       const existingPosts = await storage.getBlogPosts(false);
       if (existingPosts.length > 0) {
@@ -1270,23 +1270,33 @@ export async function registerRoutes(
   // Admin: Create blog post
   app.post("/api/admin/blog/posts", requireAdmin, async (req, res) => {
     try {
-      const post = await storage.createBlogPost(req.body);
+      const data = insertBlogPostSchema.parse(req.body);
+      const post = await storage.createBlogPost(data);
       res.json({ success: true, post });
     } catch (error) {
-      res.status(500).json({ success: false, error: "Failed to create blog post" });
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ success: false, errors: error.errors });
+      } else {
+        res.status(500).json({ success: false, error: "Failed to create blog post" });
+      }
     }
   });
 
   // Admin: Update blog post
   app.patch("/api/admin/blog/posts/:id", requireAdmin, async (req, res) => {
     try {
-      const post = await storage.updateBlogPost(req.params.id, req.body);
+      const data = insertBlogPostSchema.partial().parse(req.body);
+      const post = await storage.updateBlogPost(req.params.id, data);
       if (!post) {
         return res.status(404).json({ success: false, error: "Post not found" });
       }
       res.json({ success: true, post });
     } catch (error) {
-      res.status(500).json({ success: false, error: "Failed to update blog post" });
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ success: false, errors: error.errors });
+      } else {
+        res.status(500).json({ success: false, error: "Failed to update blog post" });
+      }
     }
   });
 
