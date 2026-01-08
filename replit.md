@@ -85,6 +85,13 @@ Preferred communication style: Simple, everyday language.
 - Streamlined OrderBuilder from 7 steps to 6 steps:
   - Removed step 4 (location selection) - now integrated into MockupPreview
   - New flow: Category -> Garment -> Design Upload -> Quantity -> Preview -> Review
+- Bug fixes and improvements:
+  - QuoteCalculator now shows $0 when no garment is selected (instead of calculating with defaults)
+  - View thumbnails now show visual differentiation (back mirrored, sides rotated)
+  - First uploaded design auto-assigns to front-center location in preview step
+  - Fixed left/right chest positioning (left chest = wearer's left = viewer's right)
+  - Resize handle now properly updates design dimensions and syncs with pricing
+  - Order summary (step 6) now displays mockup preview thumbnails for each location
 
 ### January 7, 2026
 - Implemented comprehensive pricing system in `shared/pricing.ts` with:
