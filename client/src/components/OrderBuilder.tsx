@@ -28,6 +28,7 @@ import polosIcon from "@assets/polos_1767633965517.png";
 import otherIcon from "@assets/other_1767634075455.png";
 import activewearIcon from "@assets/activewear_1767650214955.png";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MockupPreview } from "@/components/MockupPreview";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
 interface CategoriesResponse {
@@ -401,7 +402,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     }
   }, [totalQuantity, colorCount, garmentCost, selectedLocations, locationSettings, rushOrder]);
 
-  const isOrderComplete = step === 6 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
+  const isOrderComplete = step === 7 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
 
   useEffect(() => {
     if (onQuoteUpdate) {
@@ -1055,6 +1056,25 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         );
 
       case 6:
+        // Get the product image for the selected color
+        const selectedVariantImage = variants.find(v => v.colorName === selectedColor)?.imageUrl;
+        const productImageForMockup = selectedVariantImage || selectedProduct?.imageUrl || null;
+        
+        return (
+          <div className="space-y-6">
+            <MockupPreview
+              productImage={productImageForMockup}
+              productName={`${selectedProduct?.brandName || ''} ${selectedProduct?.styleName || ''}`}
+              selectedLocations={selectedLocations}
+              locationSettings={locationSettings}
+              designs={designs}
+              printLocations={printLocations}
+              onUpdateLocationSettings={updateLocationSetting}
+            />
+          </div>
+        );
+
+      case 7:
         return (
           <div className="space-y-6">
             <div className="text-center py-8">
@@ -1136,6 +1156,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     "Design",
     "Print",
     "Quantity",
+    "Preview",
     "Review",
   ];
 
@@ -1147,7 +1168,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           Build Your Order
         </CardTitle>
         <CardDescription>
-          Step {step} of 6: {stepTitles[step - 1]}
+          Step {step} of 7: {stepTitles[step - 1]}
         </CardDescription>
         <div className="flex gap-1 mt-3">
           {stepTitles.map((_, i) => (
@@ -1173,7 +1194,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back
           </Button>
-          {step < 6 ? (
+          {step < 7 ? (
             <Button
               onClick={() => setStep(s => s + 1)}
               disabled={!canProceed()}
