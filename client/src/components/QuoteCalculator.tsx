@@ -32,9 +32,12 @@ export default function QuoteCalculator({
   onRequestQuote,
   onPayNow,
 }: QuoteCalculatorProps) {
+  // Show $0 when no garment is selected yet
+  const hasSelection = garmentCost > 0 && quantity > 0;
+  
   const safeQuantity = Math.max(quantity, 1);
   
-  const pricing = calculateDecorationPricing({
+  const pricing = hasSelection ? calculateDecorationPricing({
     garmentCostPerPiece: garmentCost,
     quantity: safeQuantity,
     printMethod,
@@ -43,7 +46,7 @@ export default function QuoteCalculator({
     artworkHeight,
     printLocations: Math.max(printLocations, 1),
     rushOrder,
-  });
+  }) : { breakdown: { garmentTotal: 0, decorationTotal: 0, handlingTotal: 0, overheadAmount: 0, rushFee: 0 }, total: 0, pricePerPiece: 0 };
 
   const { breakdown, total, pricePerPiece } = pricing;
 

@@ -443,6 +443,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
 
   const isOrderComplete = step === 7 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
 
+  // Auto-assign first design to front-center when entering preview step
+  useEffect(() => {
+    if (step === 5 && designs.length > 0 && selectedLocations.includes('front-center')) {
+      // Check if front-center doesn't have an assignment yet
+      if (!designAssignments['front-center']) {
+        assignDesignToLocation('front-center', designs[0].id);
+      }
+    }
+  }, [step, designs, selectedLocations, designAssignments]);
+
   useEffect(() => {
     if (onQuoteUpdate) {
       const dims = getArtworkDimensionsForPricing();
@@ -503,6 +513,24 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       ...prev,
       [locationId]: { ...prev[locationId], ...updates },
     }));
+    
+    // If resizing (width/height changed), also update the assigned design's dimensions
+    if (updates.artworkWidth !== undefined || updates.artworkHeight !== undefined) {
+      const assignedDesignId = designAssignments[locationId];
+      if (assignedDesignId) {
+        setDesigns(prev => prev.map(d => {
+          if (d.id === assignedDesignId) {
+            return {
+              ...d,
+              artworkWidth: updates.artworkWidth ?? d.artworkWidth,
+              artworkHeight: updates.artworkHeight ?? d.artworkHeight,
+              artworkPreset: 'custom', // Switch to custom since user resized manually
+            };
+          }
+          return d;
+        }));
+      }
+    }
   };
 
   const updateLocationPreset = (locationId: string, presetId: string) => {
@@ -1162,6 +1190,48 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                 </div>
               )}
             </div>
+
+            {/* Mockup Preview Thumbnails */}
+            {Object.keys(designAssignments).length > 0 && (
+              <div className="space-y-3">
+                <h4 className="text-sm font-medium flex items-center gap-2">
+                  <Image className="h-4 w-4" />
+                  Your Mockups
+                </h4>
+                <div className="grid grid-cols-2 gap-3">
+                  {selectedLocations.map(locationId => {
+                    const assignedDesignId = designAssignments[locationId];
+                    const design = assignedDesignId ? designs.find(d => d.id === assignedDesignId) : null;
+                    const locationLabel = printLocations.find(l => l.id === locationId)?.label || locationId;
+                    const productImg = variants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl;
+                    
+                    return (
+                      <div key={locationId} className="relative bg-muted/30 rounded-lg p-2 border border-border" data-testid={`mockup-preview-${locationId}`}>
+                        <div className="aspect-square relative flex items-center justify-center overflow-hidden">
+                          {productImg && (
+                            <img
+                              src={productImg.startsWith('http') ? productImg : `https://www.ssactivewear.com/${productImg}`}
+                              alt={locationLabel}
+                              className="w-full h-full object-contain opacity-50"
+                            />
+                          )}
+                          {design?.previewUrl && (
+                            <img
+                              src={design.previewUrl}
+                              alt={design.fileName}
+                              className="absolute inset-0 m-auto w-1/2 h-1/2 object-contain"
+                            />
+                          )}
+                        </div>
+                        <div className="text-center mt-1">
+                          <Badge variant="secondary" className="text-[10px]">{locationLabel}</Badge>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         );
 

@@ -49,11 +49,14 @@ interface ColorVariant {
 }
 
 // Position mapping for each print location (percentage-based coordinates on garment)
+// Note: x positions are from viewer's perspective looking at the shirt
+// Left chest = wearer's left side = viewer's right (x: 65)
+// Right chest = wearer's right side = viewer's left (x: 35)
 const LOCATION_POSITIONS: Record<string, { x: number; y: number; view: 'front' | 'back' | 'left' | 'right' }> = {
   'front-center': { x: 50, y: 50, view: 'front' },
   'back-center': { x: 50, y: 50, view: 'back' },
-  'left-chest': { x: 35, y: 32, view: 'front' },
-  'right-chest': { x: 65, y: 32, view: 'front' },
+  'left-chest': { x: 65, y: 32, view: 'front' },
+  'right-chest': { x: 35, y: 32, view: 'front' },
   'left-sleeve': { x: 50, y: 40, view: 'left' },
   'right-sleeve': { x: 50, y: 40, view: 'right' },
 };
@@ -553,6 +556,16 @@ export function MockupPreview({
     const isActive = activeView === view;
     const hasDesigns = getLocationsForView(view).some(loc => designAssignments[loc]);
     
+    // Transform based on view to visually indicate different sides
+    const getViewTransform = () => {
+      switch (view) {
+        case 'back': return 'scaleX(-1)'; // Mirror for back
+        case 'left': return 'perspective(200px) rotateY(25deg)'; // Slight rotation for left
+        case 'right': return 'perspective(200px) rotateY(-25deg)'; // Slight rotation for right
+        default: return 'none';
+      }
+    };
+    
     return (
       <div
         key={view}
@@ -562,12 +575,17 @@ export function MockupPreview({
         onClick={() => setActiveView(view)}
         data-testid={`view-thumbnail-${view}`}
       >
-        {productImage && (
+        {productImage ? (
           <img
             src={productImage.startsWith('http') ? productImage : `https://www.ssactivewear.com/${productImage}`}
             alt={`${viewLabels[view]} view`}
             className="w-full h-full object-contain"
+            style={{ transform: getViewTransform() }}
           />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-muted/50 text-muted-foreground text-xs">
+            {viewLabels[view]}
+          </div>
         )}
         <div className="absolute bottom-0 left-0 right-0 bg-background/80 text-[10px] text-center py-0.5">
           {viewLabels[view]}
