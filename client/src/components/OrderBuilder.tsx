@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image as ImageIcon, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck, Plus } from "lucide-react";
 import { ARTWORK_SIZE_PRESETS, chooseBestPrintMethod, SHIPPING_OPTIONS, type PrintMethod, type ShippingMethod } from "@shared/pricing";
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
@@ -446,15 +446,59 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
 
   const isOrderComplete = step === 6 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
 
-  // Auto-assign first design to front-center when entering preview step
+  // Track previous step to detect transitions
+  const prevStepRef = useRef<number>(step);
+  const hasAutoAssignedRef = useRef<boolean>(false);
+  
+  // Auto-setup locations and assignments when entering preview step (only on transition into step 5)
   useEffect(() => {
-    if (step === 5 && designs.length > 0 && selectedLocations.includes('front-center')) {
-      // Check if front-center doesn't have an assignment yet
-      if (!designAssignments['front-center']) {
-        assignDesignToLocation('front-center', designs[0].id);
-      }
+    const previousStep = prevStepRef.current;
+    prevStepRef.current = step;
+    
+    // Only run auto-setup when transitioning INTO step 5 (not when already on step 5)
+    if (step === 5 && previousStep !== 5 && designs.length > 0 && !hasAutoAssignedRef.current) {
+      hasAutoAssignedRef.current = true;
+      
+      // Collect all unique locations from designs (default to front-center if no location specified)
+      const designLocations = Array.from(new Set(
+        designs.map(d => d.location || 'front-center')
+      ));
+      
+      // Add any missing locations to selectedLocations
+      setSelectedLocations(prev => {
+        const newLocations = designLocations.filter(loc => !prev.includes(loc));
+        return newLocations.length > 0 ? [...prev, ...newLocations] : prev;
+      });
+      
+      // Add location settings for new locations
+      setLocationSettings(prev => {
+        const newSettings = { ...prev };
+        designLocations.forEach(loc => {
+          if (!newSettings[loc]) {
+            newSettings[loc] = getDefaultLocationSetting(loc);
+          }
+        });
+        return newSettings;
+      });
+      
+      // Auto-assign each design to its designated location (or front-center as default)
+      setDesignAssignments(prev => {
+        const newAssignments = { ...prev };
+        designs.forEach(design => {
+          const targetLocation = design.location || 'front-center';
+          if (!newAssignments[targetLocation]) {
+            newAssignments[targetLocation] = design.id;
+          }
+        });
+        return newAssignments;
+      });
     }
-  }, [step, designs, selectedLocations, designAssignments]);
+    
+    // Reset auto-assign flag when leaving step 5
+    if (step !== 5 && previousStep === 5) {
+      hasAutoAssignedRef.current = false;
+    }
+  }, [step, designs.length]);
 
   useEffect(() => {
     if (onQuoteUpdate) {
@@ -865,7 +909,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                             className="h-full w-full object-contain"
                           />
                         ) : (
-                          <Image className="h-8 w-8 text-muted-foreground" />
+                          <ImageIcon className="h-8 w-8 text-muted-foreground" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -1099,6 +1143,65 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         
         return (
           <div className="space-y-6">
+            {/* Design Summary - shows uploaded designs with their locations */}
+            {designs.length > 0 && (
+              <div className="bg-muted/30 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-medium flex items-center gap-2">
+                    <ImageIcon className="h-4 w-4" />
+                    Your Designs ({designs.length})
+                  </h4>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setStep(3)}
+                    data-testid="button-add-more-designs"
+                  >
+                    <Plus className="h-3 w-3 mr-1" />
+                    Add More
+                  </Button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {designs.map((design, index) => {
+                    const locationLabel = printLocations.find(p => p.id === design.location)?.label || design.location;
+                    return (
+                      <div 
+                        key={design.id} 
+                        className="flex items-center gap-3 p-3 bg-background rounded-lg border"
+                        data-testid={`design-summary-${index}`}
+                      >
+                        {design.previewUrl ? (
+                          <img 
+                            src={design.previewUrl} 
+                            alt={design.fileName} 
+                            className="w-12 h-12 object-contain bg-muted rounded"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center">
+                            <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{design.fileName}</p>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <Badge variant="outline" className="text-xs">
+                              {locationLabel}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {design.artworkWidth}"×{design.artworkHeight}"
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground mt-3">
+                  Your designs are shown on the mockup below. Drag to reposition, use handles to resize or rotate.
+                </p>
+              </div>
+            )}
+
             <MockupPreview
               productImage={productImageForMockup}
               productName={`${selectedProduct?.brandName || ''} ${selectedProduct?.styleName || ''}`}
@@ -1189,7 +1292,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               {designs.length > 0 && (
                 <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-2">
-                    <Image className="h-4 w-4 text-muted-foreground" />
+                    <ImageIcon className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm">Design Files</span>
                   </div>
                   <span className="font-medium">{designs.length} file(s)</span>
@@ -1242,7 +1345,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             {Object.keys(designAssignments).length > 0 && (
               <div className="space-y-3">
                 <h4 className="text-sm font-medium flex items-center gap-2">
-                  <Image className="h-4 w-4" />
+                  <ImageIcon className="h-4 w-4" />
                   Your Mockups
                 </h4>
                 <div className="grid grid-cols-2 gap-3">

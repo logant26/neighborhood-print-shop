@@ -456,6 +456,7 @@ export function MockupPreview({
   const [internalArtworkStates, setInternalArtworkStates] = useState<Record<string, ArtworkState>>({});
   const [colorEraseMode, setColorEraseMode] = useState(false);
   const [erasedColorsMap, setErasedColorsMap] = useState<Record<string, string[]>>({}); // designId -> erased colors
+  const [showAllColors, setShowAllColors] = useState(false);
 
   // Use external state if provided, otherwise use internal state
   const artworkStates = externalArtworkStates ?? internalArtworkStates;
@@ -571,12 +572,40 @@ export function MockupPreview({
     const isActive = activeView === view;
     const hasDesigns = getLocationsForView(view).some(loc => designAssignments[loc]);
     
-    // Transform based on view to visually indicate different sides
-    const getViewTransform = () => {
+    // Use distinct visual indicators for each view
+    const getViewOverlay = () => {
       switch (view) {
-        case 'back': return 'scaleX(-1)'; // Mirror for back
-        case 'left': return 'perspective(200px) rotateY(25deg)'; // Slight rotation for left
-        case 'right': return 'perspective(200px) rotateY(-25deg)'; // Slight rotation for right
+        case 'back':
+          return (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="w-6 h-6 border-2 border-foreground/30 rounded-full flex items-center justify-center">
+                <RotateCcw className="w-3 h-3 text-foreground/50" />
+              </div>
+            </div>
+          );
+        case 'left':
+          return (
+            <div className="absolute inset-0 flex items-center justify-start pl-1 pointer-events-none">
+              <div className="w-1 h-8 bg-foreground/20 rounded" />
+            </div>
+          );
+        case 'right':
+          return (
+            <div className="absolute inset-0 flex items-center justify-end pr-1 pointer-events-none">
+              <div className="w-1 h-8 bg-foreground/20 rounded" />
+            </div>
+          );
+        default:
+          return null;
+      }
+    };
+
+    // Slight grayscale/brightness adjustment for non-front views
+    const getImageFilter = () => {
+      switch (view) {
+        case 'back': return 'brightness(0.95) saturate(0.9)';
+        case 'left': return 'brightness(0.9)';
+        case 'right': return 'brightness(0.9)';
         default: return 'none';
       }
     };
@@ -595,13 +624,14 @@ export function MockupPreview({
             src={productImage.startsWith('http') ? productImage : `https://www.ssactivewear.com/${productImage}`}
             alt={`${viewLabels[view]} view`}
             className="w-full h-full object-contain"
-            style={{ transform: getViewTransform() }}
+            style={{ filter: getImageFilter() }}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-muted/50 text-muted-foreground text-xs">
             {viewLabels[view]}
           </div>
         )}
+        {getViewOverlay()}
         <div className="absolute bottom-0 left-0 right-0 bg-background/80 text-[10px] text-center py-0.5">
           {viewLabels[view]}
         </div>
@@ -885,9 +915,21 @@ export function MockupPreview({
       {/* Color variants row */}
       {colorVariants.length > 0 && (
         <div className="space-y-2">
-          <Label className="text-sm font-medium">Product Colors</Label>
+          <div className="flex items-center justify-between">
+            <Label className="text-sm font-medium">Product Colors</Label>
+            {colorVariants.length > 8 && (
+              <Button 
+                variant="ghost" 
+                size="sm"
+                onClick={() => setShowAllColors(!showAllColors)}
+                data-testid="button-toggle-all-colors"
+              >
+                {showAllColors ? 'Show Less' : `Show All ${colorVariants.length} Colors`}
+              </Button>
+            )}
+          </div>
           <div className="flex gap-2 flex-wrap">
-            {colorVariants.slice(0, 8).map(variant => (
+            {(showAllColors ? colorVariants : colorVariants.slice(0, 8)).map(variant => (
               <div
                 key={variant.colorName}
                 className={`relative w-12 h-12 rounded border-2 cursor-pointer overflow-hidden transition-all ${
@@ -916,10 +958,14 @@ export function MockupPreview({
                 )}
               </div>
             ))}
-            {colorVariants.length > 8 && (
-              <div className="w-12 h-12 rounded border-2 border-dashed border-muted flex items-center justify-center text-xs text-muted-foreground">
+            {!showAllColors && colorVariants.length > 8 && (
+              <button
+                className="w-12 h-12 rounded border-2 border-dashed border-muted flex items-center justify-center text-xs text-muted-foreground cursor-pointer hover:border-primary hover:text-primary transition-colors"
+                onClick={() => setShowAllColors(true)}
+                data-testid="button-expand-colors"
+              >
                 +{colorVariants.length - 8}
-              </div>
+              </button>
             )}
           </div>
         </div>
