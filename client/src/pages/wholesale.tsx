@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, CreditCard, FileText } from "lucide-react";
-import type { PrintMethod } from "@shared/pricing";
+import type { PrintMethod, ShippingMethod } from "@shared/pricing";
 
 interface OrderData {
   garment: string;
@@ -31,6 +31,7 @@ interface OrderData {
   artworkWidth?: number;
   artworkHeight?: number;
   isComplete?: boolean;
+  shippingMethod?: ShippingMethod;
 }
 
 export default function Wholesale() {
@@ -56,6 +57,7 @@ export default function Wholesale() {
     artworkWidth: 10,
     artworkHeight: 12,
     isComplete: false,
+    shippingMethod: 'standard',
   });
 
   const submitQuoteMutation = useMutation({
@@ -201,6 +203,7 @@ export default function Wholesale() {
                   artworkWidth: data.artworkWidth,
                   artworkHeight: data.artworkHeight,
                   isComplete: data.isComplete,
+                  shippingMethod: data.shippingMethod,
                 })}
                 onSubmit={handlePayNow}
                 onRequestQuote={handleRequestQuote}
@@ -217,6 +220,7 @@ export default function Wholesale() {
                 artworkWidth={quoteData.artworkWidth}
                 artworkHeight={quoteData.artworkHeight}
                 rushOrder={quoteData.rushOrder}
+                shippingMethod={quoteData.shippingMethod}
                 onRequestQuote={handleRequestQuote}
                 onPayNow={isOrderReady ? handlePayNow : undefined}
               />

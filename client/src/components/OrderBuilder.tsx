@@ -8,8 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard } from "lucide-react";
-import { ARTWORK_SIZE_PRESETS, chooseBestPrintMethod, type PrintMethod } from "@shared/pricing";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck } from "lucide-react";
+import { ARTWORK_SIZE_PRESETS, chooseBestPrintMethod, SHIPPING_OPTIONS, type PrintMethod, type ShippingMethod } from "@shared/pricing";
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
 import { Textarea } from "@/components/ui/textarea";
@@ -150,6 +150,7 @@ interface OrderBuilderProps {
     artworkWidth?: number;
     artworkHeight?: number;
     isComplete?: boolean;
+    shippingMethod?: ShippingMethod;
   }) => void;
   onSubmit?: () => void;
   onRequestQuote?: () => void;
@@ -190,6 +191,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
   const [designAssignments, setDesignAssignments] = useState<Record<string, string>>({}); // locationId -> designId
   const [rushOrder, setRushOrder] = useState(false);
+  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('standard');
   const [productSearch, setProductSearch] = useState("");
   const [printMethod, setPrintMethod] = useState<PrintMethod>('screen');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -479,6 +481,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         artworkWidth: dims.width,
         artworkHeight: dims.height,
         isComplete: !!selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12,
+        shippingMethod,
       };
       const quoteKey = JSON.stringify(quoteData);
       if (quoteKey !== prevQuoteRef.current) {
@@ -486,7 +489,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         onQuoteUpdate(quoteData);
       }
     }
-  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, locationSettings, colorCount, rushOrder, printMethod, onQuoteUpdate, step, designs]);
+  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, locationSettings, colorCount, rushOrder, printMethod, shippingMethod, onQuoteUpdate, step, designs]);
 
   const toggleLocation = (id: string) => {
     setSelectedLocations(prev => {
@@ -1192,6 +1195,47 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   <span className="font-medium">{designs.length} file(s)</span>
                 </div>
               )}
+            </div>
+
+            {/* Shipping Options */}
+            <div className="space-y-3">
+              <h4 className="text-sm font-medium flex items-center gap-2">
+                <Truck className="h-4 w-4" />
+                Shipping Method
+              </h4>
+              <div className="space-y-2">
+                {SHIPPING_OPTIONS.map(option => (
+                  <div
+                    key={option.id}
+                    className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                      shippingMethod === option.id 
+                        ? 'border-primary bg-primary/5' 
+                        : 'border-border hover-elevate'
+                    }`}
+                    onClick={() => setShippingMethod(option.id)}
+                    data-testid={`shipping-option-${option.id}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                          shippingMethod === option.id ? 'border-primary' : 'border-muted-foreground'
+                        }`}>
+                          {shippingMethod === option.id && (
+                            <div className="w-2 h-2 rounded-full bg-primary" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="font-medium text-sm">{option.label}</div>
+                          <div className="text-xs text-muted-foreground">{option.description}</div>
+                        </div>
+                      </div>
+                      <div className="text-sm font-medium">
+                        {option.baseCost === 0 ? 'Free' : `$${(option.baseCost + option.perItemCost * totalQuantity).toFixed(2)}`}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* Mockup Preview Thumbnails */}

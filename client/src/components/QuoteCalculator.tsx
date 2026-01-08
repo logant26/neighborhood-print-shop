@@ -2,8 +2,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Calculator, FileText, Zap, Printer, CreditCard } from "lucide-react";
-import { calculateDecorationPricing, type PrintMethod } from "@shared/pricing";
+import { Calculator, FileText, Zap, Printer, CreditCard, Truck } from "lucide-react";
+import { calculateDecorationPricing, calculateShippingCost, type PrintMethod, type ShippingMethod } from "@shared/pricing";
 
 interface QuoteCalculatorProps {
   garmentName: string;
@@ -15,6 +15,7 @@ interface QuoteCalculatorProps {
   artworkWidth?: number;
   artworkHeight?: number;
   rushOrder?: boolean;
+  shippingMethod?: ShippingMethod;
   onRequestQuote?: () => void;
   onPayNow?: () => void;
 }
@@ -29,6 +30,7 @@ export default function QuoteCalculator({
   artworkWidth = 10,
   artworkHeight = 12,
   rushOrder = false,
+  shippingMethod = 'standard',
   onRequestQuote,
   onPayNow,
 }: QuoteCalculatorProps) {
@@ -50,8 +52,15 @@ export default function QuoteCalculator({
 
   const { breakdown, total, pricePerPiece } = pricing;
 
+  // Calculate shipping cost
+  const shippingCost = hasSelection ? calculateShippingCost(shippingMethod, safeQuantity) : 0;
+
   // Calculate combined subtotal (garments + decoration + handling + overhead)
   const subtotal = breakdown.garmentTotal + breakdown.decorationTotal + breakdown.handlingTotal + breakdown.overheadAmount;
+  
+  // Grand total including shipping
+  const grandTotal = total + shippingCost;
+  const grandPricePerPiece = hasSelection ? grandTotal / safeQuantity : 0;
 
   return (
     <Card className="sticky top-20" data-testid="card-quote-calculator">
@@ -91,6 +100,13 @@ export default function QuoteCalculator({
               <span>+${breakdown.rushFee.toFixed(2)}</span>
             </div>
           )}
+          <div className="flex justify-between">
+            <span className="flex items-center gap-1 text-muted-foreground">
+              <Truck className="h-3 w-3" />
+              {shippingMethod === 'pickup' ? 'Local Pickup' : shippingMethod === 'expedited' ? 'Expedited' : 'Standard'} Shipping
+            </span>
+            <span>{shippingCost === 0 ? 'Free' : `+$${shippingCost.toFixed(2)}`}</span>
+          </div>
         </div>
 
         <Separator />
@@ -98,11 +114,11 @@ export default function QuoteCalculator({
         <div className="space-y-1">
           <div className="flex justify-between font-bold text-lg">
             <span>Estimated Total</span>
-            <span data-testid="text-quote-total">${total.toFixed(2)}</span>
+            <span data-testid="text-quote-total">${grandTotal.toFixed(2)}</span>
           </div>
           <div className="flex justify-between text-sm text-muted-foreground">
             <span>Per unit</span>
-            <span data-testid="text-quote-per-unit">${pricePerPiece.toFixed(2)}</span>
+            <span data-testid="text-quote-per-unit">${grandPricePerPiece.toFixed(2)}</span>
           </div>
         </div>
 

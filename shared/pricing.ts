@@ -69,6 +69,23 @@ export const OVERHEAD_CONFIG = {
   decorationMarkup: 2.0,      // Double facility costs (2x markup)
 };
 
+// ============================================
+// SHIPPING OPTIONS
+// ============================================
+export type ShippingMethod = 'standard' | 'expedited' | 'pickup';
+
+export const SHIPPING_OPTIONS: { id: ShippingMethod; label: string; description: string; baseCost: number; perItemCost: number }[] = [
+  { id: 'standard', label: 'Standard Shipping', description: '7-10 business days', baseCost: 12.99, perItemCost: 0.50 },
+  { id: 'expedited', label: 'Expedited Shipping', description: '3-5 business days', baseCost: 24.99, perItemCost: 1.00 },
+  { id: 'pickup', label: 'Local Pickup', description: 'Free - Pick up at our location', baseCost: 0, perItemCost: 0 },
+];
+
+export function calculateShippingCost(method: ShippingMethod, quantity: number): number {
+  const option = SHIPPING_OPTIONS.find(o => o.id === method);
+  if (!option) return 0;
+  return option.baseCost + (option.perItemCost * quantity);
+}
+
 export const ART_FEES = {
   artFeePerHour: 30.00,
   embroideryDigitizing: 35.00,
