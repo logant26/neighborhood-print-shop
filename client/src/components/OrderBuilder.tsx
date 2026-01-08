@@ -840,8 +840,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                                 min={1}
                                 max={22}
                                 value={design.artworkWidth}
-                                onChange={(e) => setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkWidth: parseFloat(e.target.value) || 1 } : d))}
-                                onFocus={(e) => e.target.select()}
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                                  setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkWidth: val } : d));
+                                }}
+                                onBlur={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  if (!val || val < 1) {
+                                    setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkWidth: 1 } : d));
+                                  }
+                                }}
                                 className="mt-1"
                                 data-testid={`input-design-width-${index}`}
                               />
@@ -853,8 +861,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                                 min={1}
                                 max={48}
                                 value={design.artworkHeight}
-                                onChange={(e) => setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkHeight: parseFloat(e.target.value) || 1 } : d))}
-                                onFocus={(e) => e.target.select()}
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                                  setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkHeight: val } : d));
+                                }}
+                                onBlur={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  if (!val || val < 1) {
+                                    setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkHeight: 1 } : d));
+                                  }
+                                }}
                                 className="mt-1"
                                 data-testid={`input-design-height-${index}`}
                               />
@@ -971,8 +987,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                                   min={1}
                                   max={22}
                                   value={settings.artworkWidth}
-                                  onChange={(e) => updateLocationSetting(location.id, { artworkWidth: parseFloat(e.target.value) || 1 })}
-                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                                    updateLocationSetting(location.id, { artworkWidth: val });
+                                  }}
+                                  onBlur={(e) => {
+                                    const val = parseFloat(e.target.value);
+                                    if (!val || val < 1) {
+                                      updateLocationSetting(location.id, { artworkWidth: 1 });
+                                    }
+                                  }}
                                   className="mt-1"
                                   data-testid={`input-width-${location.id}`}
                                 />
@@ -984,8 +1008,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                                   min={1}
                                   max={48}
                                   value={settings.artworkHeight}
-                                  onChange={(e) => updateLocationSetting(location.id, { artworkHeight: parseFloat(e.target.value) || 1 })}
-                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                                    updateLocationSetting(location.id, { artworkHeight: val });
+                                  }}
+                                  onBlur={(e) => {
+                                    const val = parseFloat(e.target.value);
+                                    if (!val || val < 1) {
+                                      updateLocationSetting(location.id, { artworkHeight: 1 });
+                                    }
+                                  }}
                                   className="mt-1"
                                   data-testid={`input-height-${location.id}`}
                                 />
