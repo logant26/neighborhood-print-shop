@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { RotateCcw, ZoomIn, ZoomOut, Move } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { RotateCcw, ZoomIn, ZoomOut, Move, Image as ImageIcon, X } from 'lucide-react';
 
 interface LocationSetting {
   artworkPreset: string;
@@ -21,6 +22,7 @@ interface DesignUpload {
   artworkPreset: string;
   artworkWidth: number;
   artworkHeight: number;
+  colorCount: number;
 }
 
 interface PrintLocation {
@@ -29,14 +31,13 @@ interface PrintLocation {
 }
 
 // Position mapping for each print location (percentage-based coordinates on garment)
-const LOCATION_POSITIONS: Record<string, { x: number; y: number; side: 'front' | 'back' }> = {
-  'front': { x: 50, y: 45, side: 'front' },
-  'back': { x: 50, y: 45, side: 'back' },
-  'left-chest': { x: 30, y: 30, side: 'front' },
-  'right-chest': { x: 70, y: 30, side: 'front' },
-  'left-sleeve': { x: 15, y: 35, side: 'front' },
-  'right-sleeve': { x: 85, y: 35, side: 'front' },
-  'nape': { x: 50, y: 15, side: 'back' },
+const LOCATION_POSITIONS: Record<string, { x: number; y: number; side: 'front' | 'back' | 'left-sleeve' | 'right-sleeve' }> = {
+  'front-center': { x: 50, y: 50, side: 'front' },
+  'back-center': { x: 50, y: 50, side: 'back' },
+  'left-chest': { x: 35, y: 32, side: 'front' },
+  'right-chest': { x: 65, y: 32, side: 'front' },
+  'left-sleeve': { x: 50, y: 40, side: 'left-sleeve' },
+  'right-sleeve': { x: 50, y: 40, side: 'right-sleeve' },
 };
 
 // Garment dimensions in inches (approximate for scaling)
@@ -50,6 +51,8 @@ interface MockupPreviewProps {
   designs: DesignUpload[];
   printLocations: PrintLocation[];
   onUpdateLocationSettings: (locationId: string, updates: Partial<LocationSetting>) => void;
+  designAssignments: Record<string, string>; // locationId -> designId
+  onAssignDesign: (locationId: string, designId: string | null) => void;
 }
 
 interface ArtworkOverlayProps {
@@ -67,10 +70,14 @@ function ArtworkOverlay({ design, locationId, settings, containerWidth, onResize
   const [startPos, setStartPos] = useState({ x: 0, y: 0, width: 0, height: 0 });
   const overlayRef = useRef<HTMLDivElement>(null);
 
+  // Use design dimensions if available, otherwise use location settings
+  const artworkWidth = design?.artworkWidth || settings.artworkWidth;
+  const artworkHeight = design?.artworkHeight || settings.artworkHeight;
+
   // Convert inches to pixels based on container width
   const inchesToPixels = containerWidth / GARMENT_WIDTH_INCHES;
-  const widthPx = settings.artworkWidth * inchesToPixels;
-  const heightPx = settings.artworkHeight * inchesToPixels;
+  const widthPx = artworkWidth * inchesToPixels;
+  const heightPx = artworkHeight * inchesToPixels;
 
   const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
 
@@ -96,14 +103,12 @@ function ArtworkOverlay({ design, locationId, settings, containerWidth, onResize
     } else if (isResizing) {
       const dx = e.clientX - startPos.x;
       const dy = e.clientY - startPos.y;
-      // Use the larger delta to maintain aspect ratio
       const aspectRatio = startPos.width / startPos.height;
       const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy * aspectRatio;
       
       const newWidth = Math.max(20, startPos.width + delta);
       const newHeight = newWidth / aspectRatio;
       
-      // Convert back to inches
       const newWidthInches = Math.round((newWidth / inchesToPixels) * 10) / 10;
       const newHeightInches = Math.round((newHeight / inchesToPixels) * 10) / 10;
       
@@ -131,6 +136,28 @@ function ArtworkOverlay({ design, locationId, settings, containerWidth, onResize
   }, [isDragging, isResizing, handleMouseMove, handleMouseUp]);
 
   const hasPreview = design?.previewUrl;
+
+  if (!design) {
+    return (
+      <div
+        className="absolute z-10"
+        style={{
+          left: `${locationPos.x}%`,
+          top: `${locationPos.y}%`,
+          transform: 'translate(-50%, -50%)',
+          width: widthPx,
+          height: heightPx,
+        }}
+        data-testid={`artwork-placeholder-${locationId}`}
+      >
+        <div className="w-full h-full border-2 border-dashed border-muted-foreground/30 rounded bg-muted/20 flex items-center justify-center">
+          <div className="text-xs text-center text-muted-foreground p-2">
+            No design assigned
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -162,7 +189,6 @@ function ArtworkOverlay({ design, locationId, settings, containerWidth, onResize
           </div>
         )}
         
-        {/* Resize handle */}
         <div
           className="absolute bottom-0 right-0 w-4 h-4 bg-primary rounded-tl cursor-se-resize flex items-center justify-center"
           onMouseDown={(e) => handleMouseDown(e, 'resize')}
@@ -174,10 +200,9 @@ function ArtworkOverlay({ design, locationId, settings, containerWidth, onResize
         </div>
       </div>
       
-      {/* Size indicator */}
       <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap">
         <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-          {settings.artworkWidth}" × {settings.artworkHeight}"
+          {artworkWidth}" × {artworkHeight}"
         </Badge>
       </div>
     </div>
@@ -192,11 +217,13 @@ export function MockupPreview({
   designs,
   printLocations,
   onUpdateLocationSettings,
+  designAssignments,
+  onAssignDesign,
 }: MockupPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(300);
   const [zoom, setZoom] = useState(1);
-  const [activeTab, setActiveTab] = useState<'front' | 'back'>('front');
+  const [activeTab, setActiveTab] = useState<string>('front');
 
   useEffect(() => {
     const updateWidth = () => {
@@ -209,26 +236,53 @@ export function MockupPreview({
     return () => window.removeEventListener('resize', updateWidth);
   }, []);
 
-  // Separate locations by side
-  const frontLocations = selectedLocations.filter(loc => 
-    (LOCATION_POSITIONS[loc]?.side || 'front') === 'front'
-  );
-  const backLocations = selectedLocations.filter(loc => 
-    (LOCATION_POSITIONS[loc]?.side || 'front') === 'back'
-  );
+  // Group locations by view/side
+  const locationsByView: Record<string, string[]> = {
+    'front': [],
+    'back': [],
+    'left-sleeve': [],
+    'right-sleeve': [],
+  };
+
+  selectedLocations.forEach(loc => {
+    const side = LOCATION_POSITIONS[loc]?.side || 'front';
+    if (!locationsByView[side]) locationsByView[side] = [];
+    locationsByView[side].push(loc);
+  });
+
+  // Get available views (only those with selected locations)
+  const availableViews = Object.entries(locationsByView)
+    .filter(([_, locs]) => locs.length > 0)
+    .map(([view]) => view);
+
+  // Set initial active tab to first available view
+  useEffect(() => {
+    if (availableViews.length > 0 && !availableViews.includes(activeTab)) {
+      setActiveTab(availableViews[0]);
+    }
+  }, [availableViews, activeTab]);
 
   const handleResize = (locationId: string, width: number, height: number) => {
     onUpdateLocationSettings(locationId, { artworkWidth: width, artworkHeight: height });
   };
 
   const resetPosition = () => {
-    // Force re-render to reset positions
     setZoom(1);
   };
 
-  // Find design assigned to each location (if any)
-  const getDesignForLocation = (locationId: string) => {
-    return designs.find(d => d.location === locationId) || designs[0] || null;
+  const getDesignForLocation = (locationId: string): DesignUpload | null => {
+    const designId = designAssignments[locationId];
+    if (designId) {
+      return designs.find(d => d.id === designId) || null;
+    }
+    return null;
+  };
+
+  const viewLabels: Record<string, string> = {
+    'front': 'Front',
+    'back': 'Back',
+    'left-sleeve': 'Left Sleeve',
+    'right-sleeve': 'Right Sleeve',
   };
 
   const renderMockup = (locations: string[]) => (
@@ -242,7 +296,6 @@ export function MockupPreview({
       }}
       data-testid="mockup-canvas"
     >
-      {/* Product base image */}
       {productImage ? (
         <img
           src={productImage.startsWith('http') ? productImage : `https://www.ssactivewear.com/${productImage}`}
@@ -256,13 +309,11 @@ export function MockupPreview({
         </div>
       )}
 
-      {/* Artwork overlays for each selected location */}
       {locations.map(locationId => {
         const settings = locationSettings[locationId];
         if (!settings) return null;
         
         const design = getDesignForLocation(locationId);
-        const location = printLocations.find(l => l.id === locationId);
         
         return (
           <ArtworkOverlay
@@ -276,7 +327,6 @@ export function MockupPreview({
         );
       })}
 
-      {/* Location labels */}
       {locations.map(locationId => {
         const location = printLocations.find(l => l.id === locationId);
         const pos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
@@ -287,7 +337,7 @@ export function MockupPreview({
             className="absolute pointer-events-none"
             style={{
               left: `${pos.x}%`,
-              top: `${pos.y - 15}%`,
+              top: `${pos.y - 18}%`,
               transform: 'translateX(-50%)',
             }}
           >
@@ -300,15 +350,89 @@ export function MockupPreview({
     </div>
   );
 
-  const hasFrontLocations = frontLocations.length > 0;
-  const hasBackLocations = backLocations.length > 0;
+  const renderDesignAssignmentPanel = () => (
+    <div className="space-y-3 mt-4">
+      <Label className="text-sm font-medium">Assign Designs to Locations</Label>
+      <div className="grid gap-3">
+        {selectedLocations.map(locationId => {
+          const location = printLocations.find(l => l.id === locationId);
+          const assignedDesignId = designAssignments[locationId];
+          const assignedDesign = designs.find(d => d.id === assignedDesignId);
+          
+          return (
+            <div 
+              key={locationId} 
+              className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg"
+              data-testid={`design-assignment-${locationId}`}
+            >
+              <div className="flex-shrink-0 w-10 h-10 rounded bg-muted flex items-center justify-center overflow-hidden">
+                {assignedDesign?.previewUrl ? (
+                  <img 
+                    src={assignedDesign.previewUrl} 
+                    alt={assignedDesign.fileName}
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium">{location?.label}</p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {assignedDesign ? assignedDesign.fileName : 'No design assigned'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={assignedDesignId || 'none'}
+                  onValueChange={(value) => onAssignDesign(locationId, value === 'none' ? null : value)}
+                >
+                  <SelectTrigger className="w-40" data-testid={`select-design-${locationId}`}>
+                    <SelectValue placeholder="Select design" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No design</SelectItem>
+                    {designs.map(design => (
+                      <SelectItem key={design.id} value={design.id}>
+                        {design.fileName.length > 20 
+                          ? design.fileName.substring(0, 17) + '...' 
+                          : design.fileName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {assignedDesignId && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => onAssignDesign(locationId, null)}
+                    data-testid={`button-clear-design-${locationId}`}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  if (selectedLocations.length === 0) {
+    return (
+      <div className="text-center py-8 text-muted-foreground">
+        <p>Select print locations to see the mockup preview</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h3 className="font-medium">Mockup Preview</h3>
-          <p className="text-sm text-muted-foreground">Drag to reposition, resize from corner handle</p>
+          <p className="text-sm text-muted-foreground">Assign designs to locations, then drag to reposition</p>
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -338,26 +462,31 @@ export function MockupPreview({
         </div>
       </div>
 
-      {hasFrontLocations && hasBackLocations ? (
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'front' | 'back')}>
-          <TabsList className="w-full">
-            <TabsTrigger value="front" className="flex-1" data-testid="tab-front">
-              Front ({frontLocations.length})
-            </TabsTrigger>
-            <TabsTrigger value="back" className="flex-1" data-testid="tab-back">
-              Back ({backLocations.length})
-            </TabsTrigger>
+      {availableViews.length > 1 ? (
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="w-full flex-wrap">
+            {availableViews.map(view => (
+              <TabsTrigger 
+                key={view} 
+                value={view} 
+                className="flex-1"
+                data-testid={`tab-${view}`}
+              >
+                {viewLabels[view]} ({locationsByView[view].length})
+              </TabsTrigger>
+            ))}
           </TabsList>
-          <TabsContent value="front" className="mt-4">
-            {renderMockup(frontLocations)}
-          </TabsContent>
-          <TabsContent value="back" className="mt-4">
-            {renderMockup(backLocations)}
-          </TabsContent>
+          {availableViews.map(view => (
+            <TabsContent key={view} value={view} className="mt-4">
+              {renderMockup(locationsByView[view])}
+            </TabsContent>
+          ))}
         </Tabs>
-      ) : (
-        renderMockup(hasFrontLocations ? frontLocations : backLocations)
-      )}
+      ) : availableViews.length === 1 ? (
+        renderMockup(locationsByView[availableViews[0]])
+      ) : null}
+
+      {renderDesignAssignmentPanel()}
 
       <div className="bg-muted/50 rounded-lg p-3">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -187,11 +187,24 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     S: 0, M: 0, L: 0, XL: 0, "2XL": 0, "3XL": 0,
   });
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
+  const [designAssignments, setDesignAssignments] = useState<Record<string, string>>({}); // locationId -> designId
   const [rushOrder, setRushOrder] = useState(false);
   const [productSearch, setProductSearch] = useState("");
   const [printMethod, setPrintMethod] = useState<PrintMethod>('screen');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const prevQuoteRef = useRef<string>("");
+  
+  // Function to assign a design to a location
+  const assignDesignToLocation = (locationId: string, designId: string | null) => {
+    setDesignAssignments(prev => {
+      if (designId === null) {
+        const updated = { ...prev };
+        delete updated[locationId];
+        return updated;
+      }
+      return { ...prev, [locationId]: designId };
+    });
+  };
 
   const { data: categoriesData, isLoading: isLoadingCategories } = useQuery<CategoriesResponse>({
     queryKey: ["/api/catalog/categories"],
@@ -1117,6 +1130,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               designs={designs}
               printLocations={printLocations}
               onUpdateLocationSettings={updateLocationSetting}
+              designAssignments={designAssignments}
+              onAssignDesign={assignDesignToLocation}
             />
           </div>
         );
