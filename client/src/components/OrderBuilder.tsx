@@ -128,6 +128,7 @@ interface DesignUpload {
   artworkPreset: string;
   artworkWidth: number;
   artworkHeight: number;
+  colorCount: number;
 }
 
 interface LocationSetting {
@@ -357,6 +358,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           artworkPreset: 'standard-front',
           artworkWidth: 10,
           artworkHeight: 12,
+          colorCount: 1,
         });
       });
       setDesigns(prev => [...prev, ...newDesigns]);
@@ -378,6 +380,29 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     setDesigns(prev => prev.map(d => d.id === id ? { ...d, notes } : d));
   };
 
+  const updateDesignSettings = (id: string, updates: Partial<DesignUpload>) => {
+    setDesigns(prev => prev.map(d => d.id === id ? { ...d, ...updates } : d));
+  };
+
+  const updateDesignPreset = (id: string, presetId: string) => {
+    const preset = ARTWORK_SIZE_PRESETS.find(p => p.id === presetId);
+    if (preset) {
+      if (preset.id === 'custom') {
+        setDesigns(prev => prev.map(d => d.id === id ? { 
+          ...d, 
+          artworkPreset: presetId,
+        } : d));
+      } else {
+        setDesigns(prev => prev.map(d => d.id === id ? { 
+          ...d, 
+          artworkPreset: presetId,
+          artworkWidth: preset.width,
+          artworkHeight: preset.height,
+        } : d));
+      }
+    }
+  };
+
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
   // garmentCost includes 35% profit margin - use effective base price (from product or min variant)
   const effectiveBasePrice = getEffectiveBasePrice(selectedProduct);
@@ -387,10 +412,11 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   useEffect(() => {
     if (totalQuantity > 0 && garmentCost > 0 && selectedLocations.length > 0) {
       const dims = getArtworkDimensionsForPricing();
+      const effectiveColorCount = getMaxColorCount();
       const result = chooseBestPrintMethod({
         garmentCostPerPiece: garmentCost,
         quantity: totalQuantity,
-        colorCount,
+        colorCount: effectiveColorCount,
         artworkWidth: dims.width,
         artworkHeight: dims.height,
         printLocations: selectedLocations.length,
@@ -400,27 +426,30 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         setPrintMethod(result.method);
       }
     }
-  }, [totalQuantity, colorCount, garmentCost, selectedLocations, locationSettings, rushOrder]);
+  }, [totalQuantity, colorCount, garmentCost, selectedLocations, locationSettings, rushOrder, designs]);
 
   const isOrderComplete = step === 7 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
 
   useEffect(() => {
     if (onQuoteUpdate) {
       const dims = getArtworkDimensionsForPricing();
+      const effectiveColorCount = getMaxColorCount();
       const quoteData = {
         garment: selectedProduct ? `${selectedProduct.brandName} ${selectedProduct.styleName}${selectedColor ? ` - ${selectedColor}` : ''}` : '',
         garmentCost,
         quantity: totalQuantity,
         locations: selectedLocations.map(loc => {
           const settings = locationSettings[loc] || getDefaultLocationSetting(loc);
+          // Use design color count if designs exist, otherwise location settings
+          const designMaxColors = designs.length > 0 ? Math.max(...designs.map(d => d.colorCount), 1) : settings.colorCount;
           return { 
             location: printLocations.find(p => p.id === loc)?.label || loc, 
-            colors: settings.colorCount,
-            artworkWidth: settings.artworkWidth,
-            artworkHeight: settings.artworkHeight,
+            colors: designMaxColors,
+            artworkWidth: dims.width,
+            artworkHeight: dims.height,
           };
         }),
-        colors: colorCount,
+        colors: effectiveColorCount,
         rushOrder,
         printMethod,
         artworkWidth: dims.width,
@@ -433,7 +462,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         onQuoteUpdate(quoteData);
       }
     }
-  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, locationSettings, colorCount, rushOrder, printMethod, onQuoteUpdate, step]);
+  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, locationSettings, colorCount, rushOrder, printMethod, onQuoteUpdate, step, designs]);
 
   const toggleLocation = (id: string) => {
     setSelectedLocations(prev => {
@@ -476,10 +505,20 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     }
   };
 
-  // Calculate average/max artwork dimensions for pricing
+  // Calculate max artwork dimensions for pricing - use design settings when available
   const getArtworkDimensionsForPricing = () => {
+    // Use design settings if designs are uploaded
+    if (designs.length > 0) {
+      let maxWidth = 0;
+      let maxHeight = 0;
+      for (const design of designs) {
+        if (design.artworkWidth > maxWidth) maxWidth = design.artworkWidth;
+        if (design.artworkHeight > maxHeight) maxHeight = design.artworkHeight;
+      }
+      return { width: maxWidth || 10, height: maxHeight || 12 };
+    }
+    // Fallback to location settings
     if (selectedLocations.length === 0) return { width: 10, height: 12 };
-    // Use the largest dimensions for pricing (conservative estimate)
     let maxWidth = 0;
     let maxHeight = 0;
     for (const locId of selectedLocations) {
@@ -488,6 +527,15 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       if (settings.artworkHeight > maxHeight) maxHeight = settings.artworkHeight;
     }
     return { width: maxWidth || 10, height: maxHeight || 12 };
+  };
+  
+  // Get max color count from designs
+  const getMaxColorCount = () => {
+    if (designs.length > 0) {
+      return Math.max(...designs.map(d => d.colorCount), 1);
+    }
+    // Fallback to the colorCount state
+    return colorCount;
   };
 
   const canProceed = () => {
@@ -762,9 +810,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               <div className="space-y-4">
                 <Label className="text-base font-medium">Uploaded Designs ({designs.length})</Label>
                 {designs.map((design, index) => (
-                  <div key={design.id} className="border rounded-lg p-4 space-y-3" data-testid={`design-item-${index}`}>
+                  <div key={design.id} className="border rounded-lg p-4 space-y-4" data-testid={`design-item-${index}`}>
                     <div className="flex items-start gap-4">
-                      <div className="h-20 w-20 bg-muted rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      <div className="h-24 w-24 bg-muted rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
                         {design.previewUrl ? (
                           <img 
                             src={design.previewUrl} 
@@ -787,16 +835,98 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                             <X className="h-4 w-4" />
                           </Button>
                         </div>
-                        <Textarea
-                          placeholder="Add notes about placement, colors, or special instructions..."
-                          value={design.notes}
-                          onChange={(e) => updateDesignNotes(design.id, e.target.value)}
-                          className="mt-2 text-sm"
-                          rows={2}
-                          data-testid={`input-design-notes-${index}`}
-                        />
+                        
+                        <div className="grid grid-cols-2 gap-3 mt-3">
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Artwork Size</Label>
+                            <Select 
+                              value={design.artworkPreset} 
+                              onValueChange={(v) => updateDesignPreset(design.id, v)}
+                            >
+                              <SelectTrigger className="w-full mt-1" data-testid={`select-size-design-${index}`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {ARTWORK_SIZE_PRESETS.map((preset) => (
+                                  <SelectItem key={preset.id} value={preset.id}>{preset.label}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label className="text-xs text-muted-foreground">Colors in Design</Label>
+                            <Select 
+                              value={design.colorCount.toString()} 
+                              onValueChange={(v) => updateDesignSettings(design.id, { colorCount: parseInt(v) })}
+                            >
+                              <SelectTrigger className="w-full mt-1" data-testid={`select-colors-design-${index}`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                                  <SelectItem key={n} value={n.toString()}>
+                                    {n} {n === 1 ? 'color' : 'colors'}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        
+                        {design.artworkPreset === 'custom' && (
+                          <div className="grid grid-cols-2 gap-3 mt-2">
+                            <div>
+                              <Label className="text-xs text-muted-foreground">Width (inches)</Label>
+                              <Input
+                                type="number"
+                                min={1}
+                                max={22}
+                                value={design.artworkWidth}
+                                onChange={(e) => updateDesignSettings(design.id, { artworkWidth: parseFloat(e.target.value) || 1 })}
+                                onBlur={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  if (isNaN(val) || val < 1) updateDesignSettings(design.id, { artworkWidth: 1 });
+                                  if (val > 22) updateDesignSettings(design.id, { artworkWidth: 22 });
+                                }}
+                                className="mt-1"
+                                data-testid={`input-width-design-${index}`}
+                              />
+                            </div>
+                            <div>
+                              <Label className="text-xs text-muted-foreground">Height (inches)</Label>
+                              <Input
+                                type="number"
+                                min={1}
+                                max={22}
+                                value={design.artworkHeight}
+                                onChange={(e) => updateDesignSettings(design.id, { artworkHeight: parseFloat(e.target.value) || 1 })}
+                                onBlur={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  if (isNaN(val) || val < 1) updateDesignSettings(design.id, { artworkHeight: 1 });
+                                  if (val > 22) updateDesignSettings(design.id, { artworkHeight: 22 });
+                                }}
+                                className="mt-1"
+                                data-testid={`input-height-design-${index}`}
+                              />
+                            </div>
+                          </div>
+                        )}
+                        
+                        <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                          <Ruler className="h-3 w-3" />
+                          <span>{design.artworkWidth}" × {design.artworkHeight}" • {design.colorCount} {design.colorCount === 1 ? 'color' : 'colors'}</span>
+                        </div>
                       </div>
                     </div>
+                    
+                    <Textarea
+                      placeholder="Add notes about placement or special instructions..."
+                      value={design.notes}
+                      onChange={(e) => updateDesignNotes(design.id, e.target.value)}
+                      className="text-sm"
+                      rows={2}
+                      data-testid={`input-design-notes-${index}`}
+                    />
                   </div>
                 ))}
               </div>
@@ -810,145 +940,62 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         );
 
       case 4:
+        // Calculate totals from designs
+        const designTotalColors = designs.reduce((max, d) => Math.max(max, d.colorCount), 1);
+        const designMaxWidth = designs.reduce((max, d) => Math.max(max, d.artworkWidth), 10);
+        const designMaxHeight = designs.reduce((max, d) => Math.max(max, d.artworkHeight), 12);
+        
         return (
           <div className="space-y-6">
             <div>
               <Label className="text-base font-medium">Print Locations</Label>
-              <p className="text-sm text-muted-foreground mb-4">Select where you want your design printed and specify the size for each location</p>
-              <div className="space-y-3">
+              <p className="text-sm text-muted-foreground mb-4">Select where you want your designs printed</p>
+              <div className="space-y-2">
                 {printLocations.map((location) => {
                   const isSelected = selectedLocations.includes(location.id);
-                  const settings = locationSettings[location.id] || getDefaultLocationSetting(location.id);
                   
                   return (
                     <div
                       key={location.id}
-                      className={`rounded-lg border transition-colors ${
-                        isSelected ? 'border-primary bg-primary/5' : ''
+                      className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                        isSelected ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
                       }`}
+                      onClick={() => toggleLocation(location.id)}
                       data-testid={`location-${location.id}`}
                     >
-                      <div
-                        className={`flex items-center gap-3 p-3 cursor-pointer ${!isSelected ? 'hover:bg-muted/50 rounded-lg' : ''}`}
-                        onClick={() => toggleLocation(location.id)}
-                      >
-                        <Checkbox checked={isSelected} />
-                        <span className="text-sm font-medium flex-1">{location.label}</span>
-                        {isSelected && (
-                          <Badge variant="secondary" className="text-xs">
-                            {settings.artworkWidth}" × {settings.artworkHeight}"
-                          </Badge>
-                        )}
-                      </div>
-                      
+                      <Checkbox checked={isSelected} />
+                      <span className="text-sm font-medium flex-1">{location.label}</span>
                       {isSelected && (
-                        <div className="px-3 pb-3 pt-1 border-t border-border/50 space-y-3">
-                          <div className="grid grid-cols-2 gap-3">
-                            <div>
-                              <Label className="text-xs text-muted-foreground">Artwork Size</Label>
-                              <Select 
-                                value={settings.artworkPreset} 
-                                onValueChange={(v) => updateLocationPreset(location.id, v)}
-                              >
-                                <SelectTrigger className="w-full mt-1" data-testid={`select-size-${location.id}`}>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {ARTWORK_SIZE_PRESETS.map((preset) => (
-                                    <SelectItem key={preset.id} value={preset.id}>{preset.label}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div>
-                              <Label className="text-xs text-muted-foreground">Colors</Label>
-                              <Select 
-                                value={settings.colorCount.toString()} 
-                                onValueChange={(v) => updateLocationSetting(location.id, { colorCount: parseInt(v) })}
-                              >
-                                <SelectTrigger className="w-full mt-1" data-testid={`select-colors-${location.id}`}>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                                    <SelectItem key={n} value={n.toString()}>
-                                      {n === 7 ? '7+ (full color)' : n === 8 ? 'Photo' : `${n} color${n > 1 ? 's' : ''}`}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </div>
-                          
-                          {settings.artworkPreset === 'custom' && (
-                            <div className="grid grid-cols-2 gap-3">
-                              <div>
-                                <Label className="text-xs text-muted-foreground">Width (inches)</Label>
-                                <Input
-                                  type="number"
-                                  min={1}
-                                  max={22}
-                                  value={settings.artworkWidth}
-                                  onChange={(e) => {
-                                    const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
-                                    updateLocationSetting(location.id, { artworkWidth: val });
-                                  }}
-                                  onBlur={(e) => {
-                                    const val = parseFloat(e.target.value);
-                                    if (!val || val < 1) {
-                                      updateLocationSetting(location.id, { artworkWidth: 1 });
-                                    }
-                                  }}
-                                  className="mt-1"
-                                  data-testid={`input-width-${location.id}`}
-                                />
-                              </div>
-                              <div>
-                                <Label className="text-xs text-muted-foreground">Height (inches)</Label>
-                                <Input
-                                  type="number"
-                                  min={1}
-                                  max={48}
-                                  value={settings.artworkHeight}
-                                  onChange={(e) => {
-                                    const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
-                                    updateLocationSetting(location.id, { artworkHeight: val });
-                                  }}
-                                  onBlur={(e) => {
-                                    const val = parseFloat(e.target.value);
-                                    if (!val || val < 1) {
-                                      updateLocationSetting(location.id, { artworkHeight: 1 });
-                                    }
-                                  }}
-                                  className="mt-1"
-                                  data-testid={`input-height-${location.id}`}
-                                />
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                        <Check className="h-4 w-4 text-primary" />
                       )}
                     </div>
                   );
                 })}
               </div>
             </div>
+            
+            {designs.length > 0 && (
+              <div className="bg-muted/50 rounded-lg p-4">
+                <p className="text-sm font-medium mb-2">Design Summary</p>
+                <div className="text-sm text-muted-foreground space-y-1">
+                  <p>{designs.length} design{designs.length > 1 ? 's' : ''} uploaded</p>
+                  <p>Max size: {designMaxWidth}" × {designMaxHeight}"</p>
+                  <p>Max colors: {designTotalColors}</p>
+                </div>
+              </div>
+            )}
 
             {selectedLocations.length > 0 && (
-              <div className="bg-muted/50 rounded-lg p-4">
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
-                  <Ruler className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm font-medium">Selected Locations Summary</span>
+                  <Check className="h-4 w-4 text-primary" />
+                  <span className="text-sm font-medium">{selectedLocations.length} Location{selectedLocations.length > 1 ? 's' : ''} Selected</span>
                 </div>
-                <div className="space-y-1">
+                <div className="flex flex-wrap gap-2">
                   {selectedLocations.map(locId => {
                     const loc = printLocations.find(l => l.id === locId);
-                    const settings = locationSettings[locId] || getDefaultLocationSetting(locId);
                     return (
-                      <div key={locId} className="text-sm text-muted-foreground flex items-center justify-between">
-                        <span>{loc?.label}</span>
-                        <span>{settings.artworkWidth}" × {settings.artworkHeight}" • {settings.colorCount} color{settings.colorCount > 1 ? 's' : ''}</span>
-                      </div>
+                      <Badge key={locId} variant="secondary">{loc?.label}</Badge>
                     );
                   })}
                 </div>
@@ -1121,8 +1168,17 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   <Palette className="h-4 w-4 text-muted-foreground" />
                   <span className="text-sm">Design Colors</span>
                 </div>
-                <span className="font-medium">{colorCount}</span>
+                <span className="font-medium">{getMaxColorCount()}</span>
               </div>
+              {designs.length > 0 && (
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Ruler className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm">Artwork Size</span>
+                  </div>
+                  <span className="font-medium">{getArtworkDimensionsForPricing().width}" × {getArtworkDimensionsForPricing().height}"</span>
+                </div>
+              )}
               {rushOrder && (
                 <div className="flex items-center justify-between p-3 bg-amber-500/10 rounded-lg">
                   <div className="flex items-center gap-2">
