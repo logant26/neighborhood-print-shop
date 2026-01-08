@@ -242,6 +242,26 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     enabled: !!selectedProduct?.id,
   });
 
+  // Fetch S&S product images with view-specific images (back, side, etc.)
+  interface SSProductData {
+    colorName: string;
+    colorFrontImage: string;
+    colorBackImage: string;
+    colorSideImage: string;
+    colorDirectSideImage: string;
+  }
+  
+  const { data: ssProductImages } = useQuery<{ success: boolean; products: SSProductData[] }>({
+    queryKey: ["/api/wholesale/ss-products", selectedProduct?.styleNumber],
+    queryFn: async () => {
+      const response = await fetch(`/api/wholesale/ss-products/${selectedProduct?.styleNumber}`);
+      return response.json();
+    },
+    enabled: !!selectedProduct?.styleNumber,
+  });
+  
+  const ssProducts = ssProductImages?.products || [];
+
   // Category popularity ranking (most popular first)
   // Row 1: T-Shirts, Hoodies, Long Sleeves, Sweatshirts, Youth, Activewear
   // Row 2: Polos, Tank Tops, Hats, Jackets, Pants, Bags, Other
@@ -1140,13 +1160,19 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         const selectedVariantImage = variants.find(v => v.colorName === selectedColor)?.imageUrl;
         const productImageForMockup = selectedVariantImage || selectedProduct?.imageUrl || null;
         
-        // Convert variants to color variants for mockup
+        // Convert variants to color variants for mockup with view-specific images
         const colorVariantsForMockup = availableColors.map(colorName => {
           const variant = variants.find(v => v.colorName === colorName);
+          // Find the S&S product data for this color if available
+          const ssProduct = ssProducts?.find(p => p.colorName === colorName);
           return {
             colorName,
             colorHex: variant?.colorHexCode || undefined,
-            imageUrl: variant?.imageUrl || undefined,
+            imageUrl: variant?.imageUrl || ssProduct?.colorFrontImage || undefined,
+            frontImage: ssProduct?.colorFrontImage || variant?.imageUrl || undefined,
+            backImage: ssProduct?.colorBackImage || undefined,
+            sideImage: ssProduct?.colorSideImage || undefined,
+            directSideImage: ssProduct?.colorDirectSideImage || undefined,
           };
         });
         

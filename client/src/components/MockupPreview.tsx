@@ -46,6 +46,10 @@ interface ColorVariant {
   colorName: string;
   colorHex?: string;
   imageUrl?: string;
+  frontImage?: string;
+  backImage?: string;
+  sideImage?: string;
+  directSideImage?: string;
 }
 
 // Position mapping for each print location (percentage-based coordinates on garment)
@@ -568,12 +572,43 @@ export function MockupPreview({
   // Get all views that have locations or could have locations
   const availableViews = ['front', 'back', 'left', 'right'];
 
+  // Get view-specific thumbnail image
+  const getThumbnailImage = (view: 'front' | 'back' | 'left' | 'right') => {
+    const colorVariant = colorVariants.find(v => v.colorName === selectedColor);
+    if (colorVariant) {
+      switch (view) {
+        case 'back':
+          if (colorVariant.backImage) return colorVariant.backImage;
+          break;
+        case 'left':
+          if (colorVariant.sideImage) return colorVariant.sideImage;
+          if (colorVariant.directSideImage) return colorVariant.directSideImage;
+          break;
+        case 'right':
+          if (colorVariant.directSideImage) return colorVariant.directSideImage;
+          if (colorVariant.sideImage) return colorVariant.sideImage;
+          break;
+        case 'front':
+          if (colorVariant.frontImage) return colorVariant.frontImage;
+          break;
+      }
+      // Fall back to front image or imageUrl
+      if (colorVariant.frontImage) return colorVariant.frontImage;
+      if (colorVariant.imageUrl) return colorVariant.imageUrl;
+    }
+    return productImage;
+  };
+
   const renderViewThumbnail = (view: 'front' | 'back' | 'left' | 'right') => {
     const isActive = activeView === view;
     const hasDesigns = getLocationsForView(view).some(loc => designAssignments[loc]);
+    const thumbnailImage = getThumbnailImage(view);
+    const hasViewImage = !!getThumbnailImage(view) && getThumbnailImage(view) !== getThumbnailImage('front');
     
-    // Use distinct visual indicators for each view
+    // Only show overlay indicators if using the same image for all views
     const getViewOverlay = () => {
+      if (hasViewImage) return null; // Don't show overlay if we have a real view image
+      
       switch (view) {
         case 'back':
           return (
@@ -599,16 +634,6 @@ export function MockupPreview({
           return null;
       }
     };
-
-    // Slight grayscale/brightness adjustment for non-front views
-    const getImageFilter = () => {
-      switch (view) {
-        case 'back': return 'brightness(0.95) saturate(0.9)';
-        case 'left': return 'brightness(0.9)';
-        case 'right': return 'brightness(0.9)';
-        default: return 'none';
-      }
-    };
     
     return (
       <div
@@ -619,12 +644,11 @@ export function MockupPreview({
         onClick={() => setActiveView(view)}
         data-testid={`view-thumbnail-${view}`}
       >
-        {productImage ? (
+        {thumbnailImage ? (
           <img
-            src={productImage.startsWith('http') ? productImage : `https://www.ssactivewear.com/${productImage}`}
+            src={thumbnailImage.startsWith('http') ? thumbnailImage : `https://www.ssactivewear.com/${thumbnailImage}`}
             alt={`${viewLabels[view]} view`}
             className="w-full h-full object-contain"
-            style={{ filter: getImageFilter() }}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-muted/50 text-muted-foreground text-xs">
@@ -645,6 +669,31 @@ export function MockupPreview({
   const renderMockup = () => {
     const locationsInView = getLocationsForView(activeView);
     
+    // Get view-specific image based on selected color and active view
+    const getViewImage = () => {
+      const colorVariant = colorVariants.find(v => v.colorName === selectedColor);
+      if (colorVariant) {
+        switch (activeView) {
+          case 'back':
+            if (colorVariant.backImage) return colorVariant.backImage;
+            break;
+          case 'left':
+            if (colorVariant.sideImage) return colorVariant.sideImage;
+            if (colorVariant.directSideImage) return colorVariant.directSideImage;
+            break;
+          case 'right':
+            if (colorVariant.directSideImage) return colorVariant.directSideImage;
+            if (colorVariant.sideImage) return colorVariant.sideImage;
+            break;
+        }
+        // Fall back to front image
+        if (colorVariant.frontImage) return colorVariant.frontImage;
+      }
+      return productImage;
+    };
+    
+    const viewImage = getViewImage();
+    
     return (
       <div 
         ref={containerRef}
@@ -657,10 +706,10 @@ export function MockupPreview({
         onClick={() => setSelectedOverlay(null)}
         data-testid="mockup-canvas"
       >
-        {productImage ? (
+        {viewImage ? (
           <img
-            src={productImage.startsWith('http') ? productImage : `https://www.ssactivewear.com/${productImage}`}
-            alt={productName}
+            src={viewImage.startsWith('http') ? viewImage : `https://www.ssactivewear.com/${viewImage}`}
+            alt={`${productName} - ${activeView}`}
             className="w-full h-full object-contain"
             draggable={false}
           />
