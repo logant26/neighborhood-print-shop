@@ -760,7 +760,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             {designs.length > 0 && (
               <div className="space-y-4">
                 <Label className="text-base font-medium">Uploaded Designs ({designs.length})</Label>
-                <p className="text-sm text-muted-foreground -mt-2">Assign each design to a print location and specify its size</p>
                 {designs.map((design, index) => (
                   <div key={design.id} className="border rounded-lg p-4 space-y-3" data-testid={`design-item-${index}`}>
                     <div className="flex items-start gap-4">
@@ -787,106 +786,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                             <X className="h-4 w-4" />
                           </Button>
                         </div>
-                        
-                        <div className="grid grid-cols-2 gap-2 mt-3">
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Print Location</Label>
-                            <Select 
-                              value={design.location} 
-                              onValueChange={(v) => setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, location: v } : d))}
-                            >
-                              <SelectTrigger className="w-full mt-1" data-testid={`select-design-location-${index}`}>
-                                <SelectValue placeholder="Select location" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {printLocations.map((loc) => (
-                                  <SelectItem key={loc.id} value={loc.id}>{loc.label}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Artwork Size</Label>
-                            <Select 
-                              value={design.artworkPreset} 
-                              onValueChange={(v) => {
-                                const preset = ARTWORK_SIZE_PRESETS.find(p => p.id === v);
-                                setDesigns(prev => prev.map(d => d.id === design.id ? { 
-                                  ...d, 
-                                  artworkPreset: v,
-                                  artworkWidth: preset && preset.id !== 'custom' ? preset.width : d.artworkWidth,
-                                  artworkHeight: preset && preset.id !== 'custom' ? preset.height : d.artworkHeight,
-                                } : d));
-                              }}
-                            >
-                              <SelectTrigger className="w-full mt-1" data-testid={`select-design-size-${index}`}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {ARTWORK_SIZE_PRESETS.map((preset) => (
-                                  <SelectItem key={preset.id} value={preset.id}>{preset.label}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        
-                        {design.artworkPreset === 'custom' && (
-                          <div className="grid grid-cols-2 gap-2 mt-2">
-                            <div>
-                              <Label className="text-xs text-muted-foreground">Width (in)</Label>
-                              <Input
-                                type="number"
-                                min={1}
-                                max={22}
-                                value={design.artworkWidth}
-                                onChange={(e) => {
-                                  const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
-                                  setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkWidth: val } : d));
-                                }}
-                                onBlur={(e) => {
-                                  const val = parseFloat(e.target.value);
-                                  if (!val || val < 1) {
-                                    setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkWidth: 1 } : d));
-                                  }
-                                }}
-                                className="mt-1"
-                                data-testid={`input-design-width-${index}`}
-                              />
-                            </div>
-                            <div>
-                              <Label className="text-xs text-muted-foreground">Height (in)</Label>
-                              <Input
-                                type="number"
-                                min={1}
-                                max={48}
-                                value={design.artworkHeight}
-                                onChange={(e) => {
-                                  const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
-                                  setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkHeight: val } : d));
-                                }}
-                                onBlur={(e) => {
-                                  const val = parseFloat(e.target.value);
-                                  if (!val || val < 1) {
-                                    setDesigns(prev => prev.map(d => d.id === design.id ? { ...d, artworkHeight: 1 } : d));
-                                  }
-                                }}
-                                className="mt-1"
-                                data-testid={`input-design-height-${index}`}
-                              />
-                            </div>
-                          </div>
-                        )}
-                        
-                        {design.location && (
-                          <div className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
-                            <Ruler className="h-3 w-3" />
-                            <span>{design.artworkWidth}" × {design.artworkHeight}"</span>
-                          </div>
-                        )}
-                        
                         <Textarea
-                          placeholder="Add notes about colors, special instructions..."
+                          placeholder="Add notes about placement, colors, or special instructions..."
                           value={design.notes}
                           onChange={(e) => updateDesignNotes(design.id, e.target.value)}
                           className="mt-2 text-sm"
