@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image as ImageIcon, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck, Plus } from "lucide-react";
-import { ARTWORK_SIZE_PRESETS, chooseBestPrintMethod, SHIPPING_OPTIONS, type PrintMethod, type ShippingMethod } from "@shared/pricing";
+import { ARTWORK_SIZE_PRESETS, PRINT_LOCATION_SPECS, chooseBestPrintMethod, SHIPPING_OPTIONS, type PrintMethod, type ShippingMethod } from "@shared/pricing";
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
 import { Textarea } from "@/components/ui/textarea";
@@ -166,12 +166,21 @@ const printLocations = [
 ];
 
 const getDefaultLocationSetting = (locationId: string): LocationSetting => {
-  const location = printLocations.find(l => l.id === locationId);
-  const preset = ARTWORK_SIZE_PRESETS.find(p => p.id === (location?.defaultPreset || 'standard-front'));
+  // Use location-specific specs for realistic sizing
+  const locationSpec = PRINT_LOCATION_SPECS[locationId];
+  if (locationSpec) {
+    return {
+      artworkPreset: 'custom',
+      artworkWidth: locationSpec.defaultWidth,
+      artworkHeight: locationSpec.defaultHeight,
+      colorCount: 1,
+    };
+  }
+  // Fallback to standard front sizing
   return {
-    artworkPreset: preset?.id || 'standard-front',
-    artworkWidth: preset?.width || 10,
-    artworkHeight: preset?.height || 12,
+    artworkPreset: 'standard-front',
+    artworkWidth: 11,
+    artworkHeight: 13,
     colorCount: 1,
   };
 };

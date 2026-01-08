@@ -40,13 +40,30 @@ export const DTF_CONFIG = {
   spacingBetweenPrints: 0.5,    // inches between prints
 };
 
+// Standard print area specifications for each location (adult sizes)
+// Based on industry-standard garment print areas
+export const PRINT_LOCATION_SPECS: Record<string, { 
+  maxWidth: number; 
+  maxHeight: number; 
+  defaultWidth: number; 
+  defaultHeight: number; 
+  label: string;
+}> = {
+  'front-center': { maxWidth: 14, maxHeight: 16, defaultWidth: 11, defaultHeight: 13, label: 'Full Front' },
+  'back-center': { maxWidth: 14, maxHeight: 16, defaultWidth: 12, defaultHeight: 14, label: 'Full Back' },
+  'left-chest': { maxWidth: 4.5, maxHeight: 4.5, defaultWidth: 4, defaultHeight: 4, label: 'Left Chest' },
+  'right-chest': { maxWidth: 4.5, maxHeight: 4.5, defaultWidth: 4, defaultHeight: 4, label: 'Right Chest' },
+  'left-sleeve': { maxWidth: 3.5, maxHeight: 4, defaultWidth: 3, defaultHeight: 3.5, label: 'Left Sleeve' },
+  'right-sleeve': { maxWidth: 3.5, maxHeight: 4, defaultWidth: 3, defaultHeight: 3.5, label: 'Right Sleeve' },
+};
+
 // Common artwork size presets (width x height in inches)
 export const ARTWORK_SIZE_PRESETS = [
   { id: 'left-chest', label: 'Left Chest (4" x 4")', width: 4, height: 4 },
-  { id: 'standard-front', label: 'Standard Front (10" x 12")', width: 10, height: 12 },
+  { id: 'standard-front', label: 'Standard Front (11" x 13")', width: 11, height: 13 },
   { id: 'full-front', label: 'Full Front (12" x 14")', width: 12, height: 14 },
   { id: 'back-large', label: 'Large Back (14" x 16")', width: 14, height: 16 },
-  { id: 'sleeve', label: 'Sleeve (3" x 3")', width: 3, height: 3 },
+  { id: 'sleeve', label: 'Sleeve (3" x 3.5")', width: 3, height: 3.5 },
   { id: 'custom', label: 'Custom Size', width: 0, height: 0 },
 ];
 
