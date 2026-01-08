@@ -52,7 +52,7 @@ interface ColorVariant {
 // Note: x positions are from viewer's perspective looking at the shirt
 // Left chest = wearer's left side = viewer's right (x: 65)
 // Right chest = wearer's right side = viewer's left (x: 35)
-const LOCATION_POSITIONS: Record<string, { x: number; y: number; view: 'front' | 'back' | 'left' | 'right' }> = {
+export const LOCATION_POSITIONS: Record<string, { x: number; y: number; view: 'front' | 'back' | 'left' | 'right' }> = {
   'front-center': { x: 50, y: 50, view: 'front' },
   'back-center': { x: 50, y: 50, view: 'back' },
   'left-chest': { x: 65, y: 32, view: 'front' },
@@ -78,9 +78,11 @@ interface MockupPreviewProps {
   onColorChange?: (colorName: string) => void;
   selectedColor?: string;
   onToggleLocation?: (locationId: string) => void;
+  artworkStates?: Record<string, ArtworkState>;
+  onArtworkStatesChange?: (states: Record<string, ArtworkState>) => void;
 }
 
-interface ArtworkState {
+export interface ArtworkState {
   rotation: number;
   offsetX: number;
   offsetY: number;
@@ -443,15 +445,28 @@ export function MockupPreview({
   onColorChange,
   selectedColor,
   onToggleLocation,
+  artworkStates: externalArtworkStates,
+  onArtworkStatesChange,
 }: MockupPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(300);
   const [zoom, setZoom] = useState(1);
   const [activeView, setActiveView] = useState<'front' | 'back' | 'left' | 'right'>('front');
   const [selectedOverlay, setSelectedOverlay] = useState<string | null>(null);
-  const [artworkStates, setArtworkStates] = useState<Record<string, ArtworkState>>({});
+  const [internalArtworkStates, setInternalArtworkStates] = useState<Record<string, ArtworkState>>({});
   const [colorEraseMode, setColorEraseMode] = useState(false);
   const [erasedColorsMap, setErasedColorsMap] = useState<Record<string, string[]>>({}); // designId -> erased colors
+
+  // Use external state if provided, otherwise use internal state
+  const artworkStates = externalArtworkStates ?? internalArtworkStates;
+  const setArtworkStates = (updater: Record<string, ArtworkState> | ((prev: Record<string, ArtworkState>) => Record<string, ArtworkState>)) => {
+    const newStates = typeof updater === 'function' ? updater(artworkStates) : updater;
+    if (onArtworkStatesChange) {
+      onArtworkStatesChange(newStates);
+    } else {
+      setInternalArtworkStates(newStates);
+    }
+  };
 
   // Function to add erased color for a specific design
   const addErasedColor = (designId: string, color: string) => {

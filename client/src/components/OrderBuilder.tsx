@@ -28,7 +28,7 @@ import polosIcon from "@assets/polos_1767633965517.png";
 import otherIcon from "@assets/other_1767634075455.png";
 import activewearIcon from "@assets/activewear_1767650214955.png";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MockupPreview } from "@/components/MockupPreview";
+import { MockupPreview, type ArtworkState, LOCATION_POSITIONS } from "@/components/MockupPreview";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
 interface CategoriesResponse {
@@ -182,6 +182,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
   const [locationSettings, setLocationSettings] = useState<Record<string, LocationSetting>>({});
+  const [artworkStates, setArtworkStates] = useState<Record<string, ArtworkState>>({});
   const [colorCount, setColorCount] = useState(1);
   const [quantities, setQuantities] = useState<Record<string, number>>({
     S: 0, M: 0, L: 0, XL: 0, "2XL": 0, "3XL": 0,
@@ -1109,6 +1110,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               onColorChange={setSelectedColor}
               selectedColor={selectedColor}
               onToggleLocation={toggleLocation}
+              artworkStates={artworkStates}
+              onArtworkStatesChange={setArtworkStates}
             />
           </div>
         );
@@ -1204,6 +1207,17 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                     const design = assignedDesignId ? designs.find(d => d.id === assignedDesignId) : null;
                     const locationLabel = printLocations.find(l => l.id === locationId)?.label || locationId;
                     const productImg = variants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl;
+                    const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
+                    const artworkState = artworkStates[locationId] || { rotation: 0, offsetX: 0, offsetY: 0 };
+                    const settings = locationSettings[locationId] || { artworkWidth: 8, artworkHeight: 10 };
+                    
+                    // Scale factor for the thumbnail (container is roughly 150px, original was ~300px)
+                    const thumbnailScale = 0.5;
+                    const garmentWidthInches = 20;
+                    const baseContainerWidth = 300;
+                    const pixelsPerInch = baseContainerWidth / garmentWidthInches;
+                    const widthPx = (settings.artworkWidth * pixelsPerInch * thumbnailScale);
+                    const heightPx = (settings.artworkHeight * pixelsPerInch * thumbnailScale);
                     
                     return (
                       <div key={locationId} className="relative bg-muted/30 rounded-lg p-2 border border-border" data-testid={`mockup-preview-${locationId}`}>
@@ -1219,7 +1233,14 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                             <img
                               src={design.previewUrl}
                               alt={design.fileName}
-                              className="absolute inset-0 m-auto w-1/2 h-1/2 object-contain"
+                              className="absolute object-contain pointer-events-none"
+                              style={{
+                                left: `calc(${locationPos.x}% + ${artworkState.offsetX * thumbnailScale}px)`,
+                                top: `calc(${locationPos.y}% + ${artworkState.offsetY * thumbnailScale}px)`,
+                                transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
+                                width: `${widthPx}px`,
+                                height: `${heightPx}px`,
+                              }}
                             />
                           )}
                         </div>
