@@ -2,9 +2,21 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Label } from '@/components/ui/label';
-import { RotateCcw, ZoomIn, ZoomOut, Move, Image as ImageIcon, X } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { 
+  RotateCcw, 
+  ZoomIn, 
+  ZoomOut, 
+  Move, 
+  Image as ImageIcon, 
+  X, 
+  Plus,
+  RotateCw,
+  Maximize2,
+  Eraser,
+  Check
+} from 'lucide-react';
 
 interface LocationSetting {
   artworkPreset: string;
@@ -30,14 +42,20 @@ interface PrintLocation {
   label: string;
 }
 
+interface ColorVariant {
+  colorName: string;
+  colorHex?: string;
+  imageUrl?: string;
+}
+
 // Position mapping for each print location (percentage-based coordinates on garment)
-const LOCATION_POSITIONS: Record<string, { x: number; y: number; side: 'front' | 'back' | 'left-sleeve' | 'right-sleeve' }> = {
-  'front-center': { x: 50, y: 50, side: 'front' },
-  'back-center': { x: 50, y: 50, side: 'back' },
-  'left-chest': { x: 35, y: 32, side: 'front' },
-  'right-chest': { x: 65, y: 32, side: 'front' },
-  'left-sleeve': { x: 50, y: 40, side: 'left-sleeve' },
-  'right-sleeve': { x: 50, y: 40, side: 'right-sleeve' },
+const LOCATION_POSITIONS: Record<string, { x: number; y: number; view: 'front' | 'back' | 'left' | 'right' }> = {
+  'front-center': { x: 50, y: 50, view: 'front' },
+  'back-center': { x: 50, y: 50, view: 'back' },
+  'left-chest': { x: 35, y: 32, view: 'front' },
+  'right-chest': { x: 65, y: 32, view: 'front' },
+  'left-sleeve': { x: 50, y: 40, view: 'left' },
+  'right-sleeve': { x: 50, y: 40, view: 'right' },
 };
 
 // Garment dimensions in inches (approximate for scaling)
@@ -51,8 +69,18 @@ interface MockupPreviewProps {
   designs: DesignUpload[];
   printLocations: PrintLocation[];
   onUpdateLocationSettings: (locationId: string, updates: Partial<LocationSetting>) => void;
-  designAssignments: Record<string, string>; // locationId -> designId
+  designAssignments: Record<string, string>;
   onAssignDesign: (locationId: string, designId: string | null) => void;
+  colorVariants?: ColorVariant[];
+  onColorChange?: (colorName: string) => void;
+  selectedColor?: string;
+  onToggleLocation?: (locationId: string) => void;
+}
+
+interface ArtworkState {
+  rotation: number;
+  offsetX: number;
+  offsetY: number;
 }
 
 interface ArtworkOverlayProps {
@@ -60,46 +88,214 @@ interface ArtworkOverlayProps {
   locationId: string;
   settings: LocationSetting;
   containerWidth: number;
+  artworkState: ArtworkState;
   onResize: (width: number, height: number) => void;
+  onRotate: (degrees: number) => void;
+  onMove: (x: number, y: number) => void;
+  onRemove: () => void;
+  isSelected: boolean;
+  onSelect: () => void;
+  colorEraseMode: boolean;
+  erasedColors: string[];
+  onEraseColor: (color: string) => void;
 }
 
-function ArtworkOverlay({ design, locationId, settings, containerWidth, onResize }: ArtworkOverlayProps) {
+// Color matching tolerance (0-255 range for each channel)
+const COLOR_TOLERANCE = 40;
+
+// Check if two colors are similar within tolerance
+function colorsMatch(r1: number, g1: number, b1: number, r2: number, g2: number, b2: number): boolean {
+  return (
+    Math.abs(r1 - r2) <= COLOR_TOLERANCE &&
+    Math.abs(g1 - g2) <= COLOR_TOLERANCE &&
+    Math.abs(b1 - b2) <= COLOR_TOLERANCE
+  );
+}
+
+// Parse hex color to RGB
+function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result
+    ? {
+        r: parseInt(result[1], 16),
+        g: parseInt(result[2], 16),
+        b: parseInt(result[3], 16),
+      }
+    : null;
+}
+
+// Apply color erase to image and return modified data URL
+function applyColorErase(
+  imageUrl: string,
+  erasedColors: string[],
+  callback: (modifiedUrl: string) => void
+): void {
+  if (erasedColors.length === 0) {
+    callback(imageUrl);
+    return;
+  }
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      callback(imageUrl);
+      return;
+    }
+
+    ctx.drawImage(img, 0, 0);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+
+    // Parse erased colors to RGB
+    const erasedRgb = erasedColors
+      .map(hexToRgb)
+      .filter((c): c is { r: number; g: number; b: number } => c !== null);
+
+    // Process each pixel
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+
+      // Check if this pixel matches any erased color
+      for (const erased of erasedRgb) {
+        if (colorsMatch(r, g, b, erased.r, erased.g, erased.b)) {
+          // Make pixel transparent
+          data[i + 3] = 0;
+          break;
+        }
+      }
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+    callback(canvas.toDataURL('image/png'));
+  };
+  img.onerror = () => callback(imageUrl);
+  img.src = imageUrl;
+}
+
+function ArtworkOverlay({ 
+  design, 
+  locationId, 
+  settings, 
+  containerWidth, 
+  artworkState,
+  onResize, 
+  onRotate,
+  onMove,
+  onRemove,
+  isSelected,
+  onSelect,
+  colorEraseMode,
+  erasedColors,
+  onEraseColor
+}: ArtworkOverlayProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [startPos, setStartPos] = useState({ x: 0, y: 0, width: 0, height: 0 });
+  const [isRotating, setIsRotating] = useState(false);
+  const [startPos, setStartPos] = useState({ x: 0, y: 0, width: 0, height: 0, rotation: 0 });
+  const [modifiedImageUrl, setModifiedImageUrl] = useState<string | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  
+  // Apply color erase when erasedColors change
+  useEffect(() => {
+    if (design?.previewUrl && erasedColors.length > 0) {
+      applyColorErase(design.previewUrl, erasedColors, (url) => {
+        setModifiedImageUrl(url);
+      });
+    } else {
+      setModifiedImageUrl(null);
+    }
+  }, [design?.previewUrl, erasedColors]);
+  
+  // Handle click in color erase mode to detect color
+  const handleColorEraseClick = (e: React.MouseEvent) => {
+    if (!colorEraseMode || !design?.previewUrl || !imageRef.current) return;
+    
+    e.preventDefault();
+    e.stopPropagation();
+    
+    const img = imageRef.current;
+    const rect = img.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    
+    // Scale to actual image dimensions
+    const scaleX = img.naturalWidth / rect.width;
+    const scaleY = img.naturalHeight / rect.height;
+    const pixelX = Math.floor(x * scaleX);
+    const pixelY = Math.floor(y * scaleY);
+    
+    // Create canvas to read pixel data
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    ctx.drawImage(img, 0, 0);
+    const pixel = ctx.getImageData(pixelX, pixelY, 1, 1).data;
+    
+    // Convert to hex
+    const hex = '#' + 
+      pixel[0].toString(16).padStart(2, '0') +
+      pixel[1].toString(16).padStart(2, '0') +
+      pixel[2].toString(16).padStart(2, '0');
+    
+    // Only erase if pixel is not fully transparent
+    if (pixel[3] > 10) {
+      onEraseColor(hex);
+    }
+  };
 
-  // Use design dimensions if available, otherwise use location settings
   const artworkWidth = design?.artworkWidth || settings.artworkWidth;
   const artworkHeight = design?.artworkHeight || settings.artworkHeight;
 
-  // Convert inches to pixels based on container width
   const inchesToPixels = containerWidth / GARMENT_WIDTH_INCHES;
   const widthPx = artworkWidth * inchesToPixels;
   const heightPx = artworkHeight * inchesToPixels;
 
   const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
 
-  const handleMouseDown = (e: React.MouseEvent, action: 'drag' | 'resize') => {
+  const handleMouseDown = (e: React.MouseEvent, action: 'drag' | 'resize' | 'rotate') => {
     e.preventDefault();
     e.stopPropagation();
+    onSelect();
     
     if (action === 'drag') {
       setIsDragging(true);
-      setStartPos({ x: e.clientX - position.x, y: e.clientY - position.y, width: widthPx, height: heightPx });
-    } else {
+      setStartPos({ 
+        x: e.clientX - artworkState.offsetX, 
+        y: e.clientY - artworkState.offsetY, 
+        width: widthPx, 
+        height: heightPx,
+        rotation: artworkState.rotation 
+      });
+    } else if (action === 'resize') {
       setIsResizing(true);
-      setStartPos({ x: e.clientX, y: e.clientY, width: widthPx, height: heightPx });
+      setStartPos({ x: e.clientX, y: e.clientY, width: widthPx, height: heightPx, rotation: artworkState.rotation });
+    } else if (action === 'rotate') {
+      setIsRotating(true);
+      const rect = overlayRef.current?.getBoundingClientRect();
+      if (rect) {
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
+        setStartPos({ x: centerX, y: centerY, width: startAngle, height: 0, rotation: artworkState.rotation });
+      }
     }
   };
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (isDragging) {
-      setPosition({
-        x: e.clientX - startPos.x,
-        y: e.clientY - startPos.y,
-      });
+      onMove(e.clientX - startPos.x, e.clientY - startPos.y);
     } else if (isResizing) {
       const dx = e.clientX - startPos.x;
       const dy = e.clientY - startPos.y;
@@ -116,16 +312,21 @@ function ArtworkOverlay({ design, locationId, settings, containerWidth, onResize
         Math.max(1, Math.min(22, newWidthInches)),
         Math.max(1, Math.min(48, newHeightInches))
       );
+    } else if (isRotating) {
+      const currentAngle = Math.atan2(e.clientY - startPos.y, e.clientX - startPos.x) * (180 / Math.PI);
+      const deltaAngle = currentAngle - startPos.width;
+      onRotate((startPos.rotation + deltaAngle + 360) % 360);
     }
-  }, [isDragging, isResizing, startPos, inchesToPixels, onResize]);
+  }, [isDragging, isResizing, isRotating, startPos, inchesToPixels, onResize, onMove, onRotate]);
 
   const handleMouseUp = useCallback(() => {
     setIsDragging(false);
     setIsResizing(false);
+    setIsRotating(false);
   }, []);
 
   useEffect(() => {
-    if (isDragging || isResizing) {
+    if (isDragging || isResizing || isRotating) {
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
       return () => {
@@ -133,74 +334,90 @@ function ArtworkOverlay({ design, locationId, settings, containerWidth, onResize
         window.removeEventListener('mouseup', handleMouseUp);
       };
     }
-  }, [isDragging, isResizing, handleMouseMove, handleMouseUp]);
+  }, [isDragging, isResizing, isRotating, handleMouseMove, handleMouseUp]);
 
   const hasPreview = design?.previewUrl;
 
   if (!design) {
-    return (
-      <div
-        className="absolute z-10"
-        style={{
-          left: `${locationPos.x}%`,
-          top: `${locationPos.y}%`,
-          transform: 'translate(-50%, -50%)',
-          width: widthPx,
-          height: heightPx,
-        }}
-        data-testid={`artwork-placeholder-${locationId}`}
-      >
-        <div className="w-full h-full border-2 border-dashed border-muted-foreground/30 rounded bg-muted/20 flex items-center justify-center">
-          <div className="text-xs text-center text-muted-foreground p-2">
-            No design assigned
-          </div>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   return (
     <div
       ref={overlayRef}
-      className={`absolute cursor-move select-none ${isDragging || isResizing ? 'z-50' : 'z-10'}`}
+      className={`absolute cursor-move select-none ${isDragging || isResizing || isRotating ? 'z-50' : 'z-10'} ${isSelected ? 'ring-2 ring-primary ring-offset-2' : ''}`}
       style={{
-        left: `calc(${locationPos.x}% + ${position.x}px)`,
-        top: `calc(${locationPos.y}% + ${position.y}px)`,
-        transform: 'translate(-50%, -50%)',
+        left: `calc(${locationPos.x}% + ${artworkState.offsetX}px)`,
+        top: `calc(${locationPos.y}% + ${artworkState.offsetY}px)`,
+        transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
         width: widthPx,
         height: heightPx,
       }}
+      onClick={(e) => { e.stopPropagation(); onSelect(); }}
       data-testid={`artwork-overlay-${locationId}`}
     >
+      {/* Rotation handle - top center */}
+      {isSelected && (
+        <div
+          className="absolute -top-8 left-1/2 -translate-x-1/2 w-6 h-6 bg-background border-2 border-primary rounded-full cursor-grab flex items-center justify-center shadow-sm"
+          onMouseDown={(e) => handleMouseDown(e, 'rotate')}
+          data-testid={`rotate-handle-${locationId}`}
+        >
+          <RotateCw className="h-3 w-3 text-primary" />
+        </div>
+      )}
+      
+      {/* Connection line to rotation handle */}
+      {isSelected && (
+        <div className="absolute -top-6 left-1/2 w-0.5 h-4 bg-primary -translate-x-1/2" />
+      )}
+
       <div
-        className="relative w-full h-full border-2 border-dashed border-primary/60 rounded bg-primary/10 flex items-center justify-center overflow-hidden"
+        className="relative w-full h-full border-2 border-dashed border-primary/60 rounded bg-primary/5 flex items-center justify-center overflow-hidden"
         onMouseDown={(e) => handleMouseDown(e, 'drag')}
       >
         {hasPreview ? (
           <img
-            src={design.previewUrl!}
+            ref={imageRef}
+            src={modifiedImageUrl || design.previewUrl!}
             alt="Artwork"
-            className="max-w-full max-h-full object-contain pointer-events-none"
+            className={`max-w-full max-h-full object-contain ${colorEraseMode ? 'cursor-crosshair' : 'pointer-events-none'}`}
             draggable={false}
+            onClick={colorEraseMode ? handleColorEraseClick : undefined}
+            crossOrigin="anonymous"
           />
         ) : (
           <div className="text-xs text-center text-muted-foreground p-2">
             {design?.fileName || 'Artwork'}
           </div>
         )}
-        
-        <div
-          className="absolute bottom-0 right-0 w-4 h-4 bg-primary rounded-tl cursor-se-resize flex items-center justify-center"
-          onMouseDown={(e) => handleMouseDown(e, 'resize')}
-          data-testid={`resize-handle-${locationId}`}
-        >
-          <svg className="w-2 h-2 text-primary-foreground" viewBox="0 0 6 6">
-            <path d="M6 0v6H0" fill="none" stroke="currentColor" strokeWidth="1.5"/>
-          </svg>
-        </div>
       </div>
+
+      {/* Control buttons when selected */}
+      {isSelected && (
+        <>
+          {/* Delete button - left side */}
+          <div
+            className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-destructive text-destructive-foreground rounded-full cursor-pointer flex items-center justify-center shadow-sm"
+            onClick={(e) => { e.stopPropagation(); onRemove(); }}
+            data-testid={`delete-handle-${locationId}`}
+          >
+            <X className="h-3 w-3" />
+          </div>
+
+          {/* Resize handle - bottom right */}
+          <div
+            className="absolute -bottom-3 -right-3 w-6 h-6 bg-primary text-primary-foreground rounded-full cursor-se-resize flex items-center justify-center shadow-sm"
+            onMouseDown={(e) => handleMouseDown(e, 'resize')}
+            data-testid={`resize-handle-${locationId}`}
+          >
+            <Maximize2 className="h-3 w-3" />
+          </div>
+        </>
+      )}
       
-      <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap">
+      {/* Size indicator */}
+      <div className="absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap">
         <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
           {artworkWidth}" × {artworkHeight}"
         </Badge>
@@ -219,11 +436,38 @@ export function MockupPreview({
   onUpdateLocationSettings,
   designAssignments,
   onAssignDesign,
+  colorVariants = [],
+  onColorChange,
+  selectedColor,
+  onToggleLocation,
 }: MockupPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(300);
   const [zoom, setZoom] = useState(1);
-  const [activeTab, setActiveTab] = useState<string>('front');
+  const [activeView, setActiveView] = useState<'front' | 'back' | 'left' | 'right'>('front');
+  const [selectedOverlay, setSelectedOverlay] = useState<string | null>(null);
+  const [artworkStates, setArtworkStates] = useState<Record<string, ArtworkState>>({});
+  const [colorEraseMode, setColorEraseMode] = useState(false);
+  const [erasedColorsMap, setErasedColorsMap] = useState<Record<string, string[]>>({}); // designId -> erased colors
+
+  // Function to add erased color for a specific design
+  const addErasedColor = (designId: string, color: string) => {
+    setErasedColorsMap(prev => {
+      const existing = prev[designId] || [];
+      if (existing.includes(color)) return prev;
+      return { ...prev, [designId]: [...existing, color] };
+    });
+  };
+
+  // Get erased colors for a design
+  const getErasedColors = (designId: string): string[] => {
+    return erasedColorsMap[designId] || [];
+  };
+
+  // Clear all erased colors
+  const clearErasedColors = () => {
+    setErasedColorsMap({});
+  };
 
   useEffect(() => {
     const updateWidth = () => {
@@ -236,38 +480,60 @@ export function MockupPreview({
     return () => window.removeEventListener('resize', updateWidth);
   }, []);
 
-  // Group locations by view/side
-  const locationsByView: Record<string, string[]> = {
-    'front': [],
-    'back': [],
-    'left-sleeve': [],
-    'right-sleeve': [],
+  // Initialize artwork states for each location
+  useEffect(() => {
+    const newStates: Record<string, ArtworkState> = {};
+    selectedLocations.forEach(locId => {
+      if (!artworkStates[locId]) {
+        newStates[locId] = { rotation: 0, offsetX: 0, offsetY: 0 };
+      }
+    });
+    if (Object.keys(newStates).length > 0) {
+      setArtworkStates(prev => ({ ...prev, ...newStates }));
+    }
+  }, [selectedLocations]);
+
+  const getArtworkState = (locationId: string): ArtworkState => {
+    return artworkStates[locationId] || { rotation: 0, offsetX: 0, offsetY: 0 };
   };
 
-  selectedLocations.forEach(loc => {
-    const side = LOCATION_POSITIONS[loc]?.side || 'front';
-    if (!locationsByView[side]) locationsByView[side] = [];
-    locationsByView[side].push(loc);
-  });
+  const updateArtworkState = (locationId: string, updates: Partial<ArtworkState>) => {
+    setArtworkStates(prev => ({
+      ...prev,
+      [locationId]: { ...getArtworkState(locationId), ...updates }
+    }));
+  };
 
-  // Get available views (only those with selected locations)
-  const availableViews = Object.entries(locationsByView)
-    .filter(([_, locs]) => locs.length > 0)
-    .map(([view]) => view);
+  // Get locations for current view
+  const getLocationsForView = (view: string) => {
+    return selectedLocations.filter(loc => 
+      (LOCATION_POSITIONS[loc]?.view || 'front') === view
+    );
+  };
 
-  // Set initial active tab to first available view
-  useEffect(() => {
-    if (availableViews.length > 0 && !availableViews.includes(activeTab)) {
-      setActiveTab(availableViews[0]);
-    }
-  }, [availableViews, activeTab]);
+  const viewLabels: Record<string, string> = {
+    'front': 'Front',
+    'back': 'Back',
+    'left': 'Left',
+    'right': 'Right',
+  };
 
   const handleResize = (locationId: string, width: number, height: number) => {
     onUpdateLocationSettings(locationId, { artworkWidth: width, artworkHeight: height });
   };
 
-  const resetPosition = () => {
+  const handleRotate = (locationId: string, degrees: number) => {
+    updateArtworkState(locationId, { rotation: degrees });
+  };
+
+  const handleMove = (locationId: string, x: number, y: number) => {
+    updateArtworkState(locationId, { offsetX: x, offsetY: y });
+  };
+
+  const resetAll = () => {
     setZoom(1);
+    setArtworkStates({});
+    setSelectedOverlay(null);
   };
 
   const getDesignForLocation = (locationId: string): DesignUpload | null => {
@@ -278,82 +544,158 @@ export function MockupPreview({
     return null;
   };
 
-  const viewLabels: Record<string, string> = {
-    'front': 'Front',
-    'back': 'Back',
-    'left-sleeve': 'Left Sleeve',
-    'right-sleeve': 'Right Sleeve',
+  const hasLocationsInView = (view: string) => getLocationsForView(view).length > 0;
+  
+  // Get all views that have locations or could have locations
+  const availableViews = ['front', 'back', 'left', 'right'];
+
+  const renderViewThumbnail = (view: 'front' | 'back' | 'left' | 'right') => {
+    const isActive = activeView === view;
+    const hasDesigns = getLocationsForView(view).some(loc => designAssignments[loc]);
+    
+    return (
+      <div
+        key={view}
+        className={`relative flex-shrink-0 w-16 h-20 rounded border-2 cursor-pointer transition-all overflow-hidden ${
+          isActive ? 'border-primary bg-primary/5' : 'border-muted hover:border-muted-foreground/50'
+        }`}
+        onClick={() => setActiveView(view)}
+        data-testid={`view-thumbnail-${view}`}
+      >
+        {productImage && (
+          <img
+            src={productImage.startsWith('http') ? productImage : `https://www.ssactivewear.com/${productImage}`}
+            alt={`${viewLabels[view]} view`}
+            className="w-full h-full object-contain"
+          />
+        )}
+        <div className="absolute bottom-0 left-0 right-0 bg-background/80 text-[10px] text-center py-0.5">
+          {viewLabels[view]}
+        </div>
+        {hasDesigns && (
+          <div className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />
+        )}
+      </div>
+    );
   };
 
-  const renderMockup = (locations: string[]) => (
-    <div 
-      ref={containerRef}
-      className="relative bg-muted/30 rounded-lg overflow-hidden"
-      style={{ 
-        aspectRatio: '3/4',
-        transform: `scale(${zoom})`,
-        transformOrigin: 'center center',
-      }}
-      data-testid="mockup-canvas"
-    >
-      {productImage ? (
-        <img
-          src={productImage.startsWith('http') ? productImage : `https://www.ssactivewear.com/${productImage}`}
-          alt={productName}
-          className="w-full h-full object-contain"
-          draggable={false}
-        />
-      ) : (
-        <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-          No product image
-        </div>
-      )}
-
-      {locations.map(locationId => {
-        const settings = locationSettings[locationId];
-        if (!settings) return null;
-        
-        const design = getDesignForLocation(locationId);
-        
-        return (
-          <ArtworkOverlay
-            key={locationId}
-            design={design}
-            locationId={locationId}
-            settings={settings}
-            containerWidth={containerWidth}
-            onResize={(w, h) => handleResize(locationId, w, h)}
+  const renderMockup = () => {
+    const locationsInView = getLocationsForView(activeView);
+    
+    return (
+      <div 
+        ref={containerRef}
+        className="relative bg-muted/30 rounded-lg overflow-visible"
+        style={{ 
+          aspectRatio: '3/4',
+          transform: `scale(${zoom})`,
+          transformOrigin: 'center center',
+        }}
+        onClick={() => setSelectedOverlay(null)}
+        data-testid="mockup-canvas"
+      >
+        {productImage ? (
+          <img
+            src={productImage.startsWith('http') ? productImage : `https://www.ssactivewear.com/${productImage}`}
+            alt={productName}
+            className="w-full h-full object-contain"
+            draggable={false}
           />
-        );
-      })}
-
-      {locations.map(locationId => {
-        const location = printLocations.find(l => l.id === locationId);
-        const pos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
-        
-        return (
-          <div
-            key={`label-${locationId}`}
-            className="absolute pointer-events-none"
-            style={{
-              left: `${pos.x}%`,
-              top: `${pos.y - 18}%`,
-              transform: 'translateX(-50%)',
-            }}
-          >
-            <Badge variant="outline" className="text-[10px] bg-background/80 backdrop-blur-sm">
-              {location?.label}
-            </Badge>
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+            No product image
           </div>
-        );
-      })}
+        )}
+
+        {/* Artwork overlays */}
+        {locationsInView.map(locationId => {
+          const settings = locationSettings[locationId];
+          if (!settings) return null;
+          
+          const design = getDesignForLocation(locationId);
+          if (!design) return null;
+          
+          return (
+            <ArtworkOverlay
+              key={locationId}
+              design={design}
+              locationId={locationId}
+              settings={settings}
+              containerWidth={containerWidth}
+              artworkState={getArtworkState(locationId)}
+              onResize={(w, h) => handleResize(locationId, w, h)}
+              onRotate={(deg) => handleRotate(locationId, deg)}
+              onMove={(x, y) => handleMove(locationId, x, y)}
+              onRemove={() => onAssignDesign(locationId, null)}
+              isSelected={selectedOverlay === locationId}
+              onSelect={() => setSelectedOverlay(locationId)}
+              colorEraseMode={colorEraseMode}
+              erasedColors={getErasedColors(design.id)}
+              onEraseColor={(color) => addErasedColor(design.id, color)}
+            />
+          );
+        })}
+
+        {/* Location labels for empty locations */}
+        {locationsInView.map(locationId => {
+          const design = getDesignForLocation(locationId);
+          if (design) return null;
+          
+          const location = printLocations.find(l => l.id === locationId);
+          const pos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
+          
+          return (
+            <div
+              key={`empty-${locationId}`}
+              className="absolute flex flex-col items-center gap-2"
+              style={{
+                left: `${pos.x}%`,
+                top: `${pos.y}%`,
+                transform: 'translate(-50%, -50%)',
+              }}
+            >
+              <div className="w-20 h-20 border-2 border-dashed border-muted-foreground/30 rounded flex items-center justify-center bg-muted/20">
+                <Plus className="h-6 w-6 text-muted-foreground/50" />
+              </div>
+              <Badge variant="outline" className="text-[10px] bg-background/80">
+                {location?.label}
+              </Badge>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderLocationSelector = () => (
+    <div className="space-y-3">
+      <Label className="text-sm font-medium">Print Locations</Label>
+      <div className="space-y-2">
+        {printLocations.map(location => {
+          const isSelected = selectedLocations.includes(location.id);
+          return (
+            <div
+              key={location.id}
+              className={`flex items-center gap-3 p-2 rounded border cursor-pointer transition-colors ${
+                isSelected ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
+              }`}
+              onClick={() => onToggleLocation?.(location.id)}
+              data-testid={`location-toggle-${location.id}`}
+            >
+              <Checkbox checked={isSelected} />
+              <span className="text-sm flex-1">{location.label}</span>
+              {isSelected && <Check className="h-4 w-4 text-primary" />}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 
   const renderDesignAssignmentPanel = () => (
-    <div className="space-y-3 mt-4">
-      <Label className="text-sm font-medium">Assign Designs to Locations</Label>
-      <div className="grid gap-3">
+    <div className="space-y-3">
+      <Label className="text-sm font-medium">Assign Designs</Label>
+      <div className="space-y-2">
         {selectedLocations.map(locationId => {
           const location = printLocations.find(l => l.id === locationId);
           const assignedDesignId = designAssignments[locationId];
@@ -362,10 +704,10 @@ export function MockupPreview({
           return (
             <div 
               key={locationId} 
-              className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg"
+              className="flex items-center gap-2 p-2 bg-muted/30 rounded"
               data-testid={`design-assignment-${locationId}`}
             >
-              <div className="flex-shrink-0 w-10 h-10 rounded bg-muted flex items-center justify-center overflow-hidden">
+              <div className="flex-shrink-0 w-8 h-8 rounded bg-muted flex items-center justify-center overflow-hidden">
                 {assignedDesign?.previewUrl ? (
                   <img 
                     src={assignedDesign.previewUrl} 
@@ -373,45 +715,30 @@ export function MockupPreview({
                     className="w-full h-full object-contain"
                   />
                 ) : (
-                  <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                  <ImageIcon className="h-3 w-3 text-muted-foreground" />
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium">{location?.label}</p>
-                <p className="text-xs text-muted-foreground truncate">
-                  {assignedDesign ? assignedDesign.fileName : 'No design assigned'}
-                </p>
+                <p className="text-xs font-medium truncate">{location?.label}</p>
               </div>
-              <div className="flex items-center gap-2">
-                <Select
-                  value={assignedDesignId || 'none'}
-                  onValueChange={(value) => onAssignDesign(locationId, value === 'none' ? null : value)}
-                >
-                  <SelectTrigger className="w-40" data-testid={`select-design-${locationId}`}>
-                    <SelectValue placeholder="Select design" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No design</SelectItem>
-                    {designs.map(design => (
-                      <SelectItem key={design.id} value={design.id}>
-                        {design.fileName.length > 20 
-                          ? design.fileName.substring(0, 17) + '...' 
-                          : design.fileName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {assignedDesignId && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => onAssignDesign(locationId, null)}
-                    data-testid={`button-clear-design-${locationId}`}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
+              <Select
+                value={assignedDesignId || 'none'}
+                onValueChange={(value) => onAssignDesign(locationId, value === 'none' ? null : value)}
+              >
+                <SelectTrigger className="w-28 h-7 text-xs" data-testid={`select-design-${locationId}`}>
+                  <SelectValue placeholder="Add" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {designs.map(design => (
+                    <SelectItem key={design.id} value={design.id}>
+                      {design.fileName.length > 15 
+                        ? design.fileName.substring(0, 12) + '...' 
+                        : design.fileName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           );
         })}
@@ -419,20 +746,29 @@ export function MockupPreview({
     </div>
   );
 
-  if (selectedLocations.length === 0) {
+  if (designs.length === 0) {
     return (
-      <div className="text-center py-8 text-muted-foreground">
-        <p>Select print locations to see the mockup preview</p>
+      <div className="text-center py-8 text-muted-foreground border rounded-lg">
+        <ImageIcon className="h-12 w-12 mx-auto mb-3 opacity-50" />
+        <p>Upload designs in the previous step to see the mockup preview</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      {/* Top toolbar */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div>
-          <h3 className="font-medium">Mockup Preview</h3>
-          <p className="text-sm text-muted-foreground">Assign designs to locations, then drag to reposition</p>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant={colorEraseMode ? "default" : "outline"}
+            onClick={() => setColorEraseMode(!colorEraseMode)}
+            data-testid="button-color-erase"
+          >
+            <Eraser className="h-4 w-4 mr-1" />
+            Color Erase
+          </Button>
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -454,7 +790,7 @@ export function MockupPreview({
           <Button
             size="icon"
             variant="outline"
-            onClick={resetPosition}
+            onClick={resetAll}
             data-testid="button-reset-mockup"
           >
             <RotateCcw className="h-4 w-4" />
@@ -462,36 +798,105 @@ export function MockupPreview({
         </div>
       </div>
 
-      {availableViews.length > 1 ? (
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="w-full flex-wrap">
-            {availableViews.map(view => (
-              <TabsTrigger 
-                key={view} 
-                value={view} 
-                className="flex-1"
-                data-testid={`tab-${view}`}
+      {/* Color erase mode info */}
+      {colorEraseMode && (
+        <div className="bg-primary/10 border border-primary/20 rounded-lg p-3 text-sm space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-medium">Color Erase Mode Active</p>
+            {Object.values(erasedColorsMap).some(colors => colors.length > 0) && (
+              <Button size="sm" variant="outline" onClick={clearErasedColors} data-testid="button-clear-erased">
+                Clear All
+              </Button>
+            )}
+          </div>
+          <p className="text-muted-foreground">Click on a color in your design to remove it. This helps visualize how your design will look when printed.</p>
+          {Object.entries(erasedColorsMap).map(([designId, colors]) => {
+            if (colors.length === 0) return null;
+            const design = designs.find(d => d.id === designId);
+            return (
+              <div key={designId} className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs text-muted-foreground">{design?.fileName}:</span>
+                {colors.map((color, i) => (
+                  <div
+                    key={i}
+                    className="w-5 h-5 rounded border border-border"
+                    style={{ backgroundColor: color }}
+                    title={`Erased: ${color}`}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Main layout */}
+      <div className="flex gap-4">
+        {/* Left side - View thumbnails */}
+        <div className="flex flex-col gap-2">
+          {availableViews.map(view => renderViewThumbnail(view as 'front' | 'back' | 'left' | 'right'))}
+        </div>
+
+        {/* Center - Main mockup */}
+        <div className="flex-1 min-w-0">
+          {renderMockup()}
+        </div>
+
+        {/* Right side - Location & Design panel */}
+        <div className="w-48 space-y-4">
+          {onToggleLocation && renderLocationSelector()}
+          {selectedLocations.length > 0 && renderDesignAssignmentPanel()}
+        </div>
+      </div>
+
+      {/* Color variants row */}
+      {colorVariants.length > 0 && (
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Product Colors</Label>
+          <div className="flex gap-2 flex-wrap">
+            {colorVariants.slice(0, 8).map(variant => (
+              <div
+                key={variant.colorName}
+                className={`relative w-12 h-12 rounded border-2 cursor-pointer overflow-hidden transition-all ${
+                  selectedColor === variant.colorName ? 'border-primary ring-2 ring-primary/20' : 'border-muted hover:border-muted-foreground/50'
+                }`}
+                onClick={() => onColorChange?.(variant.colorName)}
+                title={variant.colorName}
+                data-testid={`color-variant-${variant.colorName}`}
               >
-                {viewLabels[view]} ({locationsByView[view].length})
-              </TabsTrigger>
+                {variant.imageUrl ? (
+                  <img 
+                    src={variant.imageUrl.startsWith('http') ? variant.imageUrl : `https://www.ssactivewear.com/${variant.imageUrl}`}
+                    alt={variant.colorName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div 
+                    className="w-full h-full"
+                    style={{ backgroundColor: variant.colorHex || '#ccc' }}
+                  />
+                )}
+                {selectedColor === variant.colorName && (
+                  <div className="absolute top-0.5 right-0.5 w-3 h-3 bg-primary rounded-full flex items-center justify-center">
+                    <Check className="h-2 w-2 text-primary-foreground" />
+                  </div>
+                )}
+              </div>
             ))}
-          </TabsList>
-          {availableViews.map(view => (
-            <TabsContent key={view} value={view} className="mt-4">
-              {renderMockup(locationsByView[view])}
-            </TabsContent>
-          ))}
-        </Tabs>
-      ) : availableViews.length === 1 ? (
-        renderMockup(locationsByView[availableViews[0]])
-      ) : null}
+            {colorVariants.length > 8 && (
+              <div className="w-12 h-12 rounded border-2 border-dashed border-muted flex items-center justify-center text-xs text-muted-foreground">
+                +{colorVariants.length - 8}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
-      {renderDesignAssignmentPanel()}
-
+      {/* Instructions */}
       <div className="bg-muted/50 rounded-lg p-3">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Move className="h-4 w-4" />
-          <span>Drag artwork to reposition. Use corner handle to resize while maintaining proportions.</span>
+          <span>Select a design to drag, resize from corners, or rotate using the top handle.</span>
         </div>
       </div>
     </div>

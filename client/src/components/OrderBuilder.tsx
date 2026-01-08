@@ -558,9 +558,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         if (!selectedProduct) return false;
         if (availableColors.length > 0 && !selectedColor) return false;
         return true;
-      case 3: return true;
-      case 4: return selectedLocations.length > 0;
-      case 5: return totalQuantity >= 12;
+      case 3: return true; // Design upload - always can proceed
+      case 4: return totalQuantity >= 12; // Quantity (was step 5)
+      case 5: return selectedLocations.length > 0; // Preview - need at least one location selected
       default: return true;
     }
   };
@@ -953,71 +953,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         );
 
       case 4:
-        // Calculate totals from designs
-        const designTotalColors = designs.reduce((max, d) => Math.max(max, d.colorCount), 1);
-        const designMaxWidth = designs.reduce((max, d) => Math.max(max, d.artworkWidth), 10);
-        const designMaxHeight = designs.reduce((max, d) => Math.max(max, d.artworkHeight), 12);
-        
-        return (
-          <div className="space-y-6">
-            <div>
-              <Label className="text-base font-medium">Print Locations</Label>
-              <p className="text-sm text-muted-foreground mb-4">Select where you want your designs printed</p>
-              <div className="space-y-2">
-                {printLocations.map((location) => {
-                  const isSelected = selectedLocations.includes(location.id);
-                  
-                  return (
-                    <div
-                      key={location.id}
-                      className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                        isSelected ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
-                      }`}
-                      onClick={() => toggleLocation(location.id)}
-                      data-testid={`location-${location.id}`}
-                    >
-                      <Checkbox checked={isSelected} />
-                      <span className="text-sm font-medium flex-1">{location.label}</span>
-                      {isSelected && (
-                        <Check className="h-4 w-4 text-primary" />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            
-            {designs.length > 0 && (
-              <div className="bg-muted/50 rounded-lg p-4">
-                <p className="text-sm font-medium mb-2">Design Summary</p>
-                <div className="text-sm text-muted-foreground space-y-1">
-                  <p>{designs.length} design{designs.length > 1 ? 's' : ''} uploaded</p>
-                  <p>Max size: {designMaxWidth}" × {designMaxHeight}"</p>
-                  <p>Max colors: {designTotalColors}</p>
-                </div>
-              </div>
-            )}
-
-            {selectedLocations.length > 0 && (
-              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <Check className="h-4 w-4 text-primary" />
-                  <span className="text-sm font-medium">{selectedLocations.length} Location{selectedLocations.length > 1 ? 's' : ''} Selected</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {selectedLocations.map(locId => {
-                    const loc = printLocations.find(l => l.id === locId);
-                    return (
-                      <Badge key={locId} variant="secondary">{loc?.label}</Badge>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        );
-
-      case 5:
         return (
           <div className="space-y-6">
             <div>
@@ -1115,10 +1050,20 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           </div>
         );
 
-      case 6:
+      case 5:
         // Get the product image for the selected color
         const selectedVariantImage = variants.find(v => v.colorName === selectedColor)?.imageUrl;
         const productImageForMockup = selectedVariantImage || selectedProduct?.imageUrl || null;
+        
+        // Convert variants to color variants for mockup
+        const colorVariantsForMockup = availableColors.map(colorName => {
+          const variant = variants.find(v => v.colorName === colorName);
+          return {
+            colorName,
+            colorHex: variant?.colorHexCode || undefined,
+            imageUrl: variant?.imageUrl || undefined,
+          };
+        });
         
         return (
           <div className="space-y-6">
@@ -1132,11 +1077,15 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               onUpdateLocationSettings={updateLocationSetting}
               designAssignments={designAssignments}
               onAssignDesign={assignDesignToLocation}
+              colorVariants={colorVariantsForMockup}
+              onColorChange={setSelectedColor}
+              selectedColor={selectedColor}
+              onToggleLocation={toggleLocation}
             />
           </div>
         );
 
-      case 7:
+      case 6:
         return (
           <div className="space-y-6">
             <div className="text-center py-8">
@@ -1225,7 +1174,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     "Category",
     "Garment",
     "Design",
-    "Print",
     "Quantity",
     "Preview",
     "Review",
@@ -1239,7 +1187,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           Build Your Order
         </CardTitle>
         <CardDescription>
-          Step {step} of 7: {stepTitles[step - 1]}
+          Step {step} of 6: {stepTitles[step - 1]}
         </CardDescription>
         <div className="flex gap-1 mt-3">
           {stepTitles.map((_, i) => (
