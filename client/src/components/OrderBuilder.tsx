@@ -441,7 +441,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     }
   }, [totalQuantity, colorCount, garmentCost, selectedLocations, locationSettings, rushOrder, designs]);
 
-  const isOrderComplete = step === 7 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
+  const isOrderComplete = step === 6 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
 
   // Auto-assign first design to front-center when entering preview step
   useEffect(() => {
@@ -1283,7 +1283,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back
           </Button>
-          {step < 7 ? (
+          {step < 6 ? (
             <Button
               onClick={() => setStep(s => s + 1)}
               disabled={!canProceed()}
@@ -1304,7 +1304,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               </Button>
               <Button
                 onClick={onSubmit}
-                className="bg-primary"
                 data-testid="button-pay-now"
               >
                 <CreditCard className="h-4 w-4 mr-2" />
