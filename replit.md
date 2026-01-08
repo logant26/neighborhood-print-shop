@@ -66,6 +66,26 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### January 8, 2026
+- Redesigned MockupPreview component with enhanced layout:
+  - Multi-view thumbnails (front/back/left/right) in left column for view navigation
+  - Color variants row at bottom to switch garment colors
+  - Location selection integrated into right-side panel (removed as separate step)
+  - Design assignment panel in right sidebar with drag-and-drop functionality
+- Added enhanced overlay controls for artwork manipulation:
+  - Rotation handle (top center of artwork)
+  - Delete button (X on left side)
+  - Resize handle (bottom-right corner with visual indicator)
+  - Draggable positioning within print zones
+- Implemented canvas-based Color Erase tool:
+  - Click on any color in design to make matching pixels transparent
+  - Per-design erased color tracking with visual swatches
+  - COLOR_TOLERANCE = 40 for pixel matching
+  - Clear All button to reset erased colors
+- Streamlined OrderBuilder from 7 steps to 6 steps:
+  - Removed step 4 (location selection) - now integrated into MockupPreview
+  - New flow: Category -> Garment -> Design Upload -> Quantity -> Preview -> Review
+
 ### January 7, 2026
 - Implemented comprehensive pricing system in `shared/pricing.ts` with:
   - Screen print tier pricing (1-6 colors, quantity-based from TDF wholesale rates)
