@@ -246,6 +246,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   // Fetch S&S product images with view-specific images (back, side, etc.)
   interface SSProductData {
     colorName: string;
+    colorCode: string;
     colorFrontImage: string;
     colorBackImage: string;
     colorSideImage: string;
@@ -348,9 +349,14 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       // Add to total inventory for this color
       existing.totalInventory += (v.inventory || 0);
       if (v.isAvailable) existing.hasAvailableSizes = true;
+      // Update colorCode if this variant has one and existing doesn't
+      if (!existing.colorCode && v.colorCode) {
+        existing.colorCode = v.colorCode;
+      }
     } else {
       acc.push({
         colorName: v.colorName,
+        colorCode: v.colorCode || null,
         colorHexCode: v.colorHexCode || null,
         colorSwatchImage: v.colorSwatchImage || null,
         imageUrl: v.imageUrl || null,
@@ -359,7 +365,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       });
     }
     return acc;
-  }, [] as { colorName: string; colorHexCode: string | null; colorSwatchImage: string | null; imageUrl: string | null; totalInventory: number; hasAvailableSizes: boolean }[]);
+  }, [] as { colorName: string; colorCode: string | null; colorHexCode: string | null; colorSwatchImage: string | null; imageUrl: string | null; totalInventory: number; hasAvailableSizes: boolean }[]);
   
   const availableColors = colorOptions.map(c => c.colorName);
   const selectedVariant = variants.find(v => v.colorName === selectedColor);
@@ -1162,12 +1168,20 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         const productImageForMockup = selectedVariantImage || selectedProduct?.imageUrl || null;
         
         // Convert variants to color variants for mockup with view-specific images
-        const colorVariantsForMockup = availableColors.map(colorName => {
-          const variant = variants.find(v => v.colorName === colorName);
-          // Find the S&S product data for this color if available
-          const ssProduct = ssProducts?.find(p => p.colorName === colorName);
+        const colorVariantsForMockup = colorOptions.map(colorOption => {
+          const variant = variants.find(v => v.colorName === colorOption.colorName);
+          // Find the S&S product data - try colorCode first, fall back to colorName
+          let ssProduct = colorOption.colorCode 
+            ? ssProducts?.find(p => p.colorCode === colorOption.colorCode)
+            : undefined;
+          // Fallback to colorName matching if colorCode match fails
+          if (!ssProduct) {
+            ssProduct = ssProducts?.find(p => 
+              p.colorName.toLowerCase() === colorOption.colorName.toLowerCase()
+            );
+          }
           return {
-            colorName,
+            colorName: colorOption.colorName,
             colorHex: variant?.colorHexCode || undefined,
             imageUrl: variant?.imageUrl || ssProduct?.colorFrontImage || undefined,
             frontImage: ssProduct?.colorFrontImage || variant?.imageUrl || undefined,
