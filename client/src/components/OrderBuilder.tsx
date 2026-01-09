@@ -888,22 +888,33 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                 </div>
                 
                 {selectedColorOption && selectedColorOption.imageUrl && (
-                  <div className="flex items-start gap-4 p-4 bg-muted/30 rounded-lg">
-                    <div className="w-32 h-32 rounded-lg overflow-hidden bg-white flex-shrink-0">
-                      <img 
-                        src={selectedColorOption.imageUrl}
-                        alt={`${selectedProduct.brandName} ${selectedProduct.styleName} in ${selectedColor}`}
-                        className="w-full h-full object-contain"
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <div className="font-medium">{selectedProduct.brandName} {selectedProduct.styleName}</div>
-                      <div className="text-sm text-muted-foreground mb-2">Color: {selectedColor}</div>
-                      <div className="text-lg font-semibold text-primary">
-                        ${garmentCost.toFixed(2)}
-                        <span className="text-sm text-muted-foreground font-normal ml-1">per unit</span>
+                  <div className="flex flex-col gap-4 p-4 bg-muted/30 rounded-lg">
+                    <div className="flex items-start gap-4">
+                      <div className="w-32 h-32 rounded-lg overflow-hidden bg-white flex-shrink-0">
+                        <img 
+                          src={selectedColorOption.imageUrl}
+                          alt={`${selectedProduct.brandName} ${selectedProduct.styleName} in ${selectedColor}`}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <div className="font-medium">{selectedProduct.brandName} {selectedProduct.styleName}</div>
+                        <div className="text-sm text-muted-foreground mb-2">Color: {selectedColor}</div>
+                        <div className="text-lg font-semibold text-primary">
+                          ${garmentCost.toFixed(2)}
+                          <span className="text-sm text-muted-foreground font-normal ml-1">per unit</span>
+                        </div>
                       </div>
                     </div>
+                    {selectedProduct.description && (
+                      <div className="border-t pt-3">
+                        <div className="text-xs font-medium text-muted-foreground uppercase mb-2">Product Details</div>
+                        <div 
+                          className="text-sm text-muted-foreground prose prose-sm max-w-none [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-sm"
+                          dangerouslySetInnerHTML={{ __html: selectedProduct.description }}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
