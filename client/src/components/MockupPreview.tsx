@@ -578,38 +578,40 @@ export function MockupPreview({
   // Get all views that have locations or could have locations
   const availableViews = ['front', 'back', 'left', 'right'];
 
-  // Get view-specific thumbnail image
-  const getThumbnailImage = (view: 'front' | 'back' | 'left' | 'right') => {
+  // Get view-specific thumbnail image and whether it needs mirroring
+  const getThumbnailImage = (view: 'front' | 'back' | 'left' | 'right'): { url: string | null; shouldMirror: boolean } => {
     const colorVariant = colorVariants.find(v => v.colorName === selectedColor);
     if (colorVariant) {
       switch (view) {
         case 'back':
-          if (colorVariant.backImage) return colorVariant.backImage;
+          if (colorVariant.backImage) return { url: colorVariant.backImage, shouldMirror: false };
           break;
         case 'left':
-          if (colorVariant.sideImage) return colorVariant.sideImage;
-          if (colorVariant.directSideImage) return colorVariant.directSideImage;
+          if (colorVariant.sideImage) return { url: colorVariant.sideImage, shouldMirror: false };
+          if (colorVariant.directSideImage) return { url: colorVariant.directSideImage, shouldMirror: false };
           break;
         case 'right':
-          if (colorVariant.directSideImage) return colorVariant.directSideImage;
-          if (colorVariant.sideImage) return colorVariant.sideImage;
+          // For right sleeve, prefer directSideImage, otherwise mirror the left sleeve image
+          if (colorVariant.directSideImage) return { url: colorVariant.directSideImage, shouldMirror: false };
+          if (colorVariant.sideImage) return { url: colorVariant.sideImage, shouldMirror: true };
           break;
         case 'front':
-          if (colorVariant.frontImage) return colorVariant.frontImage;
+          if (colorVariant.frontImage) return { url: colorVariant.frontImage, shouldMirror: false };
           break;
       }
       // Fall back to front image or imageUrl
-      if (colorVariant.frontImage) return colorVariant.frontImage;
-      if (colorVariant.imageUrl) return colorVariant.imageUrl;
+      if (colorVariant.frontImage) return { url: colorVariant.frontImage, shouldMirror: false };
+      if (colorVariant.imageUrl) return { url: colorVariant.imageUrl, shouldMirror: false };
     }
-    return productImage;
+    return { url: productImage, shouldMirror: false };
   };
 
   const renderViewThumbnail = (view: 'front' | 'back' | 'left' | 'right') => {
     const isActive = activeView === view;
     const hasDesigns = getLocationsForView(view).some(loc => designAssignments[loc]);
-    const thumbnailImage = getThumbnailImage(view);
-    const hasViewImage = !!getThumbnailImage(view) && getThumbnailImage(view) !== getThumbnailImage('front');
+    const { url: thumbnailImage, shouldMirror } = getThumbnailImage(view);
+    const frontImageData = getThumbnailImage('front');
+    const hasViewImage = !!thumbnailImage && thumbnailImage !== frontImageData.url;
     
     // Only show overlay indicators if using the same image for all views
     const getViewOverlay = () => {
@@ -655,6 +657,7 @@ export function MockupPreview({
             src={thumbnailImage.startsWith('http') ? thumbnailImage : `https://www.ssactivewear.com/${thumbnailImage}`}
             alt={`${viewLabels[view]} view`}
             className="w-full h-full object-contain"
+            style={shouldMirror ? { transform: 'scaleX(-1)' } : undefined}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-muted/50 text-muted-foreground text-xs">
@@ -676,29 +679,8 @@ export function MockupPreview({
     const locationsInView = getLocationsForView(activeView);
     
     // Get view-specific image based on selected color and active view
-    const getViewImage = () => {
-      const colorVariant = colorVariants.find(v => v.colorName === selectedColor);
-      if (colorVariant) {
-        switch (activeView) {
-          case 'back':
-            if (colorVariant.backImage) return colorVariant.backImage;
-            break;
-          case 'left':
-            if (colorVariant.sideImage) return colorVariant.sideImage;
-            if (colorVariant.directSideImage) return colorVariant.directSideImage;
-            break;
-          case 'right':
-            if (colorVariant.directSideImage) return colorVariant.directSideImage;
-            if (colorVariant.sideImage) return colorVariant.sideImage;
-            break;
-        }
-        // Fall back to front image
-        if (colorVariant.frontImage) return colorVariant.frontImage;
-      }
-      return productImage;
-    };
-    
-    const viewImage = getViewImage();
+    // Reuse getThumbnailImage for consistent logic
+    const { url: viewImage, shouldMirror: shouldMirrorMainImage } = getThumbnailImage(activeView);
     
     return (
       <div 
@@ -717,6 +699,7 @@ export function MockupPreview({
             src={viewImage.startsWith('http') ? viewImage : `https://www.ssactivewear.com/${viewImage}`}
             alt={`${productName} - ${activeView}`}
             className="w-full h-full object-contain"
+            style={shouldMirrorMainImage ? { transform: 'scaleX(-1)' } : undefined}
             draggable={false}
           />
         ) : (
