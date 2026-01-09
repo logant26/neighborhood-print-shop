@@ -986,36 +986,19 @@ export async function registerRoutes(
   });
 
   // Get products by category for wholesale (public, approved only)
-  // Auto-syncs starter catalog if database is empty
+  // Only shows admin-curated products with proper category assignment
   app.get("/api/catalog/products", async (req, res) => {
     try {
       const { categoryId } = req.query;
+      
+      // Only fetch products that are approved AND have a category assigned (curated)
       let products = await storage.getSupplierProducts({
         categoryId: categoryId as string | undefined,
         approvedForWholesale: true,
       });
       
-      // Auto-sync starter catalog if no approved products exist (first request in production)
-      if (products.length === 0) {
-        const allProducts = await storage.getSupplierProducts({});
-        if (allProducts.length === 0) {
-          console.log('No products in database, syncing starter catalog...');
-          const { syncSSCatalog } = await import('./ssActivewear');
-          await syncSSCatalog({ limit: 50, popularOnly: true });
-          
-          // Auto-approve all synced products for wholesale
-          const syncedProducts = await storage.getSupplierProducts({});
-          for (const product of syncedProducts) {
-            await storage.updateSupplierProduct(product.id, { isApprovedForWholesale: true });
-          }
-          
-          // Re-fetch with approval filter
-          products = await storage.getSupplierProducts({
-            categoryId: categoryId as string | undefined,
-            approvedForWholesale: true,
-          });
-        }
-      }
+      // Filter to only show products with a category (properly curated)
+      products = products.filter(p => p.categoryId != null);
       
       // For products without basePrice, fetch max variant price as fallback
       const productsWithPrices = await Promise.all(products.map(async (product) => {
