@@ -66,6 +66,24 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### January 9, 2026
+- Added admin pricing configuration system:
+  - Database table `pricingConfig` for storing markup rates, overhead fees, and quantity discounts
+  - Admin UI at `/admin/pricing` for managing pricing parameters
+  - Categories: markups (garment 1.35x, decoration 2x), fees (12% overhead, $1/piece handling), quantity breaks
+- Enhanced production workflow in AdminOrders:
+  - Visual status timeline showing order progress with 9 statuses (quote → pending_payment → paid → pending_proof → proof_sent → proof_approved → in_production → shipped → delivered)
+  - Color-coded status badges with distinct icons for each stage
+  - Quick customer notification feature with email draft in order details
+- Created PDF quote generation system (`client/src/components/QuotePDF.tsx`):
+  - Download, print, and preview buttons for generating customer quotes
+  - Professional quote layout with company branding, terms & conditions
+  - Integrated into OrderBuilder step 6 (Review) for customer approval before payment
+- Hidden Create Store page from public navigation:
+  - Removed from header/footer navigation
+  - URL `/custom-stores` still accessible for testing
+- Standardized contact email across site to support@neighborhoodclt.com
+
 ### January 8, 2026
 - Redesigned MockupPreview component with enhanced layout:
   - Multi-view thumbnails (front/back/left/right) in left column for view navigation

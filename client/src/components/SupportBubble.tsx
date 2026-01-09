@@ -10,7 +10,7 @@ import {
 export default function SupportBubble() {
   const [isOpen, setIsOpen] = useState(false);
 
-  const supportEmail = "support@neighborhoodprintshop.com";
+  const supportEmail = "support@neighborhoodclt.com";
 
   const helpTopics = [
     {

@@ -9,6 +9,7 @@ import {
   BarChart3,
   ShoppingBag,
   Store,
+  DollarSign,
 } from "lucide-react";
 import {
   Sidebar,
@@ -37,6 +38,7 @@ import AdminMessages from "./AdminMessages";
 import AdminAnalytics from "./AdminAnalytics";
 import AdminCatalog from "./AdminCatalog";
 import AdminRetailProducts from "./AdminRetailProducts";
+import AdminPricing from "./AdminPricing";
 
 interface AdminUser {
   id: string;
@@ -59,6 +61,7 @@ const navItems = [
   { title: "Orders", url: "/admin/orders", icon: Package },
   { title: "Catalog", url: "/admin/catalog", icon: ShoppingBag },
   { title: "Retail Shop", url: "/admin/retail", icon: Store },
+  { title: "Pricing", url: "/admin/pricing", icon: DollarSign },
   { title: "Artwork", url: "/admin/artwork", icon: Image },
   { title: "Calendar", url: "/admin/calendar", icon: Calendar },
   { title: "Messages", url: "/admin/messages", icon: Mail },
@@ -228,6 +231,7 @@ export default function AdminLayout() {
               <Route path="/admin/orders" component={AdminOrders} />
               <Route path="/admin/catalog" component={AdminCatalog} />
               <Route path="/admin/retail" component={AdminRetailProducts} />
+              <Route path="/admin/pricing" component={AdminPricing} />
               <Route path="/admin/artwork" component={AdminArtwork} />
               <Route path="/admin/calendar" component={AdminCalendar} />
               <Route path="/admin/messages" component={AdminMessages} />

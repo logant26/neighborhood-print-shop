@@ -23,6 +23,8 @@ import {
   type InsertSupplierVariant,
   type BlogPost,
   type InsertBlogPost,
+  type PricingConfig,
+  type InsertPricingConfig,
   retailProducts,
   wholesaleOrders,
   customStores,
@@ -36,6 +38,7 @@ import {
   supplierProducts,
   supplierVariants,
   blogPosts,
+  pricingConfig,
 } from "@shared/schema";
 import { users, type User } from "@shared/models/auth";
 import { db } from "./db";
@@ -120,6 +123,12 @@ export interface IStorage {
   createBlogPost(post: InsertBlogPost): Promise<BlogPost>;
   updateBlogPost(id: string, updates: Partial<InsertBlogPost>): Promise<BlogPost | undefined>;
   deleteBlogPost(id: string): Promise<boolean>;
+
+  // Pricing configuration
+  getPricingConfigs(category?: string): Promise<PricingConfig[]>;
+  getPricingConfig(key: string): Promise<PricingConfig | undefined>;
+  upsertPricingConfig(config: InsertPricingConfig): Promise<PricingConfig>;
+  deletePricingConfig(key: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -536,6 +545,37 @@ export class DatabaseStorage implements IStorage {
 
   async deleteBlogPost(id: string): Promise<boolean> {
     await db.delete(blogPosts).where(eq(blogPosts.id, id));
+    return true;
+  }
+
+  // Pricing configuration
+  async getPricingConfigs(category?: string): Promise<PricingConfig[]> {
+    if (category) {
+      return db.select().from(pricingConfig).where(eq(pricingConfig.category, category));
+    }
+    return db.select().from(pricingConfig);
+  }
+
+  async getPricingConfig(key: string): Promise<PricingConfig | undefined> {
+    const [config] = await db.select().from(pricingConfig).where(eq(pricingConfig.key, key));
+    return config;
+  }
+
+  async upsertPricingConfig(config: InsertPricingConfig): Promise<PricingConfig> {
+    const existing = await this.getPricingConfig(config.key);
+    if (existing) {
+      const [updated] = await db.update(pricingConfig)
+        .set({ value: config.value, label: config.label, description: config.description, category: config.category, updatedAt: new Date(), updatedBy: config.updatedBy })
+        .where(eq(pricingConfig.key, config.key))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(pricingConfig).values(config).returning();
+    return created;
+  }
+
+  async deletePricingConfig(key: string): Promise<boolean> {
+    await db.delete(pricingConfig).where(eq(pricingConfig.key, key));
     return true;
   }
 }

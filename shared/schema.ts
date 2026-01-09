@@ -321,6 +321,25 @@ export const insertSupplierVariantSchema = createInsertSchema(supplierVariants).
 export type InsertSupplierVariant = z.infer<typeof insertSupplierVariantSchema>;
 export type SupplierVariant = typeof supplierVariants.$inferSelect;
 
+// Pricing configuration (admin-editable)
+export const pricingConfig = pgTable("pricing_config", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: text("key").notNull().unique(),
+  value: jsonb("value").notNull(),
+  label: text("label").notNull(),
+  description: text("description"),
+  category: text("category").notNull().default("general"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: varchar("updated_by"),
+});
+
+export const insertPricingConfigSchema = createInsertSchema(pricingConfig).omit({
+  id: true,
+  updatedAt: true,
+});
+export type InsertPricingConfig = z.infer<typeof insertPricingConfigSchema>;
+export type PricingConfig = typeof pricingConfig.$inferSelect;
+
 // Blog posts for SEO content
 export const blogPosts = pgTable("blog_posts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

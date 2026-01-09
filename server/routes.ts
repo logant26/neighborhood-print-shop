@@ -677,6 +677,97 @@ export async function registerRoutes(
     }
   });
 
+  // ============ PRICING CONFIG ROUTES ============
+  app.get("/api/admin/pricing", requireAdmin, async (req, res) => {
+    try {
+      const category = req.query.category as string | undefined;
+      const configs = await storage.getPricingConfigs(category);
+      res.json({ success: true, configs });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch pricing configs" });
+    }
+  });
+
+  app.get("/api/admin/pricing/:key", requireAdmin, async (req, res) => {
+    try {
+      const config = await storage.getPricingConfig(req.params.key);
+      if (!config) {
+        return res.status(404).json({ success: false, error: "Config not found" });
+      }
+      res.json({ success: true, config });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch pricing config" });
+    }
+  });
+
+  app.post("/api/admin/pricing", requireAdmin, async (req, res) => {
+    try {
+      const { key, value, label, description, category } = req.body;
+      const user = req.user as any;
+      const userId = user?.claims?.sub || user?.id;
+      
+      const config = await storage.upsertPricingConfig({
+        key,
+        value,
+        label,
+        description,
+        category: category || "general",
+        updatedBy: userId,
+      });
+      res.json({ success: true, config });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to save pricing config" });
+    }
+  });
+
+  app.delete("/api/admin/pricing/:key", requireAdmin, async (req, res) => {
+    try {
+      await storage.deletePricingConfig(req.params.key);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete pricing config" });
+    }
+  });
+
+  app.post("/api/admin/pricing/seed-defaults", requireAdmin, async (req, res) => {
+    try {
+      const user = req.user as any;
+      const userId = user?.claims?.sub || user?.id;
+      
+      const defaults = [
+        { key: "decoration_markup", value: 2.0, label: "Decoration Markup", description: "Multiplier applied to facility decoration costs (2.0 = 100% markup)", category: "markups" },
+        { key: "garment_markup", value: 1.35, label: "Garment Markup", description: "Multiplier applied to wholesale garment cost", category: "markups" },
+        { key: "overhead_percentage", value: 0.12, label: "Shop Overhead", description: "Percentage added for shop overhead (0.12 = 12%)", category: "fees" },
+        { key: "handling_fee_per_piece", value: 1.00, label: "Handling Fee", description: "Per-piece fee for folding, QC, and packing", category: "fees" },
+        { key: "rush_order_premium", value: 0.25, label: "Rush Order Premium", description: "Percentage premium for rush orders (0.25 = 25%)", category: "fees" },
+        { key: "art_fee_per_hour", value: 30.00, label: "Art Fee (Hourly)", description: "Hourly rate for artwork creation", category: "art_fees" },
+        { key: "embroidery_digitizing", value: 35.00, label: "Embroidery Digitizing", description: "Standard digitizing fee for embroidery", category: "art_fees" },
+        { key: "embroidery_digitizing_large", value: 50.00, label: "Embroidery Digitizing (Large)", description: "Large/complex design digitizing fee", category: "art_fees" },
+        { key: "editing_fee", value: 15.00, label: "Artwork Editing Fee", description: "Fee for minor artwork edits", category: "art_fees" },
+        { key: "dtf_cutting_labor", value: 0.35, label: "DTF Cutting Labor", description: "Per-artwork cutting labor for DTF transfers", category: "dtf" },
+        { key: "quantity_break_25", value: 0.05, label: "Quantity Discount (25+)", description: "Discount percentage for 25+ pieces", category: "quantity_breaks" },
+        { key: "quantity_break_50", value: 0.10, label: "Quantity Discount (50+)", description: "Discount percentage for 50+ pieces", category: "quantity_breaks" },
+        { key: "quantity_break_100", value: 0.15, label: "Quantity Discount (100+)", description: "Discount percentage for 100+ pieces", category: "quantity_breaks" },
+        { key: "quantity_break_250", value: 0.20, label: "Quantity Discount (250+)", description: "Discount percentage for 250+ pieces", category: "quantity_breaks" },
+      ];
+      
+      for (const config of defaults) {
+        await storage.upsertPricingConfig({
+          key: config.key,
+          value: config.value,
+          label: config.label,
+          description: config.description,
+          category: config.category,
+          updatedBy: userId,
+        });
+      }
+      
+      res.json({ success: true, message: "Default pricing configs seeded" });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to seed pricing configs" });
+    }
+  });
+
   // ============ CATALOG ROUTES ============
 
   // Get product categories (public)

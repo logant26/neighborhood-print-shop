@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image as ImageIcon, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck, Plus, Mail } from "lucide-react";
-import { ARTWORK_SIZE_PRESETS, PRINT_LOCATION_SPECS, chooseBestPrintMethod, SHIPPING_OPTIONS, type PrintMethod, type ShippingMethod } from "@shared/pricing";
+import { ARTWORK_SIZE_PRESETS, PRINT_LOCATION_SPECS, chooseBestPrintMethod, SHIPPING_OPTIONS, calculateDecorationPricing, type PrintMethod, type ShippingMethod } from "@shared/pricing";
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,6 +29,7 @@ import otherIcon from "@assets/other_1767634075455.png";
 import activewearIcon from "@assets/activewear_1767650214955.png";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MockupPreview, type ArtworkState, LOCATION_POSITIONS } from "@/components/MockupPreview";
+import { QuoteDownloadButton, QuotePrintButton, QuotePreviewButton } from "@/components/QuotePDF";
 import type { ProductCategory, SupplierProduct, SupplierVariant } from "@shared/schema";
 
 interface CategoriesResponse {
@@ -1063,7 +1064,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => window.location.href = 'mailto:design@neighborhoodprintshop.com?subject=Design Help Request'}
+                onClick={() => window.location.href = 'mailto:support@neighborhoodclt.com?subject=Design Help Request'}
                 data-testid="button-contact-design-help"
               >
                 <Mail className="h-4 w-4 mr-2" />
@@ -1499,6 +1500,83 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                 </div>
               </div>
             )}
+
+            {/* Quote Actions */}
+            {(() => {
+              const isOrderComplete = selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
+              
+              if (!isOrderComplete) {
+                return (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
+                      <FileText className="h-4 w-4" />
+                      Generate Quote
+                    </h4>
+                    <p className="text-sm text-muted-foreground">
+                      Complete your order (select garment, locations, and min 12 qty) to generate a quote.
+                    </p>
+                  </div>
+                );
+              }
+              
+              const dims = getArtworkDimensionsForPricing();
+              const effectiveColorCount = getMaxColorCount();
+              const pricingResult = calculateDecorationPricing({
+                garmentCostPerPiece: garmentCost,
+                quantity: totalQuantity,
+                printMethod,
+                colorCount: effectiveColorCount,
+                artworkWidth: dims.width,
+                artworkHeight: dims.height,
+                printLocations: selectedLocations.length,
+                rushOrder,
+              });
+              
+              const quoteData = {
+                customerName: "Wholesale Customer",
+                customerEmail: "Contact info collected at submission",
+                garmentStyle: `${selectedProduct?.brandName || ""} ${selectedProduct?.styleName || ""}`.trim(),
+                garmentColor: selectedColor || "Not selected",
+                quantity: totalQuantity,
+                printLocations: selectedLocations.map(loc => {
+                  const locSettings = locationSettings[loc] || getDefaultLocationSetting(loc);
+                  const assignedDesignId = designAssignments[loc];
+                  const assignedDesign = assignedDesignId ? designs.find(d => d.id === assignedDesignId) : null;
+                  const colorCount = assignedDesign ? assignedDesign.colorCount : locSettings.colorCount;
+                  return {
+                    location: printLocations.find(p => p.id === loc)?.label || loc,
+                    colors: colorCount,
+                  };
+                }),
+                pricing: {
+                  garmentTotal: pricingResult.breakdown.garmentTotal,
+                  decorationTotal: pricingResult.breakdown.decorationTotal,
+                  handlingTotal: pricingResult.breakdown.handlingFee,
+                  overheadAmount: pricingResult.breakdown.overheadAmount,
+                  rushFee: pricingResult.breakdown.rushFee,
+                  total: pricingResult.total,
+                  pricePerPiece: pricingResult.pricePerPiece,
+                },
+                isRushOrder: rushOrder,
+              };
+              
+              return (
+                <div className="space-y-3">
+                  <h4 className="text-sm font-medium flex items-center gap-2">
+                    <FileText className="h-4 w-4" />
+                    Generate Quote
+                  </h4>
+                  <p className="text-sm text-muted-foreground">
+                    Preview, print, or download a quote for customer review before submitting your order.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <QuotePreviewButton variant="outline" quoteData={quoteData} />
+                    <QuotePrintButton variant="outline" quoteData={quoteData} />
+                    <QuoteDownloadButton variant="outline" quoteData={quoteData} />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         );
 
