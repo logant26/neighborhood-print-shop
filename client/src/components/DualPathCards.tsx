@@ -2,21 +2,21 @@ import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Package, Store, ArrowRight, Palette, DollarSign, Truck, ShoppingBag, Users, Calendar } from "lucide-react";
+import { Package, Store, ArrowRight, Palette, DollarSign, Truck, ShoppingBag } from "lucide-react";
 
 export default function DualPathCards() {
   return (
     <section className="py-16 md:py-24 bg-muted/30">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-paths-title">Three Ways to Work With Us</h2>
+          <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-paths-title">Two Ways to Work With Us</h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Whether you need bulk orders, want to shop retail, or create your own fundraising store - 
+            Whether you need bulk orders for your team or want to shop our curated retail collection - 
             we've got you covered.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
+        <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
           <Card className="relative overflow-hidden hover-elevate">
             <div className="absolute top-0 right-0 w-24 h-24 bg-primary/10 rounded-bl-full" />
             <CardHeader className="pb-4">
@@ -93,43 +93,6 @@ export default function DualPathCards() {
             </CardContent>
           </Card>
 
-          <Card className="relative overflow-hidden hover-elevate border-primary/30">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-primary/15 rounded-bl-full" />
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="h-10 w-10 rounded-lg bg-primary/20 flex items-center justify-center">
-                  <Users className="h-5 w-5 text-primary" />
-                </div>
-                <Badge className="text-xs">Fundraising</Badge>
-              </div>
-              <CardTitle className="text-xl" data-testid="text-custom-stores-title">Create Your Store</CardTitle>
-              <CardDescription className="text-sm">
-                Launch your own store - we handle fulfillment.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <ul className="space-y-2 text-sm">
-                <li className="flex items-center gap-2">
-                  <Calendar className="h-3.5 w-3.5 text-primary flex-shrink-0" />
-                  <span>Time-limited stores</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <DollarSign className="h-3.5 w-3.5 text-primary flex-shrink-0" />
-                  <span>Set your own prices</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Package className="h-3.5 w-3.5 text-primary flex-shrink-0" />
-                  <span>We print & ship</span>
-                </li>
-              </ul>
-              <Link href="/custom-stores" className="block pt-2">
-                <Button className="w-full gap-2" data-testid="button-custom-stores-cta">
-                  Create Store
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
         </div>
       </div>
     </section>

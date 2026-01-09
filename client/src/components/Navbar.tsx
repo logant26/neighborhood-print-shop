@@ -22,7 +22,6 @@ export default function Navbar({ cartItemCount = 0, isAuthenticated = false, onC
     { href: "/", label: "Home" },
     { href: "/wholesale", label: "Wholesale Orders" },
     { href: "/shop", label: "Shop Retail" },
-    { href: "/custom-stores", label: "Create Store" },
     { href: "/track-order", label: "Track Order" },
     { href: "/about", label: "About" },
     { href: "/contact", label: "Contact" },
