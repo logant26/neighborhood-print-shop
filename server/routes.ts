@@ -1017,7 +1017,24 @@ export async function registerRoutes(
         }
       }
       
-      res.json({ success: true, products });
+      // For products without basePrice, fetch max variant price as fallback
+      const productsWithPrices = await Promise.all(products.map(async (product) => {
+        const basePrice = parseFloat(product.basePrice || "0");
+        if (basePrice > 0) {
+          return product;
+        }
+        // Get max variant price for products without base price
+        const variants = await storage.getSupplierVariants(product.id);
+        if (variants.length > 0) {
+          const maxPrice = Math.max(...variants.map(v => parseFloat(v.price || "0")).filter(p => p > 0));
+          if (maxPrice > 0) {
+            return { ...product, basePrice: maxPrice.toFixed(2) };
+          }
+        }
+        return product;
+      }));
+      
+      res.json({ success: true, products: productsWithPrices });
     } catch (error) {
       console.error('Failed to fetch products:', error);
       res.status(500).json({ success: false, error: "Failed to fetch products" });
