@@ -779,6 +779,192 @@ export async function registerRoutes(
     }
   });
 
+  // ============ COUPON ROUTES ============
+
+  // Get all coupons (admin)
+  app.get("/api/admin/coupons", requireAdmin, async (req, res) => {
+    try {
+      const coupons = await storage.getCoupons();
+      res.json({ success: true, coupons });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch coupons" });
+    }
+  });
+
+  // Get single coupon (admin)
+  app.get("/api/admin/coupons/:id", requireAdmin, async (req, res) => {
+    try {
+      const coupon = await storage.getCoupon(req.params.id);
+      if (!coupon) {
+        return res.status(404).json({ success: false, error: "Coupon not found" });
+      }
+      res.json({ success: true, coupon });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch coupon" });
+    }
+  });
+
+  // Create coupon (admin)
+  app.post("/api/admin/coupons", requireAdmin, async (req, res) => {
+    try {
+      const { code, description, discountType, discountValue, minOrderAmount, maxDiscountAmount, usageLimit, isActive, startsAt, expiresAt } = req.body;
+      
+      if (!code || !discountType || discountValue === undefined) {
+        return res.status(400).json({ success: false, error: "Code, discount type, and discount value are required" });
+      }
+      
+      if (!['percentage', 'fixed'].includes(discountType)) {
+        return res.status(400).json({ success: false, error: "Discount type must be 'percentage' or 'fixed'" });
+      }
+      
+      // Check if code already exists
+      const existing = await storage.getCouponByCode(code);
+      if (existing) {
+        return res.status(400).json({ success: false, error: "Coupon code already exists" });
+      }
+      
+      const coupon = await storage.createCoupon({
+        code,
+        description,
+        discountType,
+        discountValue: String(discountValue),
+        minOrderAmount: minOrderAmount ? String(minOrderAmount) : null,
+        maxDiscountAmount: maxDiscountAmount ? String(maxDiscountAmount) : null,
+        usageLimit: usageLimit || null,
+        isActive: isActive !== false,
+        startsAt: startsAt ? new Date(startsAt) : null,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+      });
+      
+      res.json({ success: true, coupon });
+    } catch (error) {
+      console.error("Failed to create coupon:", error);
+      res.status(500).json({ success: false, error: "Failed to create coupon" });
+    }
+  });
+
+  // Update coupon (admin)
+  app.patch("/api/admin/coupons/:id", requireAdmin, async (req, res) => {
+    try {
+      const { code, description, discountType, discountValue, minOrderAmount, maxDiscountAmount, usageLimit, isActive, startsAt, expiresAt } = req.body;
+      
+      const updates: any = {};
+      if (code !== undefined) updates.code = code;
+      if (description !== undefined) updates.description = description;
+      if (discountType !== undefined) updates.discountType = discountType;
+      if (discountValue !== undefined) updates.discountValue = String(discountValue);
+      if (minOrderAmount !== undefined) updates.minOrderAmount = minOrderAmount ? String(minOrderAmount) : null;
+      if (maxDiscountAmount !== undefined) updates.maxDiscountAmount = maxDiscountAmount ? String(maxDiscountAmount) : null;
+      if (usageLimit !== undefined) updates.usageLimit = usageLimit;
+      if (isActive !== undefined) updates.isActive = isActive;
+      if (startsAt !== undefined) updates.startsAt = startsAt ? new Date(startsAt) : null;
+      if (expiresAt !== undefined) updates.expiresAt = expiresAt ? new Date(expiresAt) : null;
+      
+      const coupon = await storage.updateCoupon(req.params.id, updates);
+      if (!coupon) {
+        return res.status(404).json({ success: false, error: "Coupon not found" });
+      }
+      
+      res.json({ success: true, coupon });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update coupon" });
+    }
+  });
+
+  // Delete coupon (admin)
+  app.delete("/api/admin/coupons/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteCoupon(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete coupon" });
+    }
+  });
+
+  // Validate coupon (public - for checkout)
+  app.post("/api/coupons/validate", async (req, res) => {
+    try {
+      const { code, orderTotal } = req.body;
+      
+      if (!code) {
+        return res.status(400).json({ success: false, error: "Coupon code is required" });
+      }
+      
+      const coupon = await storage.getCouponByCode(code);
+      
+      if (!coupon) {
+        return res.status(404).json({ success: false, error: "Invalid coupon code" });
+      }
+      
+      // Check if coupon is active
+      if (!coupon.isActive) {
+        return res.status(400).json({ success: false, error: "This coupon is no longer active" });
+      }
+      
+      // Check start date
+      if (coupon.startsAt && new Date(coupon.startsAt) > new Date()) {
+        return res.status(400).json({ success: false, error: "This coupon is not yet valid" });
+      }
+      
+      // Check expiry date
+      if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
+        return res.status(400).json({ success: false, error: "This coupon has expired" });
+      }
+      
+      // Check usage limit
+      if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) {
+        return res.status(400).json({ success: false, error: "This coupon has reached its usage limit" });
+      }
+      
+      // Check minimum order amount
+      if (coupon.minOrderAmount && orderTotal && Number(orderTotal) < Number(coupon.minOrderAmount)) {
+        return res.status(400).json({ 
+          success: false, 
+          error: `Minimum order amount of $${Number(coupon.minOrderAmount).toFixed(2)} required` 
+        });
+      }
+      
+      // Calculate discount
+      let discount = 0;
+      if (coupon.discountType === 'percentage') {
+        discount = orderTotal ? Number(orderTotal) * (Number(coupon.discountValue) / 100) : 0;
+        // Apply max discount cap if set
+        if (coupon.maxDiscountAmount && discount > Number(coupon.maxDiscountAmount)) {
+          discount = Number(coupon.maxDiscountAmount);
+        }
+      } else {
+        discount = Number(coupon.discountValue);
+      }
+      
+      res.json({ 
+        success: true, 
+        coupon: {
+          id: coupon.id,
+          code: coupon.code,
+          description: coupon.description,
+          discountType: coupon.discountType,
+          discountValue: coupon.discountValue,
+        },
+        discount: discount.toFixed(2),
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to validate coupon" });
+    }
+  });
+
+  // Apply coupon (increment usage - called after successful payment)
+  app.post("/api/coupons/:id/apply", async (req, res) => {
+    try {
+      const coupon = await storage.incrementCouponUsage(req.params.id);
+      if (!coupon) {
+        return res.status(404).json({ success: false, error: "Coupon not found" });
+      }
+      res.json({ success: true, coupon });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to apply coupon" });
+    }
+  });
+
   // ============ CATALOG ROUTES ============
 
   // Get product categories (public) - auto-initializes if empty
