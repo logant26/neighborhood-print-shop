@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image as ImageIcon, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck, Plus } from "lucide-react";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image as ImageIcon, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck, Plus, Mail } from "lucide-react";
 import { ARTWORK_SIZE_PRESETS, PRINT_LOCATION_SPECS, chooseBestPrintMethod, SHIPPING_OPTIONS, type PrintMethod, type ShippingMethod } from "@shared/pricing";
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
@@ -1059,7 +1059,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
 
             <div className="bg-muted/50 rounded-lg p-4">
               <p className="text-sm font-medium mb-2">Need help with your design?</p>
-              <p className="text-sm text-muted-foreground">Our design team can help you create or refine your artwork at no extra cost.</p>
+              <p className="text-sm text-muted-foreground mb-3">Our design team can help you create or refine your artwork at no extra cost.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => window.location.href = 'mailto:design@neighborhoodprintshop.com?subject=Design Help Request'}
+                data-testid="button-contact-design-help"
+              >
+                <Mail className="h-4 w-4 mr-2" />
+                Contact Us
+              </Button>
             </div>
           </div>
         );
