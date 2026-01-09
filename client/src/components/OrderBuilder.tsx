@@ -193,6 +193,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
   const [locationSettings, setLocationSettings] = useState<Record<string, LocationSetting>>({});
   const [artworkStates, setArtworkStates] = useState<Record<string, ArtworkState>>({});
+  const [mockupContainerWidth, setMockupContainerWidth] = useState(300);
   const [colorCount, setColorCount] = useState(1);
   const [quantities, setQuantities] = useState<Record<string, number>>({
     S: 0, M: 0, L: 0, XL: 0, "2XL": 0, "3XL": 0,
@@ -1253,6 +1254,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               onToggleLocation={toggleLocation}
               artworkStates={artworkStates}
               onArtworkStatesChange={setArtworkStates}
+              onContainerWidthChange={setMockupContainerWidth}
             />
           </div>
         );
@@ -1401,8 +1403,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                     const widthPercent = (settings.artworkWidth / GARMENT_WIDTH_INCHES) * 100;
                     const heightPercent = (settings.artworkHeight / GARMENT_WIDTH_INCHES) * 100;
                     
-                    // Scale offset from MockupPreview's 300px container to percentage
-                    const mockupContainerWidth = 300;
+                    // Scale offset from actual MockupPreview container to percentage
+                    // mockupContainerWidth is tracked dynamically from step 5's MockupPreview
                     const offsetXPercent = (artworkState.offsetX / mockupContainerWidth) * 100;
                     const offsetYPercent = (artworkState.offsetY / mockupContainerWidth) * 100;
                     

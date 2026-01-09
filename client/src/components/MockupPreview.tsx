@@ -84,6 +84,7 @@ interface MockupPreviewProps {
   onToggleLocation?: (locationId: string) => void;
   artworkStates?: Record<string, ArtworkState>;
   onArtworkStatesChange?: (states: Record<string, ArtworkState>) => void;
+  onContainerWidthChange?: (width: number) => void;
 }
 
 export interface ArtworkState {
@@ -451,6 +452,7 @@ export function MockupPreview({
   onToggleLocation,
   artworkStates: externalArtworkStates,
   onArtworkStatesChange,
+  onContainerWidthChange,
 }: MockupPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(300);
@@ -495,13 +497,17 @@ export function MockupPreview({
   useEffect(() => {
     const updateWidth = () => {
       if (containerRef.current) {
-        setContainerWidth(containerRef.current.offsetWidth);
+        const width = containerRef.current.offsetWidth;
+        setContainerWidth(width);
+        if (onContainerWidthChange) {
+          onContainerWidthChange(width);
+        }
       }
     };
     updateWidth();
     window.addEventListener('resize', updateWidth);
     return () => window.removeEventListener('resize', updateWidth);
-  }, []);
+  }, [onContainerWidthChange]);
 
   // Initialize artwork states for each location
   useEffect(() => {
