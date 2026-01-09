@@ -759,9 +759,13 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               </div>
               
               {isLoadingProducts ? (
-                <div className="space-y-3">
-                  {[1,2,3].map(i => (
-                    <Skeleton key={i} className="h-20 rounded-lg" />
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {[1,2,3,4,5,6,7,8].map(i => (
+                    <div key={i} className="space-y-2">
+                      <Skeleton className="aspect-square rounded-lg" />
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-3 w-1/2" />
+                    </div>
                   ))}
                 </div>
               ) : products.length === 0 ? (
@@ -774,12 +778,12 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   </p>
                 </div>
               ) : (
-                <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 max-h-[500px] overflow-y-auto pr-2">
                   {products.map((product) => (
                     <div
                       key={product.id}
-                      className={`flex items-center gap-4 p-4 rounded-lg border cursor-pointer transition-colors ${
-                        selectedProduct?.id === product.id ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
+                      className={`flex flex-col rounded-lg border cursor-pointer transition-colors overflow-hidden ${
+                        selectedProduct?.id === product.id ? 'border-primary ring-2 ring-primary' : 'hover:border-primary/50 hover:shadow-sm'
                       }`}
                       onClick={() => {
                         setSelectedProduct(product);
@@ -787,31 +791,32 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                       }}
                       data-testid={`product-${product.id}`}
                     >
-                      <div className="h-16 w-16 bg-muted rounded-md overflow-hidden flex-shrink-0">
+                      <div className="aspect-square bg-white overflow-hidden">
                         {product.imageUrl ? (
                           <img 
                             src={product.imageUrl.startsWith('http') ? product.imageUrl : `https://www.ssactivewear.com/${product.imageUrl}`} 
                             alt={product.brandName || ""} 
-                            className="h-full w-full object-cover" 
+                            className="h-full w-full object-contain p-2" 
                           />
                         ) : (
-                          <div className="h-full w-full flex items-center justify-center">
-                            <Shirt className="h-6 w-6 text-muted-foreground" />
+                          <div className="h-full w-full flex items-center justify-center bg-muted">
+                            <Shirt className="h-12 w-12 text-muted-foreground" />
                           </div>
                         )}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium">{product.brandName} {product.styleName || ''}</div>
-                      </div>
-                      <div className="text-right">
-                        {parseFloat(product.basePrice || "0") > 0 ? (
-                          <>
-                            <div className="font-semibold">${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}</div>
-                            <div className="text-xs text-muted-foreground">per unit</div>
-                          </>
-                        ) : (
-                          <div className="text-xs text-muted-foreground">Select for price</div>
-                        )}
+                      <div className="p-3 flex flex-col gap-1">
+                        <div className="text-xs text-muted-foreground">{product.brandName}</div>
+                        <div className="text-sm font-medium line-clamp-2">{product.styleName || ''}</div>
+                        <div className="mt-1">
+                          {parseFloat(product.basePrice || "0") > 0 ? (
+                            <div className="text-sm font-semibold text-primary">
+                              ${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}
+                              <span className="text-xs text-muted-foreground font-normal">/ea</span>
+                            </div>
+                          ) : (
+                            <div className="text-xs text-muted-foreground">Select for price</div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
