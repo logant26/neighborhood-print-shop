@@ -1,9 +1,20 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Calculator, FileText, Zap, Printer, CreditCard, Truck } from "lucide-react";
+import { Calculator, FileText, Zap, Printer, CreditCard, Truck, Tag, X, Loader2, Check } from "lucide-react";
 import { calculateDecorationPricing, calculateShippingCost, type PrintMethod, type ShippingMethod } from "@shared/pricing";
+import { apiRequest } from "@/lib/queryClient";
+
+interface CouponInfo {
+  id: string;
+  code: string;
+  description: string | null;
+  discountType: "percentage" | "fixed";
+  discountValue: string;
+}
 
 interface QuoteCalculatorProps {
   garmentName: string;
@@ -18,6 +29,10 @@ interface QuoteCalculatorProps {
   shippingMethod?: ShippingMethod;
   onRequestQuote?: () => void;
   onPayNow?: () => void;
+  appliedCoupon?: CouponInfo | null;
+  couponDiscount?: number;
+  onCouponApply?: (coupon: CouponInfo, discount: number) => void;
+  onCouponRemove?: () => void;
 }
 
 export default function QuoteCalculator({
@@ -33,7 +48,15 @@ export default function QuoteCalculator({
   shippingMethod = 'standard',
   onRequestQuote,
   onPayNow,
+  appliedCoupon,
+  couponDiscount = 0,
+  onCouponApply,
+  onCouponRemove,
 }: QuoteCalculatorProps) {
+  const [couponCode, setCouponCode] = useState("");
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
+  
   // Show $0 when no garment is selected yet
   const hasSelection = garmentCost > 0 && quantity > 0;
   
@@ -58,9 +81,59 @@ export default function QuoteCalculator({
   // Calculate combined subtotal (garments + decoration + handling + overhead)
   const subtotal = breakdown.garmentTotal + breakdown.decorationTotal + breakdown.handlingTotal + breakdown.overheadAmount;
   
-  // Grand total including shipping
-  const grandTotal = total + shippingCost;
+  // Grand total including shipping (before coupon)
+  const totalBeforeDiscount = total + shippingCost;
+  
+  // Grand total after coupon discount
+  const grandTotal = Math.max(0, totalBeforeDiscount - couponDiscount);
   const grandPricePerPiece = hasSelection ? grandTotal / safeQuantity : 0;
+
+  const handleValidateCoupon = async () => {
+    if (!couponCode.trim()) {
+      setCouponError("Please enter a coupon code");
+      return;
+    }
+    
+    setIsValidating(true);
+    setCouponError(null);
+    
+    try {
+      const response = await apiRequest("POST", "/api/coupons/validate", {
+        code: couponCode.trim(),
+        orderTotal: totalBeforeDiscount,
+      });
+      
+      const data = await response.json();
+      
+      if (data.success && data.coupon && onCouponApply) {
+        onCouponApply(data.coupon, parseFloat(data.discount));
+        setCouponCode("");
+      } else {
+        setCouponError(data.error || "Invalid coupon code");
+      }
+    } catch (error: unknown) {
+      if (error instanceof Response) {
+        try {
+          const errorData = await error.json();
+          setCouponError(errorData?.error || "Failed to validate coupon");
+        } catch {
+          setCouponError("Failed to validate coupon");
+        }
+      } else if (error instanceof Error) {
+        setCouponError(error.message || "Failed to validate coupon");
+      } else {
+        setCouponError("Failed to validate coupon");
+      }
+    } finally {
+      setIsValidating(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    if (onCouponRemove) {
+      onCouponRemove();
+    }
+  };
 
   return (
     <Card className="sticky top-20" data-testid="card-quote-calculator">
@@ -107,6 +180,23 @@ export default function QuoteCalculator({
             </span>
             <span>{shippingCost === 0 ? 'Free' : `+$${shippingCost.toFixed(2)}`}</span>
           </div>
+          {appliedCoupon && couponDiscount > 0 && (
+            <div className="flex justify-between text-green-600 dark:text-green-400">
+              <span className="flex items-center gap-1">
+                <Tag className="h-3 w-3" />
+                {appliedCoupon.code}
+                <button
+                  type="button"
+                  onClick={handleRemoveCoupon}
+                  className="ml-1 p-0.5 rounded hover:bg-muted"
+                  data-testid="button-remove-coupon"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+              <span>-${couponDiscount.toFixed(2)}</span>
+            </div>
+          )}
         </div>
 
         <Separator />
@@ -116,6 +206,12 @@ export default function QuoteCalculator({
             <span>Estimated Total</span>
             <span data-testid="text-quote-total">${grandTotal.toFixed(2)}</span>
           </div>
+          {couponDiscount > 0 && (
+            <div className="flex justify-between text-xs text-green-600 dark:text-green-400">
+              <span>You save</span>
+              <span data-testid="text-quote-savings">${couponDiscount.toFixed(2)}</span>
+            </div>
+          )}
           <div className="flex justify-between text-sm text-muted-foreground">
             <span>Per unit</span>
             <span data-testid="text-quote-per-unit">${grandPricePerPiece.toFixed(2)}</span>
@@ -125,6 +221,41 @@ export default function QuoteCalculator({
         {quantity < 12 && (
           <div className="bg-amber-500/10 border border-amber-500/20 rounded-md p-3 text-xs text-amber-700 dark:text-amber-400">
             Minimum order is 12 units for wholesale pricing.
+          </div>
+        )}
+
+        {onCouponApply && !appliedCoupon && hasSelection && (
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <Input
+                placeholder="Coupon code"
+                value={couponCode}
+                onChange={(e) => {
+                  setCouponCode(e.target.value.toUpperCase());
+                  setCouponError(null);
+                }}
+                onKeyDown={(e) => e.key === "Enter" && handleValidateCoupon()}
+                className="font-mono uppercase text-sm"
+                data-testid="input-coupon-code"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                onClick={handleValidateCoupon}
+                disabled={isValidating || !couponCode.trim()}
+                data-testid="button-apply-coupon"
+              >
+                {isValidating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Check className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+            {couponError && (
+              <p className="text-xs text-destructive">{couponError}</p>
+            )}
           </div>
         )}
 

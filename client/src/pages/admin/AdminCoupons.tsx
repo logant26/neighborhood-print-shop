@@ -70,14 +70,20 @@ export default function AdminCoupons() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (couponData: Partial<CouponFormData>) => {
-      const response = await apiRequest("POST", "/api/admin/coupons", {
-        ...couponData,
-        discountValue: parseFloat(couponData.discountValue || "0"),
+    mutationFn: async (couponData: CouponFormData) => {
+      const payload = {
+        code: couponData.code,
+        description: couponData.description || null,
+        discountType: couponData.discountType,
+        discountValue: couponData.discountValue ? parseFloat(couponData.discountValue) : 0,
         minOrderAmount: couponData.minOrderAmount ? parseFloat(couponData.minOrderAmount) : null,
         maxDiscountAmount: couponData.maxDiscountAmount ? parseFloat(couponData.maxDiscountAmount) : null,
-        usageLimit: couponData.usageLimit ? parseInt(couponData.usageLimit) : null,
-      });
+        usageLimit: couponData.usageLimit ? parseInt(couponData.usageLimit, 10) : null,
+        isActive: couponData.isActive,
+        startsAt: couponData.startsAt || null,
+        expiresAt: couponData.expiresAt || null,
+      };
+      const response = await apiRequest("POST", "/api/admin/coupons", payload);
       return response.json();
     },
     onSuccess: () => {
@@ -86,20 +92,27 @@ export default function AdminCoupons() {
       setDialogOpen(false);
       setFormData(emptyCouponForm);
     },
-    onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to create coupon", variant: "destructive" });
+    onError: (error: unknown) => {
+      const message = error instanceof Error ? error.message : "Failed to create coupon";
+      toast({ title: "Error", description: message, variant: "destructive" });
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<CouponFormData> }) => {
-      const response = await apiRequest("PATCH", `/api/admin/coupons/${id}`, {
-        ...data,
-        discountValue: data.discountValue ? parseFloat(data.discountValue) : undefined,
+    mutationFn: async ({ id, data }: { id: string; data: CouponFormData }) => {
+      const payload = {
+        code: data.code,
+        description: data.description || null,
+        discountType: data.discountType,
+        discountValue: data.discountValue ? parseFloat(data.discountValue) : 0,
         minOrderAmount: data.minOrderAmount ? parseFloat(data.minOrderAmount) : null,
         maxDiscountAmount: data.maxDiscountAmount ? parseFloat(data.maxDiscountAmount) : null,
-        usageLimit: data.usageLimit ? parseInt(data.usageLimit) : null,
-      });
+        usageLimit: data.usageLimit ? parseInt(data.usageLimit, 10) : null,
+        isActive: data.isActive,
+        startsAt: data.startsAt || null,
+        expiresAt: data.expiresAt || null,
+      };
+      const response = await apiRequest("PATCH", `/api/admin/coupons/${id}`, payload);
       return response.json();
     },
     onSuccess: () => {

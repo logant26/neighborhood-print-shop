@@ -67,6 +67,13 @@ Preferred communication style: Simple, everyday language.
 ## Recent Changes
 
 ### January 9, 2026
+- Added coupon/discount code system:
+  - Database table `coupons` supporting percentage and fixed amount discounts
+  - Fields: code (unique, uppercase), discountType, discountValue, minOrderAmount, maxDiscountAmount, usageLimit, usageCount, isActive, startsAt, expiresAt
+  - Admin UI at `/admin/coupons` for managing coupon codes (create, edit, delete, toggle active)
+  - Coupon validation API at POST `/api/coupons/validate` (checks validity, calculates discount)
+  - Integration in wholesale checkout QuoteCalculator with code input field
+  - Discount display in price breakdown with "You save" summary
 - Added admin pricing configuration system:
   - Database table `pricingConfig` for storing markup rates, overhead fees, and quantity discounts
   - Admin UI at `/admin/pricing` for managing pricing parameters

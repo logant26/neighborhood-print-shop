@@ -35,6 +35,14 @@ interface OrderData {
   shippingMethod?: ShippingMethod;
 }
 
+interface CouponInfo {
+  id: string;
+  code: string;
+  description: string | null;
+  discountType: "percentage" | "fixed";
+  discountValue: string;
+}
+
 export default function Wholesale() {
   const { toast } = useToast();
   const [showContactDialog, setShowContactDialog] = useState(false);
@@ -66,6 +74,8 @@ export default function Wholesale() {
     isComplete: false,
     shippingMethod: 'standard',
   });
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponInfo | null>(null);
+  const [couponDiscount, setCouponDiscount] = useState(0);
 
   const submitQuoteMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -122,6 +132,22 @@ export default function Wholesale() {
       confirmPassword: "",
     });
     setCreateAccount(false);
+    setAppliedCoupon(null);
+    setCouponDiscount(0);
+  };
+
+  const handleCouponApply = (coupon: CouponInfo, discount: number) => {
+    setAppliedCoupon(coupon);
+    setCouponDiscount(discount);
+    toast({
+      title: "Coupon Applied",
+      description: `Discount of $${discount.toFixed(2)} applied!`,
+    });
+  };
+
+  const handleCouponRemove = () => {
+    setAppliedCoupon(null);
+    setCouponDiscount(0);
   };
 
   const handleRequestQuote = () => {
@@ -298,6 +324,10 @@ export default function Wholesale() {
                 shippingMethod={quoteData.shippingMethod}
                 onRequestQuote={handleRequestQuote}
                 onPayNow={isOrderReady ? handlePayNow : undefined}
+                appliedCoupon={appliedCoupon}
+                couponDiscount={couponDiscount}
+                onCouponApply={handleCouponApply}
+                onCouponRemove={handleCouponRemove}
               />
             </div>
           </div>
