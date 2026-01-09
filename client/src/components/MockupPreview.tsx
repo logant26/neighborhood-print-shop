@@ -587,12 +587,11 @@ export function MockupPreview({
           if (colorVariant.backImage) return { url: colorVariant.backImage, shouldMirror: false };
           break;
         case 'left':
+          // sideImage already includes directSideImage as fallback from OrderBuilder
           if (colorVariant.sideImage) return { url: colorVariant.sideImage, shouldMirror: false };
-          if (colorVariant.directSideImage) return { url: colorVariant.directSideImage, shouldMirror: false };
           break;
         case 'right':
-          // For right sleeve, S&S only provides left-side photos - always mirror them
-          if (colorVariant.directSideImage) return { url: colorVariant.directSideImage, shouldMirror: true };
+          // For right sleeve, mirror the left sleeve image (S&S only provides left-side photos)
           if (colorVariant.sideImage) return { url: colorVariant.sideImage, shouldMirror: true };
           break;
         case 'front':

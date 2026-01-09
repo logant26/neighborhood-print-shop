@@ -1180,14 +1180,20 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               p.colorName.toLowerCase() === colorOption.colorName.toLowerCase()
             );
           }
+          // Handle empty strings from S&S API as undefined
+          const backImg = ssProduct?.colorBackImage && ssProduct.colorBackImage.trim() !== '' ? ssProduct.colorBackImage : undefined;
+          const sideImg = ssProduct?.colorSideImage && ssProduct.colorSideImage.trim() !== '' ? ssProduct.colorSideImage : undefined;
+          const directSideImg = ssProduct?.colorDirectSideImage && ssProduct.colorDirectSideImage.trim() !== '' ? ssProduct.colorDirectSideImage : undefined;
+          const frontImg = ssProduct?.colorFrontImage && ssProduct.colorFrontImage.trim() !== '' ? ssProduct.colorFrontImage : undefined;
+          
           return {
             colorName: colorOption.colorName,
             colorHex: variant?.colorHexCode || undefined,
-            imageUrl: variant?.imageUrl || ssProduct?.colorFrontImage || undefined,
-            frontImage: ssProduct?.colorFrontImage || variant?.imageUrl || undefined,
-            backImage: ssProduct?.colorBackImage || undefined,
-            sideImage: ssProduct?.colorSideImage || undefined,
-            directSideImage: ssProduct?.colorDirectSideImage || undefined,
+            imageUrl: variant?.imageUrl || frontImg || undefined,
+            frontImage: frontImg || variant?.imageUrl || undefined,
+            backImage: backImg,
+            sideImage: sideImg || directSideImg, // Use directSideImage as fallback for sideImage
+            directSideImage: directSideImg,
           };
         });
         
