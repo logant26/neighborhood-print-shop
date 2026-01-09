@@ -591,8 +591,8 @@ export function MockupPreview({
           if (colorVariant.directSideImage) return { url: colorVariant.directSideImage, shouldMirror: false };
           break;
         case 'right':
-          // For right sleeve, prefer directSideImage, otherwise mirror the left sleeve image
-          if (colorVariant.directSideImage) return { url: colorVariant.directSideImage, shouldMirror: false };
+          // For right sleeve, S&S only provides left-side photos - always mirror them
+          if (colorVariant.directSideImage) return { url: colorVariant.directSideImage, shouldMirror: true };
           if (colorVariant.sideImage) return { url: colorVariant.sideImage, shouldMirror: true };
           break;
         case 'front':
