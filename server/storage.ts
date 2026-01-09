@@ -25,6 +25,8 @@ import {
   type InsertBlogPost,
   type PricingConfig,
   type InsertPricingConfig,
+  type Coupon,
+  type InsertCoupon,
   retailProducts,
   wholesaleOrders,
   customStores,
@@ -39,6 +41,7 @@ import {
   supplierVariants,
   blogPosts,
   pricingConfig,
+  coupons,
 } from "@shared/schema";
 import { users, type User } from "@shared/models/auth";
 import { db } from "./db";
@@ -130,6 +133,15 @@ export interface IStorage {
   getPricingConfig(key: string): Promise<PricingConfig | undefined>;
   upsertPricingConfig(config: InsertPricingConfig): Promise<PricingConfig>;
   deletePricingConfig(key: string): Promise<boolean>;
+
+  // Coupons
+  getCoupons(): Promise<Coupon[]>;
+  getCoupon(id: string): Promise<Coupon | undefined>;
+  getCouponByCode(code: string): Promise<Coupon | undefined>;
+  createCoupon(coupon: InsertCoupon): Promise<Coupon>;
+  updateCoupon(id: string, updates: Partial<InsertCoupon>): Promise<Coupon | undefined>;
+  deleteCoupon(id: string): Promise<boolean>;
+  incrementCouponUsage(id: string): Promise<Coupon | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -582,6 +594,57 @@ export class DatabaseStorage implements IStorage {
   async deletePricingConfig(key: string): Promise<boolean> {
     await db.delete(pricingConfig).where(eq(pricingConfig.key, key));
     return true;
+  }
+
+  // Coupons
+  async getCoupons(): Promise<Coupon[]> {
+    return db.select().from(coupons).orderBy(desc(coupons.createdAt));
+  }
+
+  async getCoupon(id: string): Promise<Coupon | undefined> {
+    const [coupon] = await db.select().from(coupons).where(eq(coupons.id, id));
+    return coupon;
+  }
+
+  async getCouponByCode(code: string): Promise<Coupon | undefined> {
+    const [coupon] = await db.select().from(coupons).where(eq(coupons.code, code.toUpperCase()));
+    return coupon;
+  }
+
+  async createCoupon(coupon: InsertCoupon): Promise<Coupon> {
+    const [created] = await db.insert(coupons).values({
+      ...coupon,
+      code: coupon.code.toUpperCase(),
+    }).returning();
+    return created;
+  }
+
+  async updateCoupon(id: string, updates: Partial<InsertCoupon>): Promise<Coupon | undefined> {
+    const updateData: any = { ...updates, updatedAt: new Date() };
+    if (updates.code) {
+      updateData.code = updates.code.toUpperCase();
+    }
+    const [updated] = await db.update(coupons)
+      .set(updateData)
+      .where(eq(coupons.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCoupon(id: string): Promise<boolean> {
+    await db.delete(coupons).where(eq(coupons.id, id));
+    return true;
+  }
+
+  async incrementCouponUsage(id: string): Promise<Coupon | undefined> {
+    const [updated] = await db.update(coupons)
+      .set({ 
+        usageCount: sql`${coupons.usageCount} + 1`,
+        updatedAt: new Date() 
+      })
+      .where(eq(coupons.id, id))
+      .returning();
+    return updated;
   }
 }
 
