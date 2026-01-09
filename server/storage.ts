@@ -52,6 +52,7 @@ export interface IStorage {
   deleteRetailProduct(id: string): Promise<boolean>;
   
   getWholesaleOrders(): Promise<WholesaleOrder[]>;
+  getWholesaleOrdersByEmail(email: string): Promise<WholesaleOrder[]>;
   getWholesaleOrder(id: string): Promise<WholesaleOrder | undefined>;
   getWholesaleOrderByNumber(orderNumber: string): Promise<WholesaleOrder | undefined>;
   createWholesaleOrder(order: InsertWholesaleOrder): Promise<WholesaleOrder>;
@@ -161,6 +162,10 @@ export class DatabaseStorage implements IStorage {
 
   async getWholesaleOrders(): Promise<WholesaleOrder[]> {
     return db.select().from(wholesaleOrders);
+  }
+
+  async getWholesaleOrdersByEmail(email: string): Promise<WholesaleOrder[]> {
+    return db.select().from(wholesaleOrders).where(eq(wholesaleOrders.contactEmail, email)).orderBy(desc(wholesaleOrders.createdAt));
   }
 
   async getWholesaleOrder(id: string): Promise<WholesaleOrder | undefined> {

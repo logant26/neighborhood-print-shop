@@ -17,6 +17,8 @@ import OrderTracking from "@/pages/order-tracking";
 import OrderConfirmation from "@/pages/order-confirmation";
 import Blog from "@/pages/blog";
 import BlogPost from "@/pages/blog-post";
+import AuthPage from "@/pages/auth";
+import Dashboard from "@/pages/dashboard";
 import NotFound from "@/pages/not-found";
 import AdminLayout from "@/pages/admin/AdminLayout";
 import SupportBubble from "@/components/SupportBubble";
@@ -39,6 +41,8 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
       <Route path="/order-confirmation/:orderNumber" component={OrderConfirmation} />
       <Route path="/blog" component={Blog} />
       <Route path="/blog/:slug" component={BlogPost} />
+      <Route path="/auth" component={AuthPage} />
+      <Route path="/dashboard" component={Dashboard} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -91,7 +95,6 @@ function App() {
           <div className="min-h-screen bg-background">
             <Navbar
               cartItemCount={cartItems.reduce((sum, item) => sum + item.quantity, 0)}
-              isAuthenticated={false}
               onCartClick={() => setCartOpen(true)}
             />
             <Router onAddToCart={handleAddToCart} />

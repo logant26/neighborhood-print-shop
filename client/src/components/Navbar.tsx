@@ -5,15 +5,16 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Menu, ShoppingCart, User, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/lib/theme";
+import { useAuth } from "@/hooks/use-auth";
 import logoImage from "@assets/Untitled-18_1765993529377.png";
 
 interface NavbarProps {
   cartItemCount?: number;
-  isAuthenticated?: boolean;
   onCartClick?: () => void;
 }
 
-export default function Navbar({ cartItemCount = 0, isAuthenticated = false, onCartClick }: NavbarProps) {
+export default function Navbar({ cartItemCount = 0, onCartClick }: NavbarProps) {
+  const { isAuthenticated } = useAuth();
   const [location] = useLocation();
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -82,12 +83,14 @@ export default function Navbar({ cartItemCount = 0, isAuthenticated = false, onC
             </Button>
 
             {isAuthenticated ? (
-              <Button size="icon" variant="ghost" data-testid="button-account">
-                <User className="h-4 w-4" />
-              </Button>
+              <Link href="/dashboard">
+                <Button size="icon" variant="ghost" data-testid="button-account">
+                  <User className="h-4 w-4" />
+                </Button>
+              </Link>
             ) : (
               <Button size="sm" variant="default" asChild data-testid="button-login">
-                <a href="/api/login">Sign In</a>
+                <a href="/auth">Sign In</a>
               </Button>
             )}
 

@@ -1,3 +1,2 @@
-export { setupAuth, isAuthenticated, getSession } from "./replitAuth";
+export { setupLocalAuth as setupAuth, isAuthenticated, requireAdmin, registerLocalAuthRoutes as registerAuthRoutes, getSession } from "./localAuth";
 export { authStorage, type IAuthStorage } from "./storage";
-export { registerAuthRoutes } from "./routes";

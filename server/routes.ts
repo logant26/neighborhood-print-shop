@@ -6,20 +6,18 @@ import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
-// Admin middleware
+// Admin middleware - works with local auth
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated || !req.isAuthenticated()) {
     return res.status(401).json({ success: false, error: "Not authenticated" });
   }
   
   const user = req.user as any;
-  const userId = user?.claims?.sub || user?.id;
-  if (!userId) {
+  if (!user?.id) {
     return res.status(401).json({ success: false, error: "User not found" });
   }
 
-  const dbUser = await storage.getUser(userId);
-  if (!dbUser?.isAdmin) {
+  if (!user.isAdmin) {
     return res.status(403).json({ success: false, error: "Admin access required" });
   }
 
@@ -132,6 +130,19 @@ export async function registerRoutes(
   app.get("/api/wholesale/orders", async (req, res) => {
     try {
       const orders = await storage.getWholesaleOrders();
+      res.json({ success: true, orders });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch orders" });
+    }
+  });
+
+  app.get("/api/my-orders", async (req, res) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ success: false, error: "Please sign in to view your orders" });
+      }
+      const user = req.user as any;
+      const orders = await storage.getWholesaleOrdersByEmail(user.email);
       res.json({ success: true, orders });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to fetch orders" });

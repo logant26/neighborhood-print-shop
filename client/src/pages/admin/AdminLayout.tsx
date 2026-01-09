@@ -158,7 +158,7 @@ function BecomeAdminScreen({ isAuthenticated }: { isAuthenticated: boolean }) {
         <div className="text-center">
           <h1 className="text-2xl font-semibold text-foreground">Access Denied</h1>
           <p className="mt-2 text-muted-foreground">Please log in to access the admin dashboard.</p>
-          <a href="/api/login" className="mt-4 inline-block" data-testid="link-login">
+          <a href="/auth" className="mt-4 inline-block" data-testid="link-login">
             <Button>Sign In</Button>
           </a>
         </div>

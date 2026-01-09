@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, CreditCard, FileText } from "lucide-react";
+import { Loader2, CreditCard, FileText, UserPlus } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { PrintMethod, ShippingMethod } from "@shared/pricing";
 
 interface OrderData {
@@ -44,6 +45,12 @@ export default function Wholesale() {
     phone: "",
     organization: "",
     notes: "",
+  });
+  const [createAccount, setCreateAccount] = useState(false);
+  const [accountForm, setAccountForm] = useState({
+    username: "",
+    password: "",
+    confirmPassword: "",
   });
   const [quoteData, setQuoteData] = useState<OrderData>({
     garment: "Select a garment",
@@ -109,6 +116,12 @@ export default function Wholesale() {
       organization: "",
       notes: "",
     });
+    setAccountForm({
+      username: "",
+      password: "",
+      confirmPassword: "",
+    });
+    setCreateAccount(false);
   };
 
   const handleRequestQuote = () => {
@@ -137,8 +150,70 @@ export default function Wholesale() {
     setShowContactDialog(true);
   };
 
-  const handleSubmitContact = (e: React.FormEvent) => {
+  const handleSubmitContact = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (createAccount) {
+      if (!accountForm.username || !accountForm.password) {
+        toast({
+          title: "Missing account details",
+          description: "Please enter a username and password.",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (accountForm.password !== accountForm.confirmPassword) {
+        toast({
+          title: "Passwords don't match",
+          description: "Please make sure your passwords match.",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (accountForm.password.length < 6) {
+        toast({
+          title: "Password too short",
+          description: "Password must be at least 6 characters.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      try {
+        const registerResponse = await fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: accountForm.username,
+            email: contactForm.email,
+            password: accountForm.password,
+            firstName: contactForm.name.split(' ')[0],
+            lastName: contactForm.name.split(' ').slice(1).join(' '),
+            phone: contactForm.phone,
+          }),
+          credentials: "include",
+        });
+        const registerResult = await registerResponse.json();
+        if (!registerResult.success) {
+          toast({
+            title: "Account creation failed",
+            description: registerResult.message || "Could not create account",
+            variant: "destructive",
+          });
+          return;
+        }
+        toast({
+          title: "Account created!",
+          description: "You can now track your orders and manage artwork.",
+        });
+      } catch (error) {
+        toast({
+          title: "Account creation failed",
+          description: "Could not create account. Proceeding as guest.",
+          variant: "destructive",
+        });
+      }
+    }
     
     const printLocations = quoteData.locations.length > 0 
       ? quoteData.locations.map(loc => ({
@@ -303,6 +378,62 @@ export default function Wholesale() {
                 data-testid="input-contact-notes"
               />
             </div>
+
+            <div className="border-t pt-4">
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="create-account" 
+                  checked={createAccount}
+                  onCheckedChange={(checked) => setCreateAccount(checked as boolean)}
+                  data-testid="checkbox-create-account"
+                />
+                <Label htmlFor="create-account" className="text-sm font-normal cursor-pointer">
+                  Create an account to track orders and manage artwork
+                </Label>
+              </div>
+
+              {createAccount && (
+                <div className="mt-4 space-y-3 p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
+                    <UserPlus className="h-4 w-4" />
+                    Account Details
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="username">Username *</Label>
+                    <Input
+                      id="username"
+                      value={accountForm.username}
+                      onChange={(e) => setAccountForm({ ...accountForm, username: e.target.value })}
+                      placeholder="Choose a username"
+                      data-testid="input-account-username"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="password">Password *</Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={accountForm.password}
+                      onChange={(e) => setAccountForm({ ...accountForm, password: e.target.value })}
+                      placeholder="At least 6 characters"
+                      data-testid="input-account-password"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="confirm-password">Confirm Password *</Label>
+                    <Input
+                      id="confirm-password"
+                      type="password"
+                      value={accountForm.confirmPassword}
+                      onChange={(e) => setAccountForm({ ...accountForm, confirmPassword: e.target.value })}
+                      placeholder="Confirm your password"
+                      data-testid="input-account-confirm-password"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="flex gap-3 pt-2">
               <Button
                 type="button"
