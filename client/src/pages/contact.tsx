@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Footer from "@/components/Footer";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, Phone, MapPin, Clock, Send } from "lucide-react";
+import { Mail, Phone, Send } from "lucide-react";
 
 export default function Contact() {
   const { toast } = useToast();
@@ -30,9 +30,7 @@ export default function Contact() {
 
   const contactInfo = [
     { icon: Mail, label: "Email", value: "support@neighborhoodclt.com" },
-    { icon: Phone, label: "Phone", value: "(555) 123-4567" },
-    { icon: MapPin, label: "Address", value: "123 Print Street, Your Neighborhood, ST 12345" },
-    { icon: Clock, label: "Hours", value: "Mon-Fri 9AM-6PM EST" },
+    { icon: Phone, label: "Phone", value: "(704) 286-6505" },
   ];
 
   return (
@@ -65,9 +63,6 @@ export default function Contact() {
                 ))}
               </div>
 
-              <div className="bg-muted/50 rounded-xl aspect-video flex items-center justify-center">
-                <span className="text-muted-foreground">Map Location</span>
-              </div>
             </div>
 
             <Card data-testid="card-contact-form">
