@@ -789,15 +789,40 @@ export async function registerRoutes(
   });
 
   // Get products by category for wholesale (public, approved only)
+  // Auto-syncs starter catalog if database is empty
   app.get("/api/catalog/products", async (req, res) => {
     try {
       const { categoryId } = req.query;
-      const products = await storage.getSupplierProducts({
+      let products = await storage.getSupplierProducts({
         categoryId: categoryId as string | undefined,
         approvedForWholesale: true,
       });
+      
+      // Auto-sync starter catalog if no approved products exist (first request in production)
+      if (products.length === 0) {
+        const allProducts = await storage.getSupplierProducts({});
+        if (allProducts.length === 0) {
+          console.log('No products in database, syncing starter catalog...');
+          const { syncSSCatalog } = await import('./ssActivewear');
+          await syncSSCatalog({ limit: 50, popularOnly: true });
+          
+          // Auto-approve all synced products for wholesale
+          const syncedProducts = await storage.getSupplierProducts({});
+          for (const product of syncedProducts) {
+            await storage.updateSupplierProduct(product.id, { isApprovedForWholesale: true });
+          }
+          
+          // Re-fetch with approval filter
+          products = await storage.getSupplierProducts({
+            categoryId: categoryId as string | undefined,
+            approvedForWholesale: true,
+          });
+        }
+      }
+      
       res.json({ success: true, products });
     } catch (error) {
+      console.error('Failed to fetch products:', error);
       res.status(500).json({ success: false, error: "Failed to fetch products" });
     }
   });
