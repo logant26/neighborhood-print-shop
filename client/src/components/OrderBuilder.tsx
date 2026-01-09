@@ -1394,16 +1394,17 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                     const defaultSettings = getDefaultLocationSetting(locationId);
                     const settings = locationSettings[locationId] || defaultSettings;
                     
-                    // Use the same scale calculation as MockupPreview for consistency
-                    // MockupPreview uses containerWidth=300 and GARMENT_WIDTH_INCHES=20
-                    // Thumbnail container is roughly 150px, so scale factor is 0.5
+                    // Convert artwork dimensions to percentages of garment width for proper scaling
+                    // This matches MockupPreview's calculation: widthPx = artworkWidth * (containerWidth / GARMENT_WIDTH_INCHES)
+                    // As percentage: widthPercent = (artworkWidth / GARMENT_WIDTH_INCHES) * 100
                     const GARMENT_WIDTH_INCHES = 20;
-                    const mockupContainerWidth = 300; // Same as MockupPreview default
-                    const thumbnailContainerWidth = 150; // Approximate thumbnail size
-                    const thumbnailScale = thumbnailContainerWidth / mockupContainerWidth;
-                    const inchesToPixels = thumbnailContainerWidth / GARMENT_WIDTH_INCHES;
-                    const widthPx = settings.artworkWidth * inchesToPixels;
-                    const heightPx = settings.artworkHeight * inchesToPixels;
+                    const widthPercent = (settings.artworkWidth / GARMENT_WIDTH_INCHES) * 100;
+                    const heightPercent = (settings.artworkHeight / GARMENT_WIDTH_INCHES) * 100;
+                    
+                    // Scale offset from MockupPreview's 300px container to percentage
+                    const mockupContainerWidth = 300;
+                    const offsetXPercent = (artworkState.offsetX / mockupContainerWidth) * 100;
+                    const offsetYPercent = (artworkState.offsetY / mockupContainerWidth) * 100;
                     
                     return (
                       <div key={locationId} className="relative bg-muted/30 rounded-lg p-2 border border-border" data-testid={`mockup-preview-${locationId}`}>
@@ -1421,11 +1422,11 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                               alt={design.fileName}
                               className="absolute object-contain pointer-events-none"
                               style={{
-                                left: `calc(${locationPos.x}% + ${artworkState.offsetX * thumbnailScale}px)`,
-                                top: `calc(${locationPos.y}% + ${artworkState.offsetY * thumbnailScale}px)`,
+                                left: `calc(${locationPos.x}% + ${offsetXPercent}%)`,
+                                top: `calc(${locationPos.y}% + ${offsetYPercent}%)`,
                                 transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
-                                width: `${widthPx}px`,
-                                height: `${heightPx}px`,
+                                width: `${widthPercent}%`,
+                                height: `${heightPercent}%`,
                               }}
                             />
                           )}
