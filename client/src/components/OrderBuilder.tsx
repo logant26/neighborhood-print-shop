@@ -253,12 +253,12 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   }
   
   const { data: ssProductImages } = useQuery<{ success: boolean; products: SSProductData[] }>({
-    queryKey: ["/api/ss-activewear/products", selectedProduct?.styleNumber],
+    queryKey: ["/api/ss-activewear/products", selectedProduct?.supplierStyleId],
     queryFn: async () => {
-      const response = await fetch(`/api/ss-activewear/products/${selectedProduct?.styleNumber}`);
+      const response = await fetch(`/api/ss-activewear/products/${selectedProduct?.supplierStyleId}`);
       return response.json();
     },
-    enabled: !!selectedProduct?.styleNumber,
+    enabled: !!selectedProduct?.supplierStyleId,
   });
   
   const ssProducts = ssProductImages?.products || [];
