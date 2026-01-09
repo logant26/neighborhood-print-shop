@@ -1390,11 +1390,37 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                     const assignedDesignId = designAssignments[locationId];
                     const design = assignedDesignId ? designs.find(d => d.id === assignedDesignId) : null;
                     const locationLabel = printLocations.find(l => l.id === locationId)?.label || locationId;
-                    const productImg = variants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl;
-                    const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
+                    const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50, view: 'front' };
                     const artworkState = artworkStates[locationId] || { rotation: 0, offsetX: 0, offsetY: 0 };
                     const defaultSettings = getDefaultLocationSetting(locationId);
                     const settings = locationSettings[locationId] || defaultSettings;
+                    
+                    // Get view-specific image from S&S API based on location
+                    const colorVariant = colorVariantsForMockup.find(v => v.colorName === selectedColor);
+                    const view = (LOCATION_POSITIONS[locationId] as { view: string })?.view || 'front';
+                    let productImg: string | undefined;
+                    
+                    if (view === 'front') {
+                      productImg = colorVariant?.frontImage || colorVariant?.imageUrl;
+                    } else if (view === 'back') {
+                      productImg = colorVariant?.backImage || colorVariant?.frontImage || colorVariant?.imageUrl;
+                    } else if (view === 'left' || view === 'right') {
+                      // Use side image for sleeve locations
+                      productImg = colorVariant?.sideImage || colorVariant?.frontImage || colorVariant?.imageUrl;
+                    } else {
+                      productImg = colorVariant?.imageUrl;
+                    }
+                    
+                    // Fallback to variants or selectedProduct
+                    if (!productImg) {
+                      productImg = variants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl || undefined;
+                    }
+                    
+                    // Display label - combine left/right sleeve to just "Sleeve" since API often has single side image
+                    let displayLabel = locationLabel;
+                    if (locationId === 'left-sleeve' || locationId === 'right-sleeve') {
+                      displayLabel = colorVariant?.sideImage ? locationLabel : 'Sleeve';
+                    }
                     
                     // Convert artwork dimensions to percentages of garment width for proper scaling
                     // This matches MockupPreview's calculation: widthPx = artworkWidth * (containerWidth / GARMENT_WIDTH_INCHES)
@@ -1405,16 +1431,18 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                     
                     // Scale offset from actual MockupPreview container to percentage
                     // mockupContainerWidth is tracked dynamically from step 5's MockupPreview
+                    // MockupPreview uses 3:4 aspect ratio, so height = width * 4/3
+                    const mockupContainerHeight = mockupContainerWidth * (4 / 3);
                     const offsetXPercent = (artworkState.offsetX / mockupContainerWidth) * 100;
-                    const offsetYPercent = (artworkState.offsetY / mockupContainerWidth) * 100;
+                    const offsetYPercent = (artworkState.offsetY / mockupContainerHeight) * 100;
                     
                     return (
                       <div key={locationId} className="relative bg-muted/30 rounded-lg p-2 border border-border" data-testid={`mockup-preview-${locationId}`}>
-                        <div className="aspect-square relative flex items-center justify-center overflow-hidden">
+                        <div className="relative flex items-center justify-center overflow-hidden" style={{ aspectRatio: '3/4' }}>
                           {productImg && (
                             <img
                               src={productImg.startsWith('http') ? productImg : `https://www.ssactivewear.com/${productImg}`}
-                              alt={locationLabel}
+                              alt={displayLabel}
                               className="w-full h-full object-contain"
                             />
                           )}
@@ -1434,7 +1462,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                           )}
                         </div>
                         <div className="text-center mt-1">
-                          <Badge variant="secondary" className="text-[10px]">{locationLabel}</Badge>
+                          <Badge variant="secondary" className="text-[10px]">{displayLabel}</Badge>
                         </div>
                       </div>
                     );
