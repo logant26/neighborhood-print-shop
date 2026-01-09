@@ -129,27 +129,42 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  await initStripe();
-  await setupAuth(app);
-  registerAuthRoutes(app);
-  await registerRoutes(httpServer, app);
+  const port = parseInt(process.env.PORT || "5000", 10);
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
-
-    res.status(status).json({ message });
-    throw err;
+  // Health check endpoint - responds immediately for deployment verification
+  app.get('/health', (_req, res) => {
+    res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
   });
 
-  if (process.env.NODE_ENV === "production") {
-    serveStatic(app);
-  } else {
-    const { setupVite } = await import("./vite");
-    await setupVite(httpServer, app);
+  try {
+    // Setup auth first (required for routes)
+    await setupAuth(app);
+    registerAuthRoutes(app);
+    
+    // Register API routes
+    await registerRoutes(httpServer, app);
+
+    // Setup static file serving or Vite dev server
+    if (process.env.NODE_ENV === "production") {
+      serveStatic(app);
+    } else {
+      const { setupVite } = await import("./vite");
+      await setupVite(httpServer, app);
+    }
+
+    // Error handler middleware (must be registered AFTER routes)
+    app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+      const status = err.status || err.statusCode || 500;
+      const message = err.message || "Internal Server Error";
+      res.status(status).json({ message });
+      console.error(`Error: ${message}`, err);
+    });
+  } catch (error) {
+    console.error('Failed to initialize routes:', error);
+    // Don't exit - let health check work for debugging
   }
 
-  const port = parseInt(process.env.PORT || "5000", 10);
+  // Start listening BEFORE initializing Stripe (non-blocking)
   httpServer.listen(
     {
       port,
@@ -158,6 +173,11 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      
+      // Initialize Stripe asynchronously after server is running
+      initStripe().catch(err => {
+        console.error('Stripe initialization failed (non-blocking):', err);
+      });
     },
   );
 })();
