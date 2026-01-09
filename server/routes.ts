@@ -770,10 +770,18 @@ export async function registerRoutes(
 
   // ============ CATALOG ROUTES ============
 
-  // Get product categories (public)
+  // Get product categories (public) - auto-initializes if empty
   app.get("/api/catalog/categories", async (req, res) => {
     try {
-      const categories = await storage.getProductCategories();
+      let categories = await storage.getProductCategories();
+      
+      // Auto-initialize categories if database is empty (first request in production)
+      if (categories.length === 0) {
+        const { initializeCategories } = await import('./ssActivewear');
+        await initializeCategories();
+        categories = await storage.getProductCategories();
+      }
+      
       res.json({ success: true, categories });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to fetch categories" });
