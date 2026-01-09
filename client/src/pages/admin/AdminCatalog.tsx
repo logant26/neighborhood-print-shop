@@ -157,6 +157,36 @@ export default function AdminCatalog() {
     },
   });
 
+  const setupProductionMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/admin/catalog/setup-production", {});
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({
+          title: "Production Setup Complete",
+          description: `Set up categories and curated products successfully`,
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
+      } else {
+        toast({
+          title: "Setup Issues",
+          description: data.error || "Setup completed with issues",
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Production Setup Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const updateProductMutation = useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<SupplierProduct> }) => {
       const response = await apiRequest("PATCH", `/api/admin/catalog/products/${id}`, updates);
@@ -380,6 +410,19 @@ export default function AdminCatalog() {
               <RefreshCw className="h-4 w-4" />
             )}
             Fix Categories
+          </Button>
+          <Button
+            variant="default"
+            onClick={() => setupProductionMutation.mutate()}
+            disabled={setupProductionMutation.isPending}
+            data-testid="button-setup-production"
+          >
+            {setupProductionMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Check className="h-4 w-4" />
+            )}
+            Setup Curated Products
           </Button>
         </div>
       </div>
