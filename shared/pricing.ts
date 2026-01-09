@@ -51,18 +51,20 @@ export const PRINT_LOCATION_SPECS: Record<string, {
 }> = {
   'front-center': { maxWidth: 14, maxHeight: 19, defaultWidth: 14, defaultHeight: 19, label: 'Full Front' },
   'back-center': { maxWidth: 14, maxHeight: 19, defaultWidth: 14, defaultHeight: 19, label: 'Full Back' },
-  'left-chest': { maxWidth: 4.5, maxHeight: 4.5, defaultWidth: 4, defaultHeight: 4, label: 'Left Chest' },
-  'right-chest': { maxWidth: 4.5, maxHeight: 4.5, defaultWidth: 4, defaultHeight: 4, label: 'Right Chest' },
-  'left-sleeve': { maxWidth: 3.5, maxHeight: 4, defaultWidth: 3, defaultHeight: 3.5, label: 'Left Sleeve' },
-  'right-sleeve': { maxWidth: 3.5, maxHeight: 4, defaultWidth: 3, defaultHeight: 3.5, label: 'Right Sleeve' },
+  'left-chest': { maxWidth: 5, maxHeight: 5, defaultWidth: 5, defaultHeight: 5, label: 'Left Chest' },
+  'right-chest': { maxWidth: 5, maxHeight: 5, defaultWidth: 5, defaultHeight: 5, label: 'Right Chest' },
+  'left-sleeve': { maxWidth: 5, maxHeight: 12, defaultWidth: 5, defaultHeight: 5, label: 'Left Sleeve' },
+  'right-sleeve': { maxWidth: 5, maxHeight: 12, defaultWidth: 5, defaultHeight: 5, label: 'Right Sleeve' },
 };
 
 // Common artwork size presets (width x height in inches)
 export const ARTWORK_SIZE_PRESETS = [
-  { id: 'left-chest', label: 'Left Chest (4" x 4")', width: 4, height: 4 },
+  { id: 'left-chest', label: 'Left Chest (5" x 5")', width: 5, height: 5 },
+  { id: 'right-chest', label: 'Right Chest (5" x 5")', width: 5, height: 5 },
   { id: 'standard-front', label: 'Full Front (14" x 19")', width: 14, height: 19 },
   { id: 'back-large', label: 'Full Back (14" x 19")', width: 14, height: 19 },
-  { id: 'sleeve', label: 'Sleeve (3" x 3.5")', width: 3, height: 3.5 },
+  { id: 'sleeve', label: 'Sleeve Horizontal (5" x 5")', width: 5, height: 5 },
+  { id: 'sleeve-vertical', label: 'Sleeve Vertical (5" x 12")', width: 5, height: 12 },
   { id: 'custom', label: 'Custom Size', width: 0, height: 0 },
 ];
 
