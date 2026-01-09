@@ -1391,15 +1391,19 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                     const productImg = variants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl;
                     const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
                     const artworkState = artworkStates[locationId] || { rotation: 0, offsetX: 0, offsetY: 0 };
-                    const settings = locationSettings[locationId] || { artworkWidth: 8, artworkHeight: 10 };
+                    const defaultSettings = getDefaultLocationSetting(locationId);
+                    const settings = locationSettings[locationId] || defaultSettings;
                     
-                    // Scale factor for the thumbnail (container is roughly 150px, original was ~300px)
-                    const thumbnailScale = 0.5;
-                    const garmentWidthInches = 20;
-                    const baseContainerWidth = 300;
-                    const pixelsPerInch = baseContainerWidth / garmentWidthInches;
-                    const widthPx = (settings.artworkWidth * pixelsPerInch * thumbnailScale);
-                    const heightPx = (settings.artworkHeight * pixelsPerInch * thumbnailScale);
+                    // Use the same scale calculation as MockupPreview for consistency
+                    // MockupPreview uses containerWidth=300 and GARMENT_WIDTH_INCHES=20
+                    // Thumbnail container is roughly 150px, so scale factor is 0.5
+                    const GARMENT_WIDTH_INCHES = 20;
+                    const mockupContainerWidth = 300; // Same as MockupPreview default
+                    const thumbnailContainerWidth = 150; // Approximate thumbnail size
+                    const thumbnailScale = thumbnailContainerWidth / mockupContainerWidth;
+                    const inchesToPixels = thumbnailContainerWidth / GARMENT_WIDTH_INCHES;
+                    const widthPx = settings.artworkWidth * inchesToPixels;
+                    const heightPx = settings.artworkHeight * inchesToPixels;
                     
                     return (
                       <div key={locationId} className="relative bg-muted/30 rounded-lg p-2 border border-border" data-testid={`mockup-preview-${locationId}`}>
@@ -1408,7 +1412,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                             <img
                               src={productImg.startsWith('http') ? productImg : `https://www.ssactivewear.com/${productImg}`}
                               alt={locationLabel}
-                              className="w-full h-full object-contain opacity-50"
+                              className="w-full h-full object-contain"
                             />
                           )}
                           {design?.previewUrl && (
