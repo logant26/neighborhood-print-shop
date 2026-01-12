@@ -63,6 +63,9 @@ async function performSeed(): Promise<void> {
       console.log(`[AutoSeed] SUCCESS! Added ${result.productsAdded} curated products.`);
     } else {
       console.error(`[AutoSeed] FAILED! Added ${result.productsAdded}, errors: ${result.errors.length}`);
+      result.errors.slice(0, 5).forEach((err, i) => {
+        console.error(`[AutoSeed] Error ${i + 1}: ${err}`);
+      });
     }
   } catch (error: any) {
     console.error('[AutoSeed] Error:', error.message);
@@ -129,6 +132,7 @@ async function insertFixtureProducts(): Promise<{ success: boolean; productsAdde
         imageUrl: normalizedImageUrl,
         styleNumber: item.supplierStyleId,
         supplierStyleId: item.supplierStyleId,
+        supplierId: "ss-activewear",
         categoryId: category.id,
         manualCategoryId: category.id,
         isApprovedForWholesale: true,
@@ -138,7 +142,9 @@ async function insertFixtureProducts(): Promise<{ success: boolean; productsAdde
       });
       productsAdded++;
     } catch (err: any) {
-      errors.push(`Failed to add ${item.styleName}: ${err.message}`);
+      const errMsg = `Failed to add ${item.styleName}: ${err.message}`;
+      console.error(`[AutoSeed] ${errMsg}`);
+      errors.push(errMsg);
     }
   }
   
