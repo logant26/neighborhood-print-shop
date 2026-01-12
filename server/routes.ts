@@ -1001,15 +1001,17 @@ export async function registerRoutes(
       // Filter to only show products with a category (properly curated)
       products = products.filter(p => p.categoryId != null);
       
-      // Fallback: if catalog is incomplete, trigger seeding (handles race with startup)
+      // If catalog is incomplete, trigger seeding in background (non-blocking)
       const REQUIRED_COUNT = 200;
       if (products.length < REQUIRED_COUNT) {
-        console.log(`[API] Catalog incomplete (${products.length} < ${REQUIRED_COUNT}), triggering seed...`);
-        const { autoSeedCuratedProducts } = await import("./autoSeed");
-        await autoSeedCuratedProducts();
-        // Re-fetch after seeding
-        products = await storage.getSupplierProducts({ approvedForWholesale: true });
-        products = products.filter(p => p.categoryId != null);
+        console.log(`[API] Catalog incomplete (${products.length} < ${REQUIRED_COUNT}), triggering background seed...`);
+        // Fire-and-forget: don't await, let seeding happen in background
+        import("./autoSeed").then(({ autoSeedCuratedProducts }) => {
+          autoSeedCuratedProducts().catch(err => {
+            console.error('[API] Background seeding failed:', err.message);
+          });
+        });
+        // Return current products immediately (may be empty first time)
       }
       
       // For products without basePrice, fetch max variant price as fallback

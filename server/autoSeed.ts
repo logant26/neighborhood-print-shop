@@ -2,6 +2,9 @@ import { storage } from "./storage";
 import { syncSSCatalog } from "./ssActivewear";
 import { curatedProductsFixture, type CuratedProductData } from "./curatedProductsFixture";
 
+// Guard to prevent concurrent seeding operations
+let seedingInProgress: Promise<void> | null = null;
+
 const categoryDefinitions = [
   { name: "T-Shirts", slug: "t-shirts", displayOrder: 0, icon: "Shirt" },
   { name: "Activewear", slug: "activewear", displayOrder: 1, icon: "Shirt" },
@@ -33,6 +36,23 @@ const curatedLists: { [slug: string]: string[] } = {
 const preferredBrands = ["BELLA + CANVAS", "Gildan", "Next Level", "Comfort Colors", "Hanes", "ComfortWash by Hanes", "Augusta Sportswear", "Bayside", "C2 Sport"];
 
 export async function autoSeedCuratedProducts(): Promise<void> {
+  // If seeding is already in progress, wait for it to complete
+  if (seedingInProgress) {
+    console.log('[AutoSeed] Seeding already in progress, waiting...');
+    return seedingInProgress;
+  }
+  
+  // Start seeding and store the promise
+  seedingInProgress = doAutoSeed();
+  
+  try {
+    await seedingInProgress;
+  } finally {
+    seedingInProgress = null;
+  }
+}
+
+async function doAutoSeed(): Promise<void> {
   const REQUIRED_PRODUCT_COUNT = 200; // Minimum products needed for valid catalog
   
   try {
