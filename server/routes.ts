@@ -1001,12 +1001,23 @@ export async function registerRoutes(
       // Filter to only show products with a category (properly curated)
       products = products.filter(p => p.categoryId != null);
       
-      // Auto-seed from fixture if no curated products exist (production fallback)
-      if (products.length === 0 && !categoryId) {
-        console.log('[API] No curated products found, triggering fixture seed...');
+      // Auto-seed from fixture if catalog is incomplete (production fallback)
+      // Expected: 217 curated products. If we have far fewer, force reseed.
+      const EXPECTED_CURATED_COUNT = 200; // Threshold to trigger reseed
+      if (products.length < EXPECTED_CURATED_COUNT && !categoryId) {
+        console.log(`[API] Only ${products.length} curated products found (expected ~217), triggering fixture reseed...`);
+        
+        // Clear old incorrect ss-activewear products before reseeding
+        const allProducts = await storage.getSupplierProducts({});
+        const ssProducts = allProducts.filter(p => p.source === "ss-activewear" || !p.source);
+        console.log(`[API] Clearing ${ssProducts.length} old supplier products...`);
+        for (const p of ssProducts) {
+          await storage.deleteSupplierProduct(p.id);
+        }
+        
         const { seedFromFixture } = await import("./autoSeed");
         const seedResult = await seedFromFixture();
-        console.log(`[API] Fixture seed result: added=${seedResult.productsAdded}, skipped=${seedResult.skipped}`);
+        console.log(`[API] Fixture seed result: added=${seedResult.productsAdded}, skipped=${seedResult.skipped}, errors=${seedResult.errors.length}`);
         
         // Re-fetch after seeding
         products = await storage.getSupplierProducts({ approvedForWholesale: true });
