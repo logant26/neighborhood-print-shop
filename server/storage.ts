@@ -114,6 +114,7 @@ export interface IStorage {
   createSupplierProduct(product: InsertSupplierProduct): Promise<SupplierProduct>;
   updateSupplierProduct(id: string, updates: Partial<InsertSupplierProduct>): Promise<SupplierProduct | undefined>;
   deleteSupplierProduct(id: string): Promise<boolean>;
+  deleteAllSupplierProducts(): Promise<number>;
   bulkUpdateSupplierProducts(ids: string[], updates: Partial<InsertSupplierProduct>): Promise<number>;
 
   getSupplierVariants(productId: string): Promise<SupplierVariant[]>;
@@ -511,6 +512,12 @@ export class DatabaseStorage implements IStorage {
     await db.delete(supplierVariants).where(eq(supplierVariants.productId, id));
     await db.delete(supplierProducts).where(eq(supplierProducts.id, id));
     return true;
+  }
+
+  async deleteAllSupplierProducts(): Promise<number> {
+    await db.delete(supplierVariants);
+    const result = await db.delete(supplierProducts);
+    return result.rowCount || 0;
   }
 
   async bulkUpdateSupplierProducts(ids: string[], updates: Partial<InsertSupplierProduct>): Promise<number> {
