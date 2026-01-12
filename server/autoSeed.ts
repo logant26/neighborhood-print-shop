@@ -33,105 +33,48 @@ const curatedLists: { [slug: string]: string[] } = {
 const preferredBrands = ["BELLA + CANVAS", "Gildan", "Next Level", "Comfort Colors", "Hanes", "ComfortWash by Hanes", "Augusta Sportswear", "Bayside", "C2 Sport"];
 
 export async function autoSeedCuratedProducts(): Promise<void> {
+  const REQUIRED_PRODUCT_COUNT = 200; // Minimum products needed for valid catalog
+  
   try {
+    // Check current curated products count
     const curatedProducts = await storage.getSupplierProducts({ approvedForWholesale: true });
-    const hasCategories = (await storage.getProductCategories()).length > 0;
+    const categorizedProducts = curatedProducts.filter(p => p.categoryId != null);
     
-    if (curatedProducts.length > 0 && hasCategories) {
-      console.log(`[AutoSeed] Database already has ${curatedProducts.length} curated products. Skipping seed.`);
+    console.log(`[AutoSeed] Found ${categorizedProducts.length} curated products with categories.`);
+    
+    // If we have enough properly categorized products, skip seeding
+    if (categorizedProducts.length >= REQUIRED_PRODUCT_COUNT) {
+      console.log(`[AutoSeed] Catalog complete (${categorizedProducts.length} products). Skipping seed.`);
       return;
     }
     
-    console.log('[AutoSeed] Starting automatic curated products setup...');
+    console.log(`[AutoSeed] Catalog incomplete (${categorizedProducts.length} < ${REQUIRED_PRODUCT_COUNT}). Reseeding...`);
     
-    const existingCategories = await storage.getProductCategories();
-    const existingSlugs = new Set(existingCategories.map(c => c.slug));
-    
-    for (const catDef of categoryDefinitions) {
-      if (!existingSlugs.has(catDef.slug)) {
-        await storage.createProductCategory({
-          name: catDef.name,
-          slug: catDef.slug,
-          displayOrder: catDef.displayOrder,
-          icon: catDef.icon,
-          isActive: true,
-        });
-        console.log(`[AutoSeed] Created category: ${catDef.name}`);
+    // Clear ALL existing supplier products to start fresh
+    const allProducts = await storage.getSupplierProducts({});
+    if (allProducts.length > 0) {
+      console.log(`[AutoSeed] Clearing ${allProducts.length} old products...`);
+      for (const p of allProducts) {
+        try {
+          await storage.deleteSupplierProduct(p.id);
+        } catch (e) {
+          // Ignore delete errors
+        }
       }
     }
     
-    const allProducts = await storage.getSupplierProducts();
+    // Seed from fixture (includes category creation)
+    console.log('[AutoSeed] Seeding from fixture data...');
+    const result = await seedFromFixture();
     
-    if (allProducts.length === 0) {
-      console.log('[AutoSeed] No products in database. Attempting catalog fetch from S&S Activewear...');
-      let apiSyncSucceeded = false;
-      
-      try {
-        const result = await syncSSCatalog({ skipVariants: true });
-        console.log(`[AutoSeed] Catalog sync complete: ${result.productsAdded} products added.`);
-        if (result.errors.length > 0) {
-          console.log(`[AutoSeed] Sync had ${result.errors.length} errors (non-fatal).`);
-        }
-        apiSyncSucceeded = result.productsAdded > 0;
-      } catch (syncError: any) {
-        console.error('[AutoSeed] API sync failed:', syncError.message);
-      }
-      
-      if (!apiSyncSucceeded) {
-        console.log('[AutoSeed] Using fixture data as fallback...');
-        await seedFromFixture();
-        return;
+    if (result.success) {
+      console.log(`[AutoSeed] SUCCESS! Added ${result.productsAdded} curated products.`);
+    } else {
+      console.error(`[AutoSeed] FAILED! Added ${result.productsAdded}, errors: ${result.errors.length}`);
+      if (result.errors.length > 0) {
+        console.error('[AutoSeed] First 5 errors:', result.errors.slice(0, 5));
       }
     }
-    
-    const products = await storage.getSupplierProducts();
-    const categories = await storage.getProductCategories();
-    const categoryMap = new Map(categories.map(c => [c.slug, c]));
-    
-    let totalCurated = 0;
-    
-    for (const [slug, styleNumbers] of Object.entries(curatedLists)) {
-      const category = categoryMap.get(slug);
-      if (!category) continue;
-      
-      let displayOrder = 1;
-      
-      for (const styleNumber of styleNumbers) {
-        const normalizedStyle = styleNumber.toString().toUpperCase().trim();
-        
-        // Match on styleName which contains the part number (like "3001", "5000")
-        // Note: In our DB, styleName = part number, styleNumber = S&S internal ID
-        const matches = products.filter(p => 
-          p.styleName?.toUpperCase().trim() === normalizedStyle
-        );
-        
-        if (matches.length === 0) {
-          console.log(`[AutoSeed] Style ${normalizedStyle} not found in database`);
-          continue;
-        }
-        
-        let selectedProduct = matches[0];
-        for (const brand of preferredBrands) {
-          const brandMatch = matches.find(p => p.brandName?.toLowerCase().includes(brand.toLowerCase()));
-          if (brandMatch) {
-            selectedProduct = brandMatch;
-            break;
-          }
-        }
-        
-        await storage.updateSupplierProduct(selectedProduct.id, {
-          categoryId: category.id,
-          manualCategoryId: category.id,
-          isApprovedForWholesale: true,
-          wholesaleDisplayOrder: displayOrder,
-        });
-        
-        totalCurated++;
-        displayOrder++;
-      }
-    }
-    
-    console.log(`[AutoSeed] Complete! Set up ${totalCurated} curated products across ${Object.keys(curatedLists).length} categories.`);
   } catch (error: any) {
     console.error('[AutoSeed] Error during automatic seeding:', error.message);
   }
