@@ -1223,9 +1223,10 @@ export async function registerRoutes(
       for (const styleNumber of styleNumbers) {
         const normalizedStyle = styleNumber.toString().toUpperCase().trim();
         
-        // Find matching products by styleNumber (part number like "3001"), NOT styleName
+        // Find matching products by styleName which contains the part number (like "3001")
+        // Note: In our DB, styleName = part number, styleNumber = S&S internal ID
         const matches = allProducts.filter(p => 
-          p.styleNumber?.toUpperCase().trim() === normalizedStyle
+          p.styleName?.toUpperCase().trim() === normalizedStyle
         );
         
         if (matches.length === 0) {
@@ -1454,9 +1455,10 @@ export async function registerRoutes(
         for (const styleNumber of styleNumbers) {
           const normalizedStyle = styleNumber.toString().toUpperCase().trim();
           
-          // Match on styleNumber (part number like "3001"), NOT styleName
+          // Match on styleName which contains the part number (like "3001")
+          // Note: In our DB, styleName = part number, styleNumber = S&S internal ID
           const matches = allProducts.filter(p => 
-            p.styleNumber?.toUpperCase().trim() === normalizedStyle
+            p.styleName?.toUpperCase().trim() === normalizedStyle
           );
           
           if (matches.length === 0) continue;

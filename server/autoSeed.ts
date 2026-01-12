@@ -91,9 +91,10 @@ export async function autoSeedCuratedProducts(): Promise<void> {
       for (const styleNumber of styleNumbers) {
         const normalizedStyle = styleNumber.toString().toUpperCase().trim();
         
-        // Match on styleNumber (part number like "3001") NOT styleName (human-readable title)
+        // Match on styleName which contains the part number (like "3001", "5000")
+        // Note: In our DB, styleName = part number, styleNumber = S&S internal ID
         const matches = products.filter(p => 
-          p.styleNumber?.toUpperCase().trim() === normalizedStyle
+          p.styleName?.toUpperCase().trim() === normalizedStyle
         );
         
         if (matches.length === 0) {
