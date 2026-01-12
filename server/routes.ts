@@ -5,6 +5,7 @@ import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema,
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import { syncSSCatalog } from "./ssActivewear";
 
 // Admin middleware - works with local auth
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
@@ -1222,9 +1223,9 @@ export async function registerRoutes(
       for (const styleNumber of styleNumbers) {
         const normalizedStyle = styleNumber.toString().toUpperCase().trim();
         
-        // Find matching products (may be multiple from different brands)
+        // Find matching products by styleNumber (part number like "3001"), NOT styleName
         const matches = allProducts.filter(p => 
-          p.styleName?.toUpperCase() === normalizedStyle
+          p.styleNumber?.toUpperCase().trim() === normalizedStyle
         );
         
         if (matches.length === 0) {
@@ -1338,18 +1339,21 @@ export async function registerRoutes(
     }
   });
 
-  // Admin: Trigger inventory sync from S&S Activewear
+  // Admin: Trigger catalog sync from S&S Activewear
   app.post("/api/admin/catalog/sync-inventory", requireAdmin, async (req, res) => {
     try {
-      const { syncInventory } = await import('../scripts/daily-inventory-sync');
-      const stats = await syncInventory();
+      const result = await syncSSCatalog({ skipVariants: true });
       res.json({ 
         success: true, 
-        message: "Inventory sync completed",
-        stats 
+        message: "Catalog sync completed",
+        stats: {
+          productsAdded: result.productsAdded,
+          variantsAdded: result.variantsAdded,
+          errors: result.errors.length
+        }
       });
     } catch (error: any) {
-      res.status(500).json({ success: false, error: error.message || "Failed to sync inventory" });
+      res.status(500).json({ success: false, error: error.message || "Failed to sync catalog" });
     }
   });
 
@@ -1362,15 +1366,14 @@ export async function registerRoutes(
       const existingProducts = await storage.getSupplierProducts();
       if (existingProducts.length === 0) {
         try {
-          const { syncInventory } = await import('../scripts/daily-inventory-sync');
-          const stats = await syncInventory();
-          results.push({ step: "Inventory Sync", status: "complete", details: stats });
+          const syncResult = await syncSSCatalog({ skipVariants: true });
+          results.push({ step: "Catalog Sync", status: "complete", details: { productsAdded: syncResult.productsAdded } });
         } catch (syncError: any) {
-          results.push({ step: "Inventory Sync", status: "failed", details: syncError.message });
+          results.push({ step: "Catalog Sync", status: "failed", details: syncError.message });
           return res.status(500).json({ success: false, error: "Failed to sync products", results });
         }
       } else {
-        results.push({ step: "Inventory Sync", status: "skipped", details: `${existingProducts.length} products already exist` });
+        results.push({ step: "Catalog Sync", status: "skipped", details: `${existingProducts.length} products already exist` });
       }
       
       // Step 1: Ensure all categories exist
@@ -1451,8 +1454,9 @@ export async function registerRoutes(
         for (const styleNumber of styleNumbers) {
           const normalizedStyle = styleNumber.toString().toUpperCase().trim();
           
+          // Match on styleNumber (part number like "3001"), NOT styleName
           const matches = allProducts.filter(p => 
-            p.styleName?.toUpperCase() === normalizedStyle
+            p.styleNumber?.toUpperCase().trim() === normalizedStyle
           );
           
           if (matches.length === 0) continue;

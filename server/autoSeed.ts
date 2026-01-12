@@ -1,4 +1,5 @@
 import { storage } from "./storage";
+import { syncSSCatalog } from "./ssActivewear";
 
 const categoryDefinitions = [
   { name: "T-Shirts", slug: "t-shirts", displayOrder: 0, icon: "Shirt" },
@@ -61,13 +62,16 @@ export async function autoSeedCuratedProducts(): Promise<void> {
     const allProducts = await storage.getSupplierProducts();
     
     if (allProducts.length === 0) {
-      console.log('[AutoSeed] No products in database. Running inventory sync...');
+      console.log('[AutoSeed] No products in database. Fetching catalog from S&S Activewear...');
       try {
-        const { syncInventory } = await import('../scripts/daily-inventory-sync');
-        await syncInventory();
-        console.log('[AutoSeed] Inventory sync complete.');
+        // Fetch ALL products from S&S API (not just popular brands - we need all curated products)
+        const result = await syncSSCatalog({ skipVariants: true });
+        console.log(`[AutoSeed] Catalog sync complete: ${result.productsAdded} products added.`);
+        if (result.errors.length > 0) {
+          console.log(`[AutoSeed] Sync had ${result.errors.length} errors (non-fatal).`);
+        }
       } catch (syncError: any) {
-        console.error('[AutoSeed] Failed to sync inventory:', syncError.message);
+        console.error('[AutoSeed] Failed to sync catalog:', syncError.message);
         return;
       }
     }
@@ -87,11 +91,15 @@ export async function autoSeedCuratedProducts(): Promise<void> {
       for (const styleNumber of styleNumbers) {
         const normalizedStyle = styleNumber.toString().toUpperCase().trim();
         
+        // Match on styleNumber (part number like "3001") NOT styleName (human-readable title)
         const matches = products.filter(p => 
-          p.styleName?.toUpperCase() === normalizedStyle
+          p.styleNumber?.toUpperCase().trim() === normalizedStyle
         );
         
-        if (matches.length === 0) continue;
+        if (matches.length === 0) {
+          console.log(`[AutoSeed] Style ${normalizedStyle} not found in database`);
+          continue;
+        }
         
         let selectedProduct = matches[0];
         for (const brand of preferredBrands) {
