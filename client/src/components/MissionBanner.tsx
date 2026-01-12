@@ -2,7 +2,7 @@ import { Heart } from "lucide-react";
 
 export default function MissionBanner() {
   return (
-    <section className="py-12 bg-primary/5">
+    <section className="py-8 md:py-10 bg-primary/5">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row items-center justify-center gap-6 text-center md:text-left">
           <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">

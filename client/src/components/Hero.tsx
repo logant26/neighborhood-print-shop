@@ -4,7 +4,7 @@ import { ArrowRight, Shirt, Store } from "lucide-react";
 
 export default function Hero() {
   return (
-    <section className="relative bg-gradient-to-br from-primary/5 via-background to-accent/10 py-16 md:py-24 overflow-hidden">
+    <section className="relative bg-gradient-to-br from-primary/5 via-background to-accent/10 py-12 md:py-16 overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(var(--primary),0.1),transparent_50%)]" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
         <div className="max-w-3xl mx-auto text-center">
