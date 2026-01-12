@@ -16,7 +16,8 @@ import {
   Maximize2,
   Eraser,
   Check,
-  FileText
+  FileText,
+  Info
 } from 'lucide-react';
 
 const getFileTypeInfo = (fileName: string): { extension: string; label: string; color: string; isVector: boolean } => {
@@ -709,6 +710,22 @@ export function MockupPreview({
     // Reuse getThumbnailImage for consistent logic
     const { url: viewImage, shouldMirror: shouldMirrorMainImage } = getThumbnailImage(activeView);
     
+    // Check if we're using a fallback image (not the view-specific one)
+    const getViewSpecificImage = (view: string) => {
+      const colorVariant = colorVariants.find(v => v.colorName === selectedColor);
+      if (!colorVariant) return null;
+      switch (view) {
+        case 'back': return colorVariant.backImage || null;
+        case 'left': return colorVariant.sideImage || null;
+        case 'right': return colorVariant.sideImage || null;
+        case 'front': return colorVariant.frontImage || colorVariant.imageUrl || null;
+        default: return null;
+      }
+    };
+    
+    const hasViewSpecificImage = !!getViewSpecificImage(activeView);
+    const showFallbackNotice = activeView !== 'front' && !hasViewSpecificImage;
+    
     return (
       <div 
         ref={containerRef}
@@ -732,6 +749,13 @@ export function MockupPreview({
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted-foreground">
             No product image
+          </div>
+        )}
+        
+        {showFallbackNotice && (
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-muted/90 text-muted-foreground text-xs px-3 py-1.5 rounded-full border flex items-center gap-1.5">
+            <Info className="h-3 w-3" />
+            <span>Showing front view (no {activeView} photo available)</span>
           </div>
         )}
 
