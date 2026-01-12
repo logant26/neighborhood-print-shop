@@ -625,7 +625,11 @@ export function MockupPreview({
 
   // Get view-specific thumbnail image and whether it needs mirroring
   const getThumbnailImage = (view: 'front' | 'back' | 'left' | 'right'): { url: string | null; shouldMirror: boolean } => {
-    const colorVariant = colorVariants.find(v => v.colorName === selectedColor);
+    // Try to find by selectedColor, fall back to first colorVariant if no match (production fallback)
+    let colorVariant = colorVariants.find(v => v.colorName === selectedColor);
+    if (!colorVariant && colorVariants.length > 0) {
+      colorVariant = colorVariants[0];
+    }
     if (colorVariant) {
       switch (view) {
         case 'back':
@@ -734,7 +738,11 @@ export function MockupPreview({
     
     // Check if we're using a fallback image (not the view-specific one)
     const getViewSpecificImage = (view: string) => {
-      const colorVariant = colorVariants.find(v => v.colorName === selectedColor);
+      // Try to find by selectedColor, fall back to first colorVariant if no match (production fallback)
+      let colorVariant = colorVariants.find(v => v.colorName === selectedColor);
+      if (!colorVariant && colorVariants.length > 0) {
+        colorVariant = colorVariants[0];
+      }
       if (!colorVariant) return null;
       switch (view) {
         case 'back': return ensureFullSSUrl(colorVariant.backImage);
