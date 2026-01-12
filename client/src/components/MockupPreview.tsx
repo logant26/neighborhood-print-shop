@@ -20,6 +20,22 @@ import {
   Info
 } from 'lucide-react';
 
+// Ensure S&S image URLs are fully qualified (fixes production DB legacy data)
+const ensureFullSSUrl = (url: string | null | undefined): string | null => {
+  if (!url || url.trim() === '') return null;
+  // Already a full URL
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  // Data URL (base64)
+  if (url.startsWith('data:')) return url;
+  // Relative S&S path - add CDN prefix
+  if (url.startsWith('Images/') || url.startsWith('/Images/') || url.startsWith('dw/') || url.startsWith('/dw/')) {
+    const cleanPath = url.startsWith('/') ? url.slice(1) : url;
+    return `https://www.ssactivewear.com/${cleanPath}`;
+  }
+  // Other relative paths
+  return url;
+};
+
 const getFileTypeInfo = (fileName: string): { extension: string; label: string; color: string; isVector: boolean } => {
   const ext = fileName.split('.').pop()?.toLowerCase() || '';
   switch (ext) {
@@ -613,25 +629,31 @@ export function MockupPreview({
     if (colorVariant) {
       switch (view) {
         case 'back':
-          if (colorVariant.backImage) return { url: colorVariant.backImage, shouldMirror: false };
+          const backUrl = ensureFullSSUrl(colorVariant.backImage);
+          if (backUrl) return { url: backUrl, shouldMirror: false };
           break;
         case 'left':
           // sideImage already includes directSideImage as fallback from OrderBuilder
-          if (colorVariant.sideImage) return { url: colorVariant.sideImage, shouldMirror: false };
+          const leftUrl = ensureFullSSUrl(colorVariant.sideImage);
+          if (leftUrl) return { url: leftUrl, shouldMirror: false };
           break;
         case 'right':
           // For right sleeve, mirror the left sleeve image (S&S only provides left-side photos)
-          if (colorVariant.sideImage) return { url: colorVariant.sideImage, shouldMirror: true };
+          const rightUrl = ensureFullSSUrl(colorVariant.sideImage);
+          if (rightUrl) return { url: rightUrl, shouldMirror: true };
           break;
         case 'front':
-          if (colorVariant.frontImage) return { url: colorVariant.frontImage, shouldMirror: false };
+          const frontUrl = ensureFullSSUrl(colorVariant.frontImage);
+          if (frontUrl) return { url: frontUrl, shouldMirror: false };
           break;
       }
       // Fall back to front image or imageUrl
-      if (colorVariant.frontImage) return { url: colorVariant.frontImage, shouldMirror: false };
-      if (colorVariant.imageUrl) return { url: colorVariant.imageUrl, shouldMirror: false };
+      const fallbackFront = ensureFullSSUrl(colorVariant.frontImage);
+      if (fallbackFront) return { url: fallbackFront, shouldMirror: false };
+      const fallbackUrl = ensureFullSSUrl(colorVariant.imageUrl);
+      if (fallbackUrl) return { url: fallbackUrl, shouldMirror: false };
     }
-    return { url: productImage, shouldMirror: false };
+    return { url: ensureFullSSUrl(productImage), shouldMirror: false };
   };
 
   const renderViewThumbnail = (view: 'front' | 'back' | 'left' | 'right') => {
@@ -682,7 +704,7 @@ export function MockupPreview({
       >
         {thumbnailImage ? (
           <img
-            src={thumbnailImage.startsWith('http') ? thumbnailImage : `https://www.ssactivewear.com/${thumbnailImage}`}
+            src={thumbnailImage}
             alt={`${viewLabels[view]} view`}
             className="w-full h-full object-contain"
             style={shouldMirror ? { transform: 'scaleX(-1)' } : undefined}
@@ -715,10 +737,10 @@ export function MockupPreview({
       const colorVariant = colorVariants.find(v => v.colorName === selectedColor);
       if (!colorVariant) return null;
       switch (view) {
-        case 'back': return colorVariant.backImage || null;
-        case 'left': return colorVariant.sideImage || null;
-        case 'right': return colorVariant.sideImage || null;
-        case 'front': return colorVariant.frontImage || colorVariant.imageUrl || null;
+        case 'back': return ensureFullSSUrl(colorVariant.backImage);
+        case 'left': return ensureFullSSUrl(colorVariant.sideImage);
+        case 'right': return ensureFullSSUrl(colorVariant.sideImage);
+        case 'front': return ensureFullSSUrl(colorVariant.frontImage) || ensureFullSSUrl(colorVariant.imageUrl);
         default: return null;
       }
     };
@@ -740,7 +762,7 @@ export function MockupPreview({
       >
         {viewImage ? (
           <img
-            src={viewImage.startsWith('http') ? viewImage : `https://www.ssactivewear.com/${viewImage}`}
+            src={viewImage}
             alt={`${productName} - ${activeView}`}
             className="w-full h-full object-contain"
             style={shouldMirrorMainImage ? { transform: 'scaleX(-1)' } : undefined}
