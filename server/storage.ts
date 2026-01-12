@@ -45,7 +45,7 @@ import {
 } from "@shared/schema";
 import { users, type User } from "@shared/models/auth";
 import { db } from "./db";
-import { eq, desc, gte, lte, and, sql, inArray } from "drizzle-orm";
+import { eq, desc, gte, lte, and, sql, inArray, isNotNull } from "drizzle-orm";
 
 export interface IStorage {
   getRetailProducts(): Promise<RetailProduct[]>;
@@ -108,7 +108,7 @@ export interface IStorage {
   updateProductCategory(id: string, updates: Partial<InsertProductCategory>): Promise<ProductCategory | undefined>;
   deleteProductCategory(id: string): Promise<boolean>;
 
-  getSupplierProducts(options?: { categoryId?: string; supplierId?: string; approvedForWholesale?: boolean; approvedForRetail?: boolean }): Promise<SupplierProduct[]>;
+  getSupplierProducts(options?: { categoryId?: string; supplierId?: string; approvedForWholesale?: boolean; approvedForRetail?: boolean; limit?: number; requireCategory?: boolean }): Promise<SupplierProduct[]>;
   getSupplierProduct(id: string): Promise<SupplierProduct | undefined>;
   getSupplierProductByStyleId(supplierId: string, styleId: string): Promise<SupplierProduct | undefined>;
   createSupplierProduct(product: InsertSupplierProduct): Promise<SupplierProduct>;
@@ -441,8 +441,7 @@ export class DatabaseStorage implements IStorage {
     return true;
   }
 
-  async getSupplierProducts(options?: { categoryId?: string; supplierId?: string; approvedForWholesale?: boolean; approvedForRetail?: boolean }): Promise<SupplierProduct[]> {
-    let query = db.select().from(supplierProducts);
+  async getSupplierProducts(options?: { categoryId?: string; supplierId?: string; approvedForWholesale?: boolean; approvedForRetail?: boolean; limit?: number; requireCategory?: boolean }): Promise<SupplierProduct[]> {
     const conditions = [];
     
     if (options?.categoryId) {
@@ -457,17 +456,28 @@ export class DatabaseStorage implements IStorage {
     if (options?.approvedForRetail !== undefined) {
       conditions.push(eq(supplierProducts.isApprovedForRetail, options.approvedForRetail));
     }
+    if (options?.requireCategory) {
+      conditions.push(isNotNull(supplierProducts.categoryId));
+    }
+    
+    const orderBy = [
+      sql`COALESCE(${supplierProducts.wholesaleDisplayOrder}, 999999)`,
+      sql`COALESCE(${supplierProducts.styleName}, ${supplierProducts.styleNumber}, '')`
+    ];
+    
+    let query = db.select().from(supplierProducts);
     
     if (conditions.length > 0) {
-      // Order by display order first (nulls last), then by style name (with fallback to styleNumber)
-      return db.select().from(supplierProducts)
-        .where(and(...conditions))
-        .orderBy(
-          sql`COALESCE(${supplierProducts.wholesaleDisplayOrder}, 999999)`,
-          sql`COALESCE(${supplierProducts.styleName}, ${supplierProducts.styleNumber}, '')`
-        );
+      query = query.where(and(...conditions)) as typeof query;
     }
-    return db.select().from(supplierProducts).orderBy(sql`COALESCE(${supplierProducts.styleName}, ${supplierProducts.styleNumber}, '')`);
+    
+    query = query.orderBy(...orderBy) as typeof query;
+    
+    if (options?.limit) {
+      query = query.limit(options.limit) as typeof query;
+    }
+    
+    return query;
   }
 
   async getSupplierProduct(id: string): Promise<SupplierProduct | undefined> {

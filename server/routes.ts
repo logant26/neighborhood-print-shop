@@ -992,14 +992,13 @@ export async function registerRoutes(
     try {
       const { categoryId } = req.query;
       
-      // Only fetch products that are approved AND have a category assigned (curated)
-      let products = await storage.getSupplierProducts({
+      // Only fetch curated products: approved, with category assigned, limited to prevent loading legacy data
+      const products = await storage.getSupplierProducts({
         categoryId: categoryId as string | undefined,
         approvedForWholesale: true,
+        requireCategory: true,
+        limit: 300,
       });
-      
-      // Filter to only show products with a category (properly curated)
-      products = products.filter(p => p.categoryId != null);
       
       // If catalog is incomplete, trigger seeding in background (non-blocking)
       const REQUIRED_COUNT = 200;
@@ -1014,24 +1013,9 @@ export async function registerRoutes(
         // Return current products immediately (may be empty first time)
       }
       
-      // For products without basePrice, fetch max variant price as fallback
-      const productsWithPrices = await Promise.all(products.map(async (product) => {
-        const basePrice = parseFloat(product.basePrice || "0");
-        if (basePrice > 0) {
-          return product;
-        }
-        // Get max variant price for products without base price
-        const variants = await storage.getSupplierVariants(product.id);
-        if (variants.length > 0) {
-          const maxPrice = Math.max(...variants.map(v => parseFloat(v.price || "0")).filter(p => p > 0));
-          if (maxPrice > 0) {
-            return { ...product, basePrice: maxPrice.toFixed(2) };
-          }
-        }
-        return product;
-      }));
-      
-      res.json({ success: true, products: productsWithPrices });
+      // Return products directly - basePrice is already set from fixture/sync
+      // No per-product variant lookup to avoid N+1 query performance issues
+      res.json({ success: true, products });
     } catch (error) {
       console.error('Failed to fetch products:', error);
       res.status(500).json({ success: false, error: "Failed to fetch products" });
