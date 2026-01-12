@@ -144,15 +144,6 @@ app.use((req, res, next) => {
     
     // Register API routes
     await registerRoutes(httpServer, app);
-    
-    // Auto-seed curated products - MUST complete before serving requests
-    console.log('[Startup] Initializing product catalog...');
-    try {
-      await autoSeedCuratedProducts();
-      console.log('[Startup] Product catalog ready.');
-    } catch (err) {
-      console.error('[Startup] Failed to seed products:', err);
-    }
 
     // Setup static file serving or Vite dev server
     if (process.env.NODE_ENV === "production") {
@@ -174,7 +165,7 @@ app.use((req, res, next) => {
     // Don't exit - let health check work for debugging
   }
 
-  // Start listening BEFORE initializing Stripe (non-blocking)
+  // Start listening FIRST so health checks pass
   httpServer.listen(
     {
       port,
@@ -183,6 +174,12 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      
+      // Auto-seed products AFTER server is listening (non-blocking for health checks)
+      console.log('[Startup] Initializing product catalog...');
+      autoSeedCuratedProducts()
+        .then(() => console.log('[Startup] Product catalog ready.'))
+        .catch(err => console.error('[Startup] Failed to seed products:', err));
       
       // Initialize Stripe asynchronously after server is running
       initStripe().catch(err => {
