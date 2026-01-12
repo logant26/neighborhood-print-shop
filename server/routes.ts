@@ -1775,10 +1775,11 @@ export async function registerRoutes(
         args = ['-background', 'none', '-density', '150', inputPath, '-resize', '800x800>', outputPath];
       } else if (ext === '.pdf') {
         command = 'convert';
-        args = ['-density', '150', `${inputPath}[0]`, '-flatten', '-resize', '800x800>', outputPath];
+        args = ['-density', '150', '-alpha', 'on', '-background', 'none', `${inputPath}[0]`, '-resize', '800x800>', outputPath];
       } else if (ext === '.ai' || ext === '.eps') {
+        // Use pngalpha device for transparency support
         command = 'gs';
-        args = ['-dNOPAUSE', '-dBATCH', '-dQUIET', '-sDEVICE=png16m', '-r150', '-dFirstPage=1', '-dLastPage=1', `-sOutputFile=${outputPath}`, inputPath];
+        args = ['-dNOPAUSE', '-dBATCH', '-dQUIET', '-sDEVICE=pngalpha', '-r150', '-dFirstPage=1', '-dLastPage=1', `-sOutputFile=${outputPath}`, inputPath];
       } else {
         return res.status(400).json({ success: false, error: "Unsupported file type" });
       }
@@ -1796,7 +1797,8 @@ export async function registerRoutes(
       
       if (ext === '.ai' || ext === '.eps') {
         await new Promise<void>((resolve, reject) => {
-          const proc = spawn('convert', [outputPath, '-resize', '800x800>', tempOutputPath], { timeout: 10000 });
+          // Preserve transparency during resize
+          const proc = spawn('convert', [outputPath, '-alpha', 'on', '-background', 'none', '-resize', '800x800>', tempOutputPath], { timeout: 10000 });
           proc.on('close', async (code) => {
             if (code === 0) {
               await fsPromises.rename(tempOutputPath, outputPath);
