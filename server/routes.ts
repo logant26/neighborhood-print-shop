@@ -1001,6 +1001,18 @@ export async function registerRoutes(
       // Filter to only show products with a category (properly curated)
       products = products.filter(p => p.categoryId != null);
       
+      // Auto-seed from fixture if no curated products exist (production fallback)
+      if (products.length === 0 && !categoryId) {
+        console.log('[API] No curated products found, triggering fixture seed...');
+        const { seedFromFixture } = await import("./autoSeed");
+        const seedResult = await seedFromFixture();
+        console.log(`[API] Fixture seed result: added=${seedResult.productsAdded}, skipped=${seedResult.skipped}`);
+        
+        // Re-fetch after seeding
+        products = await storage.getSupplierProducts({ approvedForWholesale: true });
+        products = products.filter(p => p.categoryId != null);
+      }
+      
       // For products without basePrice, fetch max variant price as fallback
       const productsWithPrices = await Promise.all(products.map(async (product) => {
         const basePrice = parseFloat(product.basePrice || "0");
