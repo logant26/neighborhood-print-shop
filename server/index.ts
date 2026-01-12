@@ -6,6 +6,7 @@ import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
+import { autoSeedCuratedProducts } from "./autoSeed";
 
 const app = express();
 const httpServer = createServer(app);
@@ -143,6 +144,11 @@ app.use((req, res, next) => {
     
     // Register API routes
     await registerRoutes(httpServer, app);
+    
+    // Auto-seed curated products if database is empty (for production deployments)
+    autoSeedCuratedProducts().catch(err => {
+      console.error('[AutoSeed] Failed to auto-seed:', err);
+    });
 
     // Setup static file serving or Vite dev server
     if (process.env.NODE_ENV === "production") {
