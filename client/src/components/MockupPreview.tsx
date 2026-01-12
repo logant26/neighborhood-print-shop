@@ -15,8 +15,30 @@ import {
   RotateCw,
   Maximize2,
   Eraser,
-  Check
+  Check,
+  FileText
 } from 'lucide-react';
+
+const getFileTypeInfo = (fileName: string): { extension: string; label: string; color: string; isVector: boolean } => {
+  const ext = fileName.split('.').pop()?.toLowerCase() || '';
+  switch (ext) {
+    case 'ai':
+      return { extension: 'AI', label: 'Adobe Illustrator', color: 'bg-orange-500', isVector: true };
+    case 'eps':
+      return { extension: 'EPS', label: 'Vector File', color: 'bg-purple-500', isVector: true };
+    case 'pdf':
+      return { extension: 'PDF', label: 'PDF Document', color: 'bg-red-500', isVector: true };
+    case 'svg':
+      return { extension: 'SVG', label: 'Vector File', color: 'bg-green-500', isVector: true };
+    case 'png':
+      return { extension: 'PNG', label: 'PNG Image', color: 'bg-blue-500', isVector: false };
+    case 'jpg':
+    case 'jpeg':
+      return { extension: 'JPG', label: 'JPEG Image', color: 'bg-blue-400', isVector: false };
+    default:
+      return { extension: ext.toUpperCase(), label: 'File', color: 'bg-gray-500', isVector: true };
+  }
+};
 
 interface LocationSetting {
   artworkPreset: string;
@@ -396,11 +418,17 @@ function ArtworkOverlay({
             onClick={colorEraseMode ? handleColorEraseClick : undefined}
             crossOrigin="anonymous"
           />
-        ) : (
-          <div className="text-xs text-center text-muted-foreground p-2">
-            {design?.fileName || 'Artwork'}
+        ) : design ? (
+          <div className="flex flex-col items-center justify-center w-full h-full bg-white/90 border-2 border-dashed border-primary/50 rounded p-1">
+            <div className={`${getFileTypeInfo(design.fileName).color} text-white text-[10px] font-bold px-1.5 py-0.5 rounded`}>
+              {getFileTypeInfo(design.fileName).extension}
+            </div>
+            <FileText className="h-4 w-4 text-muted-foreground mt-1" />
+            <span className="text-[8px] text-muted-foreground mt-0.5 truncate max-w-full text-center">
+              {design.fileName.length > 15 ? design.fileName.substring(0, 12) + '...' : design.fileName}
+            </span>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Control buttons when selected */}
@@ -814,6 +842,12 @@ export function MockupPreview({
                     alt={assignedDesign.fileName}
                     className="w-full h-full object-contain"
                   />
+                ) : assignedDesign ? (
+                  <div className="flex flex-col items-center justify-center">
+                    <div className={`${getFileTypeInfo(assignedDesign.fileName).color} text-white text-[6px] font-bold px-1 rounded`}>
+                      {getFileTypeInfo(assignedDesign.fileName).extension}
+                    </div>
+                  </div>
                 ) : (
                   <ImageIcon className="h-3 w-3 text-muted-foreground" />
                 )}

@@ -112,6 +112,27 @@ const getProductSubtitle = (categorySlug: string): string => {
   return categoryDescriptions[categorySlug] || "Apparel";
 };
 
+const getFileTypeInfo = (fileName: string): { extension: string; label: string; color: string; isVector: boolean } => {
+  const ext = fileName.split('.').pop()?.toLowerCase() || '';
+  switch (ext) {
+    case 'ai':
+      return { extension: 'AI', label: 'Adobe Illustrator', color: 'bg-orange-500', isVector: true };
+    case 'eps':
+      return { extension: 'EPS', label: 'Vector File', color: 'bg-purple-500', isVector: true };
+    case 'pdf':
+      return { extension: 'PDF', label: 'PDF Document', color: 'bg-red-500', isVector: true };
+    case 'svg':
+      return { extension: 'SVG', label: 'Vector File', color: 'bg-green-500', isVector: true };
+    case 'png':
+      return { extension: 'PNG', label: 'PNG Image', color: 'bg-blue-500', isVector: false };
+    case 'jpg':
+    case 'jpeg':
+      return { extension: 'JPG', label: 'JPEG Image', color: 'bg-blue-400', isVector: false };
+    default:
+      return { extension: ext.toUpperCase(), label: 'File', color: 'bg-gray-500', isVector: true };
+  }
+};
+
 const quantityBreaks = [
   { min: 12, max: 24, discount: 0, label: "12-24 units" },
   { min: 25, max: 49, discount: 5, label: "25-49 units" },
@@ -954,7 +975,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                 {designs.map((design, index) => (
                   <div key={design.id} className="border rounded-lg p-4 space-y-4" data-testid={`design-item-${index}`}>
                     <div className="flex items-start gap-4">
-                      <div className="h-24 w-24 bg-muted rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      <div className="h-24 w-24 bg-muted rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden relative">
                         {design.previewUrl ? (
                           <img 
                             src={design.previewUrl} 
@@ -962,12 +983,25 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                             className="h-full w-full object-contain"
                           />
                         ) : (
-                          <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                          <div className="flex flex-col items-center justify-center gap-1">
+                            <div className={`${getFileTypeInfo(design.fileName).color} text-white text-xs font-bold px-2 py-1 rounded`}>
+                              {getFileTypeInfo(design.fileName).extension}
+                            </div>
+                            <FileText className="h-8 w-8 text-muted-foreground" />
+                            <span className="text-[10px] text-muted-foreground text-center px-1">
+                              {getFileTypeInfo(design.fileName).label}
+                            </span>
+                          </div>
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="font-medium text-sm truncate">{design.fileName}</p>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <p className="font-medium text-sm truncate">{design.fileName}</p>
+                            {!design.previewUrl && (
+                              <Badge variant="outline" className="text-[10px] shrink-0">Vector</Badge>
+                            )}
+                          </div>
                           <Button 
                             size="icon" 
                             variant="ghost" 
@@ -1259,19 +1293,25 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                             className="w-12 h-12 object-contain bg-muted rounded"
                           />
                         ) : (
-                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center">
-                            <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                          <div className="w-12 h-12 bg-muted rounded flex flex-col items-center justify-center">
+                            <div className={`${getFileTypeInfo(design.fileName).color} text-white text-[8px] font-bold px-1.5 py-0.5 rounded mb-0.5`}>
+                              {getFileTypeInfo(design.fileName).extension}
+                            </div>
+                            <FileText className="h-4 w-4 text-muted-foreground" />
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate">{design.fileName}</p>
-                          <div className="flex items-center gap-2 mt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                             <Badge variant="outline" className="text-xs">
                               {locationLabel}
                             </Badge>
                             <span className="text-xs text-muted-foreground">
                               {design.artworkWidth}"×{design.artworkHeight}"
                             </span>
+                            {!design.previewUrl && (
+                              <Badge variant="secondary" className="text-[10px]">Vector</Badge>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1492,7 +1532,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                               className="w-full h-full object-contain"
                             />
                           )}
-                          {design?.previewUrl && (
+                          {design?.previewUrl ? (
                             <img
                               src={design.previewUrl}
                               alt={design.fileName}
@@ -1505,6 +1545,24 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                                 height: `${heightPercent}%`,
                               }}
                             />
+                          ) : design && (
+                            <div
+                              className="absolute flex flex-col items-center justify-center bg-white/90 border-2 border-dashed border-primary/50 rounded pointer-events-none"
+                              style={{
+                                left: `calc(${locationPos.x}% + ${offsetXPercent}%)`,
+                                top: `calc(${locationPos.y}% + ${offsetYPercent}%)`,
+                                transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
+                                width: `${widthPercent}%`,
+                                height: `${heightPercent}%`,
+                              }}
+                            >
+                              <div className={`${getFileTypeInfo(design.fileName).color} text-white text-[8px] font-bold px-1 py-0.5 rounded`}>
+                                {getFileTypeInfo(design.fileName).extension}
+                              </div>
+                              <span className="text-[8px] text-muted-foreground mt-0.5 truncate max-w-full px-1 text-center">
+                                {design.fileName.length > 12 ? design.fileName.substring(0, 10) + '...' : design.fileName}
+                              </span>
+                            </div>
                           )}
                         </div>
                         <div className="text-center mt-1">
