@@ -416,34 +416,88 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       return acc;
     }, {} as Record<string, { inventory: number; isAvailable: boolean }>);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files && files.length > 0) {
-      const newDesigns: DesignUpload[] = [];
-      Array.from(files).forEach(file => {
-        const isImage = file.type.startsWith('image/');
-        const previewUrl = isImage ? URL.createObjectURL(file) : null;
-        newDesigns.push({
-          id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    if (!files || files.length === 0) return;
+    
+    const vectorExtensions = ['.ai', '.eps', '.pdf'];
+    
+    for (const file of Array.from(files)) {
+      const ext = file.name.toLowerCase().substring(file.name.lastIndexOf('.'));
+      const isVector = vectorExtensions.includes(ext);
+      const isImage = file.type.startsWith('image/') || ext === '.svg';
+      
+      const designId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      
+      if (isVector) {
+        const placeholderDesign: DesignUpload = {
+          id: designId,
           fileName: file.name,
-          previewUrl,
+          previewUrl: null,
           notes: '',
-          location: '', // Will be assigned in design step
+          location: '',
           artworkPreset: 'standard-front',
           artworkWidth: 10,
           artworkHeight: 12,
           colorCount: 1,
-        });
-      });
-      setDesigns(prev => [...prev, ...newDesigns]);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+        };
+        setDesigns(prev => [...prev, placeholderDesign]);
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        try {
+          const response = await fetch('/api/convert-vector', {
+            method: 'POST',
+            body: formData,
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            if (data.success && data.previewUrl) {
+              setDesigns(prev => prev.map(d => 
+                d.id === designId ? { ...d, previewUrl: data.previewUrl } : d
+              ));
+            }
+          }
+        } catch (err) {
+          console.error('Vector conversion failed:', err);
+        }
+      } else if (isImage) {
+        const previewUrl = URL.createObjectURL(file);
+        setDesigns(prev => [...prev, {
+          id: designId,
+          fileName: file.name,
+          previewUrl,
+          notes: '',
+          location: '',
+          artworkPreset: 'standard-front',
+          artworkWidth: 10,
+          artworkHeight: 12,
+          colorCount: 1,
+        }]);
+      } else {
+        setDesigns(prev => [...prev, {
+          id: designId,
+          fileName: file.name,
+          previewUrl: null,
+          notes: '',
+          location: '',
+          artworkPreset: 'standard-front',
+          artworkWidth: 10,
+          artworkHeight: 12,
+          colorCount: 1,
+        }]);
+      }
     }
+    
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const removeDesign = (id: string) => {
     setDesigns(prev => {
       const design = prev.find(d => d.id === id);
-      if (design?.previewUrl) {
+      if (design?.previewUrl && design.previewUrl.startsWith('blob:')) {
         URL.revokeObjectURL(design.previewUrl);
       }
       return prev.filter(d => d.id !== id);

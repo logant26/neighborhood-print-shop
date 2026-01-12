@@ -6,6 +6,30 @@ import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { syncSSCatalog } from "./ssActivewear";
+import multer from "multer";
+import { exec } from "child_process";
+import { promisify } from "util";
+import { randomUUID } from "crypto";
+import * as fs from "fs";
+import * as path from "path";
+import * as os from "os";
+
+const execAsync = promisify(exec);
+const fsPromises = fs.promises;
+
+const vectorUpload = multer({ 
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['.ai', '.eps', '.pdf', '.svg'];
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (allowedTypes.includes(ext)) {
+      cb(null, true);
+    } else {
+      cb(null, false);
+    }
+  }
+});
 
 // Admin middleware - works with local auth
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
@@ -1715,6 +1739,101 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to delete blog post" });
+    }
+  });
+
+  // Convert vector files (AI, EPS, PDF, SVG) to PNG preview
+  app.post("/api/convert-vector", vectorUpload.single("file"), async (req: Request, res) => {
+    const tempDir = os.tmpdir();
+    const fileId = randomUUID();
+    let inputPath = '';
+    let outputPath = '';
+    let tempOutputPath = '';
+    
+    try {
+      if (!req.file) {
+        return res.status(400).json({ success: false, error: "No file provided or unsupported file type" });
+      }
+
+      const ext = path.extname(req.file.originalname).toLowerCase();
+      const allowedExtensions = ['.ai', '.eps', '.pdf', '.svg'];
+      if (!allowedExtensions.includes(ext)) {
+        return res.status(400).json({ success: false, error: "Unsupported file type" });
+      }
+      
+      inputPath = path.join(tempDir, `${fileId}${ext}`);
+      outputPath = path.join(tempDir, `${fileId}.png`);
+      tempOutputPath = path.join(tempDir, `${fileId}_tmp.png`);
+
+      await fsPromises.writeFile(inputPath, req.file.buffer);
+
+      let args: string[];
+      let command: string;
+      
+      if (ext === '.svg') {
+        command = 'convert';
+        args = ['-background', 'none', '-density', '150', inputPath, '-resize', '800x800>', outputPath];
+      } else if (ext === '.pdf') {
+        command = 'convert';
+        args = ['-density', '150', `${inputPath}[0]`, '-flatten', '-resize', '800x800>', outputPath];
+      } else if (ext === '.ai' || ext === '.eps') {
+        command = 'gs';
+        args = ['-dNOPAUSE', '-dBATCH', '-dQUIET', '-sDEVICE=png16m', '-r150', '-dFirstPage=1', '-dLastPage=1', `-sOutputFile=${outputPath}`, inputPath];
+      } else {
+        return res.status(400).json({ success: false, error: "Unsupported file type" });
+      }
+
+      const { spawn } = await import('child_process');
+      
+      await new Promise<void>((resolve, reject) => {
+        const proc = spawn(command, args, { timeout: 30000 });
+        proc.on('close', (code) => {
+          if (code === 0) resolve();
+          else reject(new Error(`Process exited with code ${code}`));
+        });
+        proc.on('error', reject);
+      });
+      
+      if (ext === '.ai' || ext === '.eps') {
+        await new Promise<void>((resolve, reject) => {
+          const proc = spawn('convert', [outputPath, '-resize', '800x800>', tempOutputPath], { timeout: 10000 });
+          proc.on('close', async (code) => {
+            if (code === 0) {
+              await fsPromises.rename(tempOutputPath, outputPath);
+              resolve();
+            } else {
+              resolve();
+            }
+          });
+          proc.on('error', () => resolve());
+        });
+      }
+
+      const pngExists = await fsPromises.access(outputPath).then(() => true).catch(() => false);
+      if (!pngExists) {
+        return res.status(500).json({ success: false, error: "Conversion produced no output" });
+      }
+
+      const pngBuffer = await fsPromises.readFile(outputPath);
+      const base64 = pngBuffer.toString('base64');
+      const previewUrl = `data:image/png;base64,${base64}`;
+
+      res.json({ 
+        success: true, 
+        previewUrl,
+        originalName: req.file.originalname,
+        convertedSize: pngBuffer.length
+      });
+
+    } catch (error: any) {
+      console.error('Vector conversion error:', error);
+      res.status(500).json({ success: false, error: "Failed to convert vector file" });
+    } finally {
+      try {
+        if (inputPath) await fsPromises.unlink(inputPath).catch(() => {});
+        if (outputPath) await fsPromises.unlink(outputPath).catch(() => {});
+        if (tempOutputPath) await fsPromises.unlink(tempOutputPath).catch(() => {});
+      } catch {}
     }
   });
 
