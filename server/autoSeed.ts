@@ -1,5 +1,6 @@
 import { storage } from "./storage";
 import { syncSSCatalog } from "./ssActivewear";
+import { curatedProductsFixture, type CuratedProductData } from "./curatedProductsFixture";
 
 const categoryDefinitions = [
   { name: "T-Shirts", slug: "t-shirts", displayOrder: 0, icon: "Shirt" },
@@ -62,16 +63,23 @@ export async function autoSeedCuratedProducts(): Promise<void> {
     const allProducts = await storage.getSupplierProducts();
     
     if (allProducts.length === 0) {
-      console.log('[AutoSeed] No products in database. Fetching catalog from S&S Activewear...');
+      console.log('[AutoSeed] No products in database. Attempting catalog fetch from S&S Activewear...');
+      let apiSyncSucceeded = false;
+      
       try {
-        // Fetch ALL products from S&S API (not just popular brands - we need all curated products)
         const result = await syncSSCatalog({ skipVariants: true });
         console.log(`[AutoSeed] Catalog sync complete: ${result.productsAdded} products added.`);
         if (result.errors.length > 0) {
           console.log(`[AutoSeed] Sync had ${result.errors.length} errors (non-fatal).`);
         }
+        apiSyncSucceeded = result.productsAdded > 0;
       } catch (syncError: any) {
-        console.error('[AutoSeed] Failed to sync catalog:', syncError.message);
+        console.error('[AutoSeed] API sync failed:', syncError.message);
+      }
+      
+      if (!apiSyncSucceeded) {
+        console.log('[AutoSeed] Using fixture data as fallback...');
+        await seedFromFixture();
         return;
       }
     }
@@ -126,5 +134,93 @@ export async function autoSeedCuratedProducts(): Promise<void> {
     console.log(`[AutoSeed] Complete! Set up ${totalCurated} curated products across ${Object.keys(curatedLists).length} categories.`);
   } catch (error: any) {
     console.error('[AutoSeed] Error during automatic seeding:', error.message);
+  }
+}
+
+export async function seedFromFixture(): Promise<{ success: boolean; productsAdded: number; skipped: number; errors: string[] }> {
+  const errors: string[] = [];
+  let productsAdded = 0;
+  let skipped = 0;
+  
+  try {
+    console.log('[FixtureSeed] Seeding from hardcoded fixture data...');
+    
+    const existingCategories = await storage.getProductCategories();
+    const existingSlugs = new Set(existingCategories.map(c => c.slug));
+    
+    for (const catDef of categoryDefinitions) {
+      if (!existingSlugs.has(catDef.slug)) {
+        await storage.createProductCategory({
+          name: catDef.name,
+          slug: catDef.slug,
+          displayOrder: catDef.displayOrder,
+          icon: catDef.icon,
+          isActive: true,
+        });
+        console.log(`[FixtureSeed] Created category: ${catDef.name}`);
+      }
+    }
+    
+    const categories = await storage.getProductCategories();
+    const categoryMap = new Map(categories.map(c => [c.slug, c]));
+    const categoryProductCounts: { [slug: string]: number } = {};
+    
+    for (const slug of categoryDefinitions.map(c => c.slug)) {
+      categoryProductCounts[slug] = 0;
+    }
+    
+    const existingProducts = await storage.getSupplierProducts();
+    const existingStyleNames = new Set(existingProducts.map(p => p.styleName?.toUpperCase().trim()));
+    const existingSupplierIds = new Set(existingProducts.map(p => p.supplierStyleId?.toString()));
+    
+    for (const item of curatedProductsFixture) {
+      const styleNameKey = item.styleName.toUpperCase().trim();
+      if (existingStyleNames.has(styleNameKey) || existingSupplierIds.has(item.supplierStyleId)) {
+        skipped++;
+        continue;
+      }
+      
+      const category = categoryMap.get(item.categorySlug);
+      if (!category) {
+        errors.push(`Category not found: ${item.categorySlug}`);
+        continue;
+      }
+      
+      const displayOrder = ++categoryProductCounts[item.categorySlug];
+      const normalizedImageUrl = item.imageUrl.startsWith("http") 
+        ? item.imageUrl 
+        : `https://www.ssactivewear.com/${item.imageUrl}`;
+      
+      try {
+        await storage.createSupplierProduct({
+          styleName: item.styleName,
+          brandName: item.brandName,
+          basePrice: item.basePrice,
+          imageUrl: normalizedImageUrl,
+          styleNumber: item.supplierStyleId,
+          supplierStyleId: item.supplierStyleId,
+          categoryId: category.id,
+          manualCategoryId: category.id,
+          isApprovedForWholesale: true,
+          wholesaleDisplayOrder: displayOrder,
+          source: "ss-activewear",
+          title: `${item.brandName} ${item.styleName}`,
+        });
+        productsAdded++;
+      } catch (err: any) {
+        errors.push(`Failed to add ${item.styleName}: ${err.message}`);
+      }
+    }
+    
+    const allProcessed = productsAdded + skipped === curatedProductsFixture.length;
+    const success = errors.length === 0 && (productsAdded > 0 || allProcessed);
+    console.log(`[FixtureSeed] Complete! Added ${productsAdded}, skipped ${skipped} existing products.`);
+    if (errors.length > 0) {
+      console.log(`[FixtureSeed] Encountered ${errors.length} errors.`);
+    }
+    return { success, productsAdded, skipped, errors };
+  } catch (error: any) {
+    console.error('[FixtureSeed] Error:', error.message);
+    return { success: false, productsAdded, skipped, errors: [...errors, error.message] };
   }
 }

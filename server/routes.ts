@@ -1500,6 +1500,28 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Seed products from fixture (fallback when API unavailable)
+  app.post("/api/admin/catalog/seed-from-fixture", requireAdmin, async (req, res) => {
+    try {
+      const { seedFromFixture } = await import("./autoSeed");
+      const result = await seedFromFixture();
+      const message = result.productsAdded > 0 
+        ? `Added ${result.productsAdded} products` 
+        : result.skipped > 0 
+          ? `All ${result.skipped} products already exist` 
+          : "Seeding failed";
+      res.json({ 
+        success: result.success, 
+        message,
+        productsAdded: result.productsAdded,
+        skipped: result.skipped,
+        errors: result.errors
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message || "Failed to seed from fixture" });
+    }
+  });
+
   // ============ RETAIL PRODUCTS (Admin-added products for shop) ============
 
   // Get all retail products (public)
