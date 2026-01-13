@@ -1,19 +1,55 @@
-type EmailTemplate = 'order_confirmation' | 'payment_received' | 'proof_ready' | 'order_shipped' | 'order_status_update';
+import { Resend } from 'resend';
+
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+const ADMIN_EMAIL = 'support@neighborhoodclt.com';
+const FROM_EMAIL = 'Neighborhood Print Shop <onboarding@resend.dev>'; // Use verified domain in production
+
+type EmailTemplate = 'order_confirmation' | 'payment_received' | 'proof_ready' | 'order_shipped' | 'order_status_update' | 'admin_new_order';
 
 interface EmailData {
   to: string;
   orderNumber: string;
   customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
   trackingNumber?: string;
   proofUrl?: string;
   status?: string;
   totalAmount?: number;
   depositAmount?: number;
+  orderDetails?: string;
 }
 
-const emailTemplates: Record<EmailTemplate, { subject: string; getBody: (data: EmailData) => string }> = {
+const emailTemplates: Record<EmailTemplate, { subject: (data: EmailData) => string; getBody: (data: EmailData) => string }> = {
+  admin_new_order: {
+    subject: (data) => `New Order: ${data.orderNumber} - $${data.totalAmount?.toFixed(2) || 'Quote'}`,
+    getBody: (data) => `
+NEW ORDER RECEIVED
+
+Order Number: ${data.orderNumber}
+Date: ${new Date().toLocaleString()}
+
+CUSTOMER INFORMATION
+Name: ${data.customerName || 'Not provided'}
+Email: ${data.customerEmail || 'Not provided'}
+Phone: ${data.customerPhone || 'Not provided'}
+
+ORDER DETAILS
+${data.orderDetails || 'See admin dashboard for full details'}
+
+${data.totalAmount ? `Estimated Total: $${data.totalAmount.toFixed(2)}` : ''}
+
+View order in admin dashboard:
+${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/admin/orders
+
+---
+Neighborhood Print Shop - Order Notification
+    `.trim()
+  },
+
   order_confirmation: {
-    subject: 'Order Confirmation - Neighborhood Print Shop',
+    subject: () => 'Order Confirmation - Neighborhood Print Shop',
     getBody: (data) => `
 Dear ${data.customerName || 'Customer'},
 
@@ -24,7 +60,7 @@ ${data.totalAmount ? `Total Amount: $${data.totalAmount.toFixed(2)}` : ''}
 ${data.depositAmount ? `Deposit Paid: $${data.depositAmount.toFixed(2)}` : ''}
 
 You can track your order status at:
-${process.env.REPLIT_DEPLOYMENT_URL || 'https://your-site.com'}/track-order?order=${data.orderNumber}
+${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}
 
 What happens next:
 1. Our design team will review your artwork
@@ -36,11 +72,12 @@ All proceeds support Home Front ministries' Gospel education and training progra
 
 Thank you for your support!
 Neighborhood Print Shop
+support@neighborhoodclt.com
     `.trim()
   },
   
   payment_received: {
-    subject: 'Payment Received - Neighborhood Print Shop',
+    subject: () => 'Payment Received - Neighborhood Print Shop',
     getBody: (data) => `
 Dear ${data.customerName || 'Customer'},
 
@@ -52,7 +89,7 @@ ${data.totalAmount && data.depositAmount && data.totalAmount > data.depositAmoun
 
 Your order is now in our production queue.
 
-Track your order: ${process.env.REPLIT_DEPLOYMENT_URL || 'https://your-site.com'}/track-order?order=${data.orderNumber}
+Track your order: ${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}
 
 Thank you for your business!
 Neighborhood Print Shop
@@ -60,14 +97,14 @@ Neighborhood Print Shop
   },
   
   proof_ready: {
-    subject: 'Your Proof is Ready - Neighborhood Print Shop',
+    subject: () => 'Your Proof is Ready - Neighborhood Print Shop',
     getBody: (data) => `
 Dear ${data.customerName || 'Customer'},
 
 Great news! Your digital proof for order ${data.orderNumber} is ready for review.
 
 Please review your proof and approve it so we can begin production:
-${data.proofUrl || `${process.env.REPLIT_DEPLOYMENT_URL || 'https://your-site.com'}/track-order?order=${data.orderNumber}`}
+${data.proofUrl || `${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}`}
 
 Please review carefully for:
 - Spelling and text accuracy
@@ -83,7 +120,7 @@ Neighborhood Print Shop
   },
   
   order_shipped: {
-    subject: 'Your Order Has Shipped - Neighborhood Print Shop',
+    subject: () => 'Your Order Has Shipped - Neighborhood Print Shop',
     getBody: (data) => `
 Dear ${data.customerName || 'Customer'},
 
@@ -100,7 +137,7 @@ Neighborhood Print Shop
   },
   
   order_status_update: {
-    subject: 'Order Status Update - Neighborhood Print Shop',
+    subject: () => 'Order Status Update - Neighborhood Print Shop',
     getBody: (data) => `
 Dear ${data.customerName || 'Customer'},
 
@@ -108,13 +145,37 @@ Your order ${data.orderNumber} status has been updated.
 
 New Status: ${data.status?.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) || 'Updated'}
 
-Track your order: ${process.env.REPLIT_DEPLOYMENT_URL || 'https://your-site.com'}/track-order?order=${data.orderNumber}
+Track your order: ${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}
 
 Thank you!
 Neighborhood Print Shop
     `.trim()
   }
 };
+
+async function sendEmail(to: string, subject: string, body: string): Promise<boolean> {
+  if (!process.env.RESEND_API_KEY) {
+    console.log(`[Email Service] No RESEND_API_KEY - would send email to ${to}:`);
+    console.log(`Subject: ${subject}`);
+    console.log(`Body preview: ${body.substring(0, 200)}...`);
+    return true;
+  }
+
+  try {
+    const result = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: [to],
+      subject: subject,
+      text: body,
+    });
+    
+    console.log(`[Email Service] Email sent to ${to}: ${result.data?.id || 'success'}`);
+    return true;
+  } catch (error) {
+    console.error(`[Email Service] Failed to send email to ${to}:`, error);
+    return false;
+  }
+}
 
 export async function sendOrderEmail(template: EmailTemplate, data: EmailData): Promise<boolean> {
   const templateConfig = emailTemplates[template];
@@ -123,16 +184,33 @@ export async function sendOrderEmail(template: EmailTemplate, data: EmailData): 
     return false;
   }
 
-  const subject = templateConfig.subject;
+  const subject = templateConfig.subject(data);
   const body = templateConfig.getBody(data);
 
-  console.log(`[Email Service] Would send email to ${data.to}:`);
-  console.log(`Subject: ${subject}`);
-  console.log(`Body preview: ${body.substring(0, 200)}...`);
-
-  return true;
+  return sendEmail(data.to, subject, body);
 }
 
+// Admin notification for new orders
+export async function sendAdminOrderNotification(
+  orderNumber: string,
+  customerName: string,
+  customerEmail: string,
+  customerPhone: string,
+  totalAmount: number,
+  orderDetails: string
+): Promise<boolean> {
+  return sendOrderEmail('admin_new_order', {
+    to: ADMIN_EMAIL,
+    orderNumber,
+    customerName,
+    customerEmail,
+    customerPhone,
+    totalAmount,
+    orderDetails
+  });
+}
+
+// Customer notifications
 export async function sendOrderConfirmation(email: string, orderNumber: string, customerName?: string, totalAmount?: number, depositAmount?: number) {
   return sendOrderEmail('order_confirmation', { to: email, orderNumber, customerName, totalAmount, depositAmount });
 }

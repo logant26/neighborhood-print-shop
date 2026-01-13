@@ -6,6 +6,7 @@ import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { syncSSCatalog } from "./ssActivewear";
+import { sendAdminOrderNotification, sendOrderConfirmation } from "./emailService";
 import multer from "multer";
 import { exec } from "child_process";
 import { promisify } from "util";
@@ -142,6 +143,29 @@ export async function registerRoutes(
         notes: data.notes,
       });
       
+      // Send email notifications
+      const orderDetails = `Style: ${data.garmentStyle}\nColor: ${data.garmentColor}\nQuantity: ${data.quantity}\nLocations: ${data.printLocations.map((l: any) => `${l.location} (${l.colors} colors)`).join(', ')}\n${data.notes ? `Notes: ${data.notes}` : ''}`;
+      
+      // Notify admin of new order
+      sendAdminOrderNotification(
+        order.orderNumber,
+        data.contactName,
+        data.contactEmail,
+        data.contactPhone || '',
+        quote.totalPrice,
+        orderDetails
+      ).catch(err => console.error('[Email] Failed to send admin notification:', err));
+      
+      // Send confirmation to customer
+      if (data.contactEmail) {
+        sendOrderConfirmation(
+          data.contactEmail,
+          order.orderNumber,
+          data.contactName,
+          quote.totalPrice
+        ).catch(err => console.error('[Email] Failed to send customer confirmation:', err));
+      }
+      
       res.json({ success: true, order });
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -199,6 +223,29 @@ export async function registerRoutes(
         pricePerItem: String(quote.pricePerItem),
         notes: data.notes,
       });
+
+      // Send email notifications for checkout order
+      const orderDetails = `Style: ${data.garmentStyle}\nColor: ${data.garmentColor}\nQuantity: ${data.quantity}\nLocations: ${data.printLocations.map((l: any) => `${l.location} (${l.colors} colors)`).join(', ')}\n${data.notes ? `Notes: ${data.notes}` : ''}`;
+      
+      // Notify admin of new order (payment pending)
+      sendAdminOrderNotification(
+        order.orderNumber,
+        data.contactName,
+        data.contactEmail,
+        data.contactPhone || '',
+        quote.totalPrice,
+        orderDetails + '\n\nStatus: Pending Payment (checkout initiated)'
+      ).catch(err => console.error('[Email] Failed to send admin notification:', err));
+      
+      // Send confirmation to customer
+      if (data.contactEmail) {
+        sendOrderConfirmation(
+          data.contactEmail,
+          order.orderNumber,
+          data.contactName,
+          quote.totalPrice
+        ).catch(err => console.error('[Email] Failed to send customer confirmation:', err));
+      }
 
       const stripe = await getUncachableStripeClient();
       const totalAmountCents = Math.round(quote.totalPrice * 100);
