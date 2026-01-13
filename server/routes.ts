@@ -70,6 +70,8 @@ interface SSProductImage {
   colorBackImage: string;
   colorSideImage: string;
   colorDirectSideImage: string;
+  piecePrice: number;
+  sizeName: string;
 }
 
 let ssProductCache: Map<string, { data: SSProductImage[], timestamp: number }> = new Map();
@@ -451,8 +453,20 @@ export async function registerRoutes(
       const data = await response.json();
       console.log(`S&S API returned ${Array.isArray(data) ? data.length : 0} products for styleID ${styleId}`);
       
+      // Track minimum price per color (across all sizes)
       const colorMap = new Map<string, SSProductImage>();
+      const colorMinPrice = new Map<string, number>();
+      
       for (const product of data) {
+        const price = product.piecePrice || product.customerPrice || 0;
+        const existingMinPrice = colorMinPrice.get(product.colorName) || Infinity;
+        
+        // Always track the minimum price for this color
+        if (price > 0 && price < existingMinPrice) {
+          colorMinPrice.set(product.colorName, price);
+        }
+        
+        // Store the first occurrence of each color (for images)
         if (!colorMap.has(product.colorName)) {
           colorMap.set(product.colorName, {
             styleID: product.styleID,
@@ -464,9 +478,19 @@ export async function registerRoutes(
             colorBackImage: product.colorBackImage ? `${SS_IMAGE_BASE_URL}${product.colorBackImage}` : '',
             colorSideImage: product.colorSideImage ? `${SS_IMAGE_BASE_URL}${product.colorSideImage}` : '',
             colorDirectSideImage: product.colorDirectSideImage ? `${SS_IMAGE_BASE_URL}${product.colorDirectSideImage}` : '',
+            piecePrice: price,
+            sizeName: product.sizeName || '',
           });
         }
       }
+      
+      // Update each color with its minimum price across all sizes
+      colorMinPrice.forEach((minPrice, colorName) => {
+        const existing = colorMap.get(colorName);
+        if (existing && minPrice !== Infinity) {
+          existing.piecePrice = minPrice;
+        }
+      });
 
       const products = Array.from(colorMap.values());
       ssProductCache.set(cacheKey, { data: products, timestamp: Date.now() });

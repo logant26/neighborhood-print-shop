@@ -292,7 +292,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     enabled: !!selectedProduct?.id,
   });
 
-  // Fetch S&S product images with view-specific images (back, side, etc.)
+  // Fetch S&S product data with view-specific images and live pricing
   interface SSProductData {
     colorName: string;
     colorCode: string;
@@ -300,6 +300,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     colorBackImage: string;
     colorSideImage: string;
     colorDirectSideImage: string;
+    piecePrice: number;
+    sizeName: string;
   }
   
   const { data: ssProductImages } = useQuery<{ success: boolean; products: SSProductData[] }>({
@@ -452,11 +454,25 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     ? Math.min(...variants.map(v => parseFloat(v.price || "0")))
     : 0;
   
-  // Get the effective base price (use minVariantPrice if basePrice is empty)
+  // Get the live S&S API minimum price (most accurate, updated in real-time)
+  const liveSSPrice = useMemo(() => {
+    if (!ssProducts || ssProducts.length === 0) return 0;
+    const prices = ssProducts
+      .map(p => p.piecePrice || 0)
+      .filter(p => p > 0);
+    return prices.length > 0 ? Math.min(...prices) : 0;
+  }, [ssProducts]);
+  
+  // Get the effective base price - priority: live S&S API > stored variants > stored basePrice
   const getEffectiveBasePrice = (product: typeof selectedProduct) => {
     if (!product) return 0;
+    // Priority 1: Live S&S API price (most accurate)
+    if (liveSSPrice > 0) return liveSSPrice;
+    // Priority 2: Stored variant prices
+    if (minVariantPrice > 0) return minVariantPrice;
+    // Priority 3: Stored base price
     const base = parseFloat(product.basePrice || "0");
-    return base > 0 ? base : minVariantPrice;
+    return base > 0 ? base : 0;
   };
   
   // Get size-level inventory for selected color
