@@ -1018,20 +1018,23 @@ export function MockupPreview({
         </div>
       )}
 
-      {/* Main layout */}
-      <div className="flex gap-4">
-        {/* Left side - View thumbnails */}
-        <div className="flex flex-col gap-2">
-          {availableViews.map(view => renderViewThumbnail(view as 'front' | 'back' | 'left' | 'right'))}
+      {/* Main layout - stacks vertically on mobile for larger mockup */}
+      <div className="flex flex-col lg:flex-row gap-4">
+        {/* Top row on mobile: View thumbnails + Main mockup */}
+        <div className="flex gap-4 flex-1">
+          {/* Left side - View thumbnails */}
+          <div className="flex flex-col gap-2 flex-shrink-0">
+            {availableViews.map(view => renderViewThumbnail(view as 'front' | 'back' | 'left' | 'right'))}
+          </div>
+
+          {/* Center - Main mockup - takes full remaining width on mobile */}
+          <div className="flex-1 min-w-0">
+            {renderMockup()}
+          </div>
         </div>
 
-        {/* Center - Main mockup */}
-        <div className="flex-1 min-w-0">
-          {renderMockup()}
-        </div>
-
-        {/* Right side - Location & Design panel */}
-        <div className="w-48 space-y-4">
+        {/* Right side - Location & Design panel - full width on mobile, fixed width on desktop */}
+        <div className="w-full lg:w-48 space-y-4">
           {onToggleLocation && renderLocationSelector()}
           {selectedLocations.length > 0 && renderDesignAssignmentPanel()}
         </div>
