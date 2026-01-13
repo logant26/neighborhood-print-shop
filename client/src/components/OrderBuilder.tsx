@@ -1606,114 +1606,27 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               </div>
             </div>
 
-            {/* Mockup Preview Thumbnails */}
-            {Object.keys(designAssignments).length > 0 && (
+            {/* Mockup Preview - same component as step 5 for consistency */}
+            {selectedLocations.length > 0 && (
               <div className="space-y-3">
                 <h4 className="text-sm font-medium flex items-center gap-2">
                   <ImageIcon className="h-4 w-4" />
-                  Your Mockups
+                  Your Mockup
                 </h4>
-                <div className="grid grid-cols-2 gap-3">
-                  {selectedLocations.map(locationId => {
-                    const assignedDesignId = designAssignments[locationId];
-                    const design = assignedDesignId ? designs.find(d => d.id === assignedDesignId) : null;
-                    const locationLabel = printLocations.find(l => l.id === locationId)?.label || locationId;
-                    const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50, view: 'front' };
-                    const artworkState = artworkStates[locationId] || { rotation: 0, offsetX: 0, offsetY: 0 };
-                    const defaultSettings = getDefaultLocationSetting(locationId);
-                    const settings = locationSettings[locationId] || defaultSettings;
-                    
-                    // Get view-specific image from S&S API based on location
-                    const colorVariant = colorVariantsForMockup.find(v => v.colorName === selectedColor);
-                    const view = (LOCATION_POSITIONS[locationId] as { view: string })?.view || 'front';
-                    let productImg: string | undefined;
-                    
-                    if (view === 'front') {
-                      productImg = colorVariant?.frontImage || colorVariant?.imageUrl;
-                    } else if (view === 'back') {
-                      productImg = colorVariant?.backImage || colorVariant?.frontImage || colorVariant?.imageUrl;
-                    } else if (view === 'left' || view === 'right') {
-                      // Use side image for sleeve locations
-                      productImg = colorVariant?.sideImage || colorVariant?.frontImage || colorVariant?.imageUrl;
-                    } else {
-                      productImg = colorVariant?.imageUrl;
-                    }
-                    
-                    // Fallback to variants or selectedProduct
-                    if (!productImg) {
-                      productImg = variants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl || undefined;
-                    }
-                    
-                    // Display label - combine left/right sleeve to just "Sleeve" since API often has single side image
-                    let displayLabel = locationLabel;
-                    if (locationId === 'left-sleeve' || locationId === 'right-sleeve') {
-                      displayLabel = colorVariant?.sideImage ? locationLabel : 'Sleeve';
-                    }
-                    
-                    // Convert artwork dimensions to percentages of garment width for proper scaling
-                    // This matches MockupPreview's calculation: widthPx = artworkWidth * (containerWidth / GARMENT_WIDTH_INCHES)
-                    // As percentage: widthPercent = (artworkWidth / GARMENT_WIDTH_INCHES) * 100
-                    const GARMENT_WIDTH_INCHES = 20;
-                    const widthPercent = (settings.artworkWidth / GARMENT_WIDTH_INCHES) * 100;
-                    const heightPercent = (settings.artworkHeight / GARMENT_WIDTH_INCHES) * 100;
-                    
-                    // Scale offset from actual MockupPreview container to percentage
-                    // mockupContainerWidth is tracked dynamically from step 5's MockupPreview
-                    // MockupPreview uses 3:4 aspect ratio, so height = width * 4/3
-                    const mockupContainerHeight = mockupContainerWidth * (4 / 3);
-                    const offsetXPercent = (artworkState.offsetX / mockupContainerWidth) * 100;
-                    const offsetYPercent = (artworkState.offsetY / mockupContainerHeight) * 100;
-                    
-                    return (
-                      <div key={locationId} className="relative bg-muted/30 rounded-lg p-2 border border-border" data-testid={`mockup-preview-${locationId}`}>
-                        <div className="relative flex items-center justify-center overflow-hidden" style={{ aspectRatio: '3/4' }}>
-                          {productImg && (
-                            <img
-                              src={productImg.startsWith('http') ? productImg : `https://www.ssactivewear.com/${productImg}`}
-                              alt={displayLabel}
-                              className="w-full h-full object-contain"
-                            />
-                          )}
-                          {design?.previewUrl ? (
-                            <img
-                              src={design.previewUrl}
-                              alt={design.fileName}
-                              className="absolute object-contain pointer-events-none"
-                              style={{
-                                left: `calc(${locationPos.x}% + ${offsetXPercent}%)`,
-                                top: `calc(${locationPos.y}% + ${offsetYPercent}%)`,
-                                transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
-                                width: `${widthPercent}%`,
-                                height: `${heightPercent}%`,
-                              }}
-                            />
-                          ) : design && (
-                            <div
-                              className="absolute flex flex-col items-center justify-center bg-white/90 border-2 border-dashed border-primary/50 rounded pointer-events-none"
-                              style={{
-                                left: `calc(${locationPos.x}% + ${offsetXPercent}%)`,
-                                top: `calc(${locationPos.y}% + ${offsetYPercent}%)`,
-                                transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
-                                width: `${widthPercent}%`,
-                                height: `${heightPercent}%`,
-                              }}
-                            >
-                              <div className={`${getFileTypeInfo(design.fileName).color} text-white text-[8px] font-bold px-1 py-0.5 rounded`}>
-                                {getFileTypeInfo(design.fileName).extension}
-                              </div>
-                              <span className="text-[8px] text-muted-foreground mt-0.5 truncate max-w-full px-1 text-center">
-                                {design.fileName.length > 12 ? design.fileName.substring(0, 10) + '...' : design.fileName}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="text-center mt-1">
-                          <Badge variant="secondary" className="text-[10px]">{displayLabel}</Badge>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <MockupPreview
+                  productImage={productImageForMockup}
+                  productName={`${selectedProduct?.brandName || ''} ${selectedProduct?.styleName || ''}`}
+                  selectedLocations={selectedLocations}
+                  locationSettings={locationSettings}
+                  designs={designs}
+                  printLocations={printLocations}
+                  onUpdateLocationSettings={() => {}}
+                  designAssignments={designAssignments}
+                  onAssignDesign={() => {}}
+                  colorVariants={colorVariantsForMockup}
+                  selectedColor={selectedColor}
+                  artworkStates={artworkStates}
+                />
               </div>
             )}
 
