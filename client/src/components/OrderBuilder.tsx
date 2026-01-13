@@ -1765,7 +1765,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                 pricing: {
                   garmentTotal: pricingResult.breakdown.garmentTotal,
                   decorationTotal: pricingResult.breakdown.decorationTotal,
-                  handlingTotal: pricingResult.breakdown.handlingFee,
+                  handlingTotal: pricingResult.breakdown.handlingTotal,
                   overheadAmount: pricingResult.breakdown.overheadAmount,
                   rushFee: pricingResult.breakdown.rushFee,
                   total: pricingResult.total,
