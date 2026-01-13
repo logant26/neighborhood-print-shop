@@ -373,29 +373,56 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const variants = productDetail?.variants || [];
   
   // Group unique colors with their data (hex, swatch image, product image, stock status)
-  const colorOptions = variants.reduce((acc, v) => {
-    const existing = acc.find(c => c.colorName === v.colorName);
-    if (existing) {
-      // Add to total inventory for this color
-      existing.totalInventory += (v.inventory || 0);
-      if (v.isAvailable) existing.hasAvailableSizes = true;
-      // Update colorCode if this variant has one and existing doesn't
-      if (!existing.colorCode && v.colorCode) {
-        existing.colorCode = v.colorCode;
-      }
-    } else {
-      acc.push({
-        colorName: v.colorName,
-        colorCode: v.colorCode || null,
-        colorHexCode: v.colorHexCode || null,
-        colorSwatchImage: v.colorSwatchImage || null,
-        imageUrl: v.imageUrl || null,
-        totalInventory: v.inventory || 0,
-        hasAvailableSizes: v.isAvailable ?? true,
-      });
+  // Fall back to S&S API data when database variants are empty (production fix)
+  const colorOptions = (() => {
+    // First try to build from database variants
+    if (variants.length > 0) {
+      return variants.reduce((acc, v) => {
+        const existing = acc.find(c => c.colorName === v.colorName);
+        if (existing) {
+          // Add to total inventory for this color
+          existing.totalInventory += (v.inventory || 0);
+          if (v.isAvailable) existing.hasAvailableSizes = true;
+          // Update colorCode if this variant has one and existing doesn't
+          if (!existing.colorCode && v.colorCode) {
+            existing.colorCode = v.colorCode;
+          }
+        } else {
+          acc.push({
+            colorName: v.colorName,
+            colorCode: v.colorCode || null,
+            colorHexCode: v.colorHexCode || null,
+            colorSwatchImage: v.colorSwatchImage || null,
+            imageUrl: v.imageUrl || null,
+            totalInventory: v.inventory || 0,
+            hasAvailableSizes: v.isAvailable ?? true,
+          });
+        }
+        return acc;
+      }, [] as { colorName: string; colorCode: string | null; colorHexCode: string | null; colorSwatchImage: string | null; imageUrl: string | null; totalInventory: number; hasAvailableSizes: boolean }[]);
     }
-    return acc;
-  }, [] as { colorName: string; colorCode: string | null; colorHexCode: string | null; colorSwatchImage: string | null; imageUrl: string | null; totalInventory: number; hasAvailableSizes: boolean }[]);
+    
+    // Fallback: Build color options from S&S API data when variants are empty
+    if (ssProducts && ssProducts.length > 0) {
+      const colorMap = new Map<string, typeof ssProducts[0]>();
+      for (const ssProd of ssProducts) {
+        if (!colorMap.has(ssProd.colorName)) {
+          colorMap.set(ssProd.colorName, ssProd);
+        }
+      }
+      return Array.from(colorMap.values()).map(ssProd => ({
+        colorName: ssProd.colorName,
+        colorCode: ssProd.colorCode || null,
+        colorHexCode: null, // S&S doesn't provide hex directly
+        colorSwatchImage: ssProd.colorFrontImage || null,
+        imageUrl: ssProd.colorFrontImage || null,
+        totalInventory: 1000, // Assume available when using API fallback
+        hasAvailableSizes: true,
+      }));
+    }
+    
+    return [];
+  })();
   
   const availableColors = colorOptions.map(c => c.colorName);
   const selectedVariant = variants.find(v => v.colorName === selectedColor);
