@@ -313,9 +313,10 @@ function ArtworkOverlay({
 
   const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
 
-  const handleMouseDown = (e: React.MouseEvent, action: 'drag' | 'resize' | 'rotate') => {
+  const handlePointerDown = (e: React.PointerEvent, action: 'drag' | 'resize' | 'rotate') => {
     e.preventDefault();
     e.stopPropagation();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
     onSelect();
     
     if (action === 'drag') {
@@ -342,7 +343,7 @@ function ArtworkOverlay({
     }
   };
 
-  const handleMouseMove = useCallback((e: MouseEvent) => {
+  const handlePointerMove = useCallback((e: PointerEvent) => {
     if (isDragging) {
       onMove(e.clientX - startPos.x, e.clientY - startPos.y);
     } else if (isResizing) {
@@ -368,7 +369,7 @@ function ArtworkOverlay({
     }
   }, [isDragging, isResizing, isRotating, startPos, inchesToPixels, onResize, onMove, onRotate]);
 
-  const handleMouseUp = useCallback(() => {
+  const handlePointerUp = useCallback(() => {
     setIsDragging(false);
     setIsResizing(false);
     setIsRotating(false);
@@ -376,14 +377,14 @@ function ArtworkOverlay({
 
   useEffect(() => {
     if (isDragging || isResizing || isRotating) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', handlePointerUp);
       return () => {
-        window.removeEventListener('mousemove', handleMouseMove);
-        window.removeEventListener('mouseup', handleMouseUp);
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', handlePointerUp);
       };
     }
-  }, [isDragging, isResizing, isRotating, handleMouseMove, handleMouseUp]);
+  }, [isDragging, isResizing, isRotating, handlePointerMove, handlePointerUp]);
 
   const hasPreview = design?.previewUrl;
 
@@ -401,6 +402,7 @@ function ArtworkOverlay({
         transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
         width: widthPx,
         height: heightPx,
+        touchAction: 'none',
       }}
       onClick={(e) => { e.stopPropagation(); onSelect(); }}
       data-testid={`artwork-overlay-${locationId}`}
@@ -409,7 +411,7 @@ function ArtworkOverlay({
       {isSelected && (
         <div
           className="absolute -top-8 left-1/2 -translate-x-1/2 w-6 h-6 bg-background border-2 border-primary rounded-full cursor-grab flex items-center justify-center shadow-sm"
-          onMouseDown={(e) => handleMouseDown(e, 'rotate')}
+          onPointerDown={(e) => handlePointerDown(e, 'rotate')}
           data-testid={`rotate-handle-${locationId}`}
         >
           <RotateCw className="h-3 w-3 text-primary" />
@@ -423,7 +425,7 @@ function ArtworkOverlay({
 
       <div
         className="relative w-full h-full border-2 border-dashed border-primary/60 rounded bg-primary/5 flex items-center justify-center overflow-hidden"
-        onMouseDown={(e) => handleMouseDown(e, 'drag')}
+        onPointerDown={(e) => handlePointerDown(e, 'drag')}
       >
         {hasPreview ? (
           <img
@@ -463,7 +465,7 @@ function ArtworkOverlay({
           {/* Resize handle - bottom right */}
           <div
             className="absolute -bottom-3 -right-3 w-6 h-6 bg-primary text-primary-foreground rounded-full cursor-se-resize flex items-center justify-center shadow-sm"
-            onMouseDown={(e) => handleMouseDown(e, 'resize')}
+            onPointerDown={(e) => handlePointerDown(e, 'resize')}
             data-testid={`resize-handle-${locationId}`}
           >
             <Maximize2 className="h-3 w-3" />
