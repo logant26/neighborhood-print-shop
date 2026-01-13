@@ -228,6 +228,14 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const [printMethod, setPrintMethod] = useState<PrintMethod>('screen');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const prevQuoteRef = useRef<string>("");
+  const containerRef = useRef<HTMLDivElement>(null);
+  
+  // Scroll to top of OrderBuilder when step changes
+  useEffect(() => {
+    if (containerRef.current) {
+      containerRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [step]);
   
   // Function to assign a design to a location
   const assignDesignToLocation = (locationId: string, designId: string | null) => {
@@ -1763,7 +1771,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   ];
 
   return (
-    <Card className="w-full">
+    <Card ref={containerRef} className="w-full">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Shirt className="h-5 w-5" />
