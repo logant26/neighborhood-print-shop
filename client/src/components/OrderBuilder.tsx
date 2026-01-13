@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -799,6 +799,72 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     }
   };
 
+  // Get the product image for the selected color (used in step 5 and 6)
+  const selectedVariantImage = variants.find(v => v.colorName === selectedColor)?.imageUrl;
+  const productImageForMockup = selectedVariantImage || selectedProduct?.imageUrl || null;
+  
+  // Convert variants to color variants for mockup with view-specific images
+  // If we have local variants, use those; otherwise build from S&S API directly (production fallback)
+  const colorVariantsForMockup = useMemo(() => {
+    if (colorOptions.length > 0) {
+      // Use local variants combined with S&S data
+      return colorOptions.map(colorOption => {
+        const variant = variants.find(v => v.colorName === colorOption.colorName);
+        // Find the S&S product data - try colorCode first, fall back to colorName
+        let ssProduct = colorOption.colorCode 
+          ? ssProducts?.find(p => p.colorCode === colorOption.colorCode)
+          : undefined;
+        // Fallback to colorName matching if colorCode match fails
+        if (!ssProduct) {
+          ssProduct = ssProducts?.find(p => 
+            p.colorName.toLowerCase() === colorOption.colorName.toLowerCase()
+          );
+        }
+        // Handle empty strings from S&S API as undefined
+        const backImg = ssProduct?.colorBackImage && ssProduct.colorBackImage.trim() !== '' ? ssProduct.colorBackImage : undefined;
+        const sideImg = ssProduct?.colorSideImage && ssProduct.colorSideImage.trim() !== '' ? ssProduct.colorSideImage : undefined;
+        const directSideImg = ssProduct?.colorDirectSideImage && ssProduct.colorDirectSideImage.trim() !== '' ? ssProduct.colorDirectSideImage : undefined;
+        const frontImg = ssProduct?.colorFrontImage && ssProduct.colorFrontImage.trim() !== '' ? ssProduct.colorFrontImage : undefined;
+        
+        return {
+          colorName: colorOption.colorName,
+          colorHex: variant?.colorHexCode || undefined,
+          imageUrl: variant?.imageUrl || frontImg || undefined,
+          frontImage: frontImg || variant?.imageUrl || undefined,
+          backImage: backImg,
+          sideImage: sideImg || directSideImg,
+          directSideImage: directSideImg,
+        };
+      });
+    } else if (ssProducts && ssProducts.length > 0) {
+      // No local variants - build color variants directly from S&S API (production fallback)
+      // Group by color name to deduplicate
+      const colorMap = new Map<string, SSProductData>();
+      for (const ssProd of ssProducts) {
+        if (!colorMap.has(ssProd.colorName)) {
+          colorMap.set(ssProd.colorName, ssProd);
+        }
+      }
+      return Array.from(colorMap.values()).map(ssProd => {
+        const backImg = ssProd.colorBackImage && ssProd.colorBackImage.trim() !== '' ? ssProd.colorBackImage : undefined;
+        const sideImg = ssProd.colorSideImage && ssProd.colorSideImage.trim() !== '' ? ssProd.colorSideImage : undefined;
+        const directSideImg = ssProd.colorDirectSideImage && ssProd.colorDirectSideImage.trim() !== '' ? ssProd.colorDirectSideImage : undefined;
+        const frontImg = ssProd.colorFrontImage && ssProd.colorFrontImage.trim() !== '' ? ssProd.colorFrontImage : undefined;
+        return {
+          colorName: ssProd.colorName,
+          colorHex: undefined,
+          imageUrl: frontImg,
+          frontImage: frontImg,
+          backImage: backImg,
+          sideImage: sideImg || directSideImg,
+          directSideImage: directSideImg,
+        };
+      });
+    } else {
+      return [];
+    }
+  }, [colorOptions, variants, ssProducts]);
+
   const renderStep = () => {
     switch (step) {
       case 1:
@@ -1323,80 +1389,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         );
 
       case 5:
-        // Get the product image for the selected color
-        const selectedVariantImage = variants.find(v => v.colorName === selectedColor)?.imageUrl;
-        const productImageForMockup = selectedVariantImage || selectedProduct?.imageUrl || null;
-        
-        // Convert variants to color variants for mockup with view-specific images
-        // If we have local variants, use those; otherwise build from S&S API directly (production fallback)
-        let colorVariantsForMockup: Array<{
-          colorName: string;
-          colorHex?: string;
-          imageUrl?: string;
-          frontImage?: string;
-          backImage?: string;
-          sideImage?: string;
-          directSideImage?: string;
-        }>;
-        
-        if (colorOptions.length > 0) {
-          // Use local variants combined with S&S data
-          colorVariantsForMockup = colorOptions.map(colorOption => {
-            const variant = variants.find(v => v.colorName === colorOption.colorName);
-            // Find the S&S product data - try colorCode first, fall back to colorName
-            let ssProduct = colorOption.colorCode 
-              ? ssProducts?.find(p => p.colorCode === colorOption.colorCode)
-              : undefined;
-            // Fallback to colorName matching if colorCode match fails
-            if (!ssProduct) {
-              ssProduct = ssProducts?.find(p => 
-                p.colorName.toLowerCase() === colorOption.colorName.toLowerCase()
-              );
-            }
-            // Handle empty strings from S&S API as undefined
-            const backImg = ssProduct?.colorBackImage && ssProduct.colorBackImage.trim() !== '' ? ssProduct.colorBackImage : undefined;
-            const sideImg = ssProduct?.colorSideImage && ssProduct.colorSideImage.trim() !== '' ? ssProduct.colorSideImage : undefined;
-            const directSideImg = ssProduct?.colorDirectSideImage && ssProduct.colorDirectSideImage.trim() !== '' ? ssProduct.colorDirectSideImage : undefined;
-            const frontImg = ssProduct?.colorFrontImage && ssProduct.colorFrontImage.trim() !== '' ? ssProduct.colorFrontImage : undefined;
-            
-            return {
-              colorName: colorOption.colorName,
-              colorHex: variant?.colorHexCode || undefined,
-              imageUrl: variant?.imageUrl || frontImg || undefined,
-              frontImage: frontImg || variant?.imageUrl || undefined,
-              backImage: backImg,
-              sideImage: sideImg || directSideImg,
-              directSideImage: directSideImg,
-            };
-          });
-        } else if (ssProducts && ssProducts.length > 0) {
-          // No local variants - build color variants directly from S&S API (production fallback)
-          // Group by color name to deduplicate
-          const colorMap = new Map<string, SSProductData>();
-          for (const ssProd of ssProducts) {
-            if (!colorMap.has(ssProd.colorName)) {
-              colorMap.set(ssProd.colorName, ssProd);
-            }
-          }
-          colorVariantsForMockup = Array.from(colorMap.values()).map(ssProd => {
-            const backImg = ssProd.colorBackImage && ssProd.colorBackImage.trim() !== '' ? ssProd.colorBackImage : undefined;
-            const sideImg = ssProd.colorSideImage && ssProd.colorSideImage.trim() !== '' ? ssProd.colorSideImage : undefined;
-            const directSideImg = ssProd.colorDirectSideImage && ssProd.colorDirectSideImage.trim() !== '' ? ssProd.colorDirectSideImage : undefined;
-            const frontImg = ssProd.colorFrontImage && ssProd.colorFrontImage.trim() !== '' ? ssProd.colorFrontImage : undefined;
-            return {
-              colorName: ssProd.colorName,
-              colorHex: undefined,
-              imageUrl: frontImg,
-              frontImage: frontImg,
-              backImage: backImg,
-              sideImage: sideImg || directSideImg,
-              directSideImage: directSideImg,
-            };
-          });
-        } else {
-          colorVariantsForMockup = [];
-        }
-        
         return (
           <div className="space-y-6">
             {/* Design Summary - shows uploaded designs with their locations */}
