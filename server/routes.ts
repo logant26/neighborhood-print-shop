@@ -536,6 +536,56 @@ export async function registerRoutes(
     }
   });
 
+  // Customer notification endpoint - send email updates to customers
+  app.post("/api/wholesale/orders/:id/notify", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+
+      const { template, customMessage } = req.body;
+      
+      // Import email service
+      const { sendOrderEmail, sendStatusUpdate, sendProofReady, sendOrderShipped, sendPaymentReceived } = await import("./emailService");
+      
+      let success = false;
+      
+      if (template === "custom" && customMessage) {
+        // Send custom message via status update template
+        success = await sendOrderEmail("order_status_update", {
+          to: order.contactEmail,
+          orderNumber: order.orderNumber,
+          customerName: order.contactName,
+          status: customMessage,
+        });
+      } else if (template === "proof_ready") {
+        success = await sendProofReady(order.contactEmail, order.orderNumber, order.contactName, order.proofUrl || undefined);
+      } else if (template === "shipped") {
+        success = await sendOrderShipped(order.contactEmail, order.orderNumber, order.contactName, order.trackingNumber || undefined);
+      } else if (template === "payment_received") {
+        const deposit = order.depositAmount ? parseFloat(order.depositAmount) : undefined;
+        const total = parseFloat(order.totalPrice);
+        success = await sendPaymentReceived(order.contactEmail, order.orderNumber, order.contactName, deposit, total);
+      } else if (template === "status_update") {
+        success = await sendStatusUpdate(order.contactEmail, order.orderNumber, order.status, order.contactName);
+      } else {
+        return res.status(400).json({ success: false, error: "Invalid notification template" });
+      }
+
+      if (success) {
+        // Log the notification in order history
+        await storage.addOrderStatusHistoryEntry(order.id, order.status, `Email notification sent: ${template}`);
+        res.json({ success: true, message: "Notification sent successfully" });
+      } else {
+        res.status(500).json({ success: false, error: "Failed to send notification" });
+      }
+    } catch (error) {
+      console.error("Notification error:", error);
+      res.status(500).json({ success: false, error: "Failed to send notification" });
+    }
+  });
+
   app.get("/api/stripe/config", async (req, res) => {
     try {
       const publishableKey = await getStripePublishableKey();
@@ -658,12 +708,37 @@ export async function registerRoutes(
   // Admin: Update order
   app.patch("/api/admin/orders/:id", requireAdmin, async (req, res) => {
     try {
+      const previousOrder = await storage.getWholesaleOrder(req.params.id);
       const order = await storage.updateWholesaleOrder(req.params.id, req.body);
       if (!order) {
         return res.status(404).json({ success: false, error: "Order not found" });
       }
+      
+      // If status changed, add to history and optionally send notification
+      if (previousOrder && req.body.status && previousOrder.status !== req.body.status) {
+        await storage.addOrderStatusHistoryEntry(order.id, req.body.status, `Status updated by admin`);
+        
+        // Auto-send notifications for key status changes
+        const autoNotifyStatuses = ["proof_sent", "shipped", "delivered"];
+        if (autoNotifyStatuses.includes(req.body.status)) {
+          const { sendProofReady, sendOrderShipped, sendStatusUpdate } = await import("./emailService");
+          
+          if (req.body.status === "proof_sent") {
+            sendProofReady(order.contactEmail, order.orderNumber, order.contactName, order.proofUrl || undefined)
+              .catch(err => console.error("Auto-notify error:", err));
+          } else if (req.body.status === "shipped") {
+            sendOrderShipped(order.contactEmail, order.orderNumber, order.contactName, order.trackingNumber || undefined)
+              .catch(err => console.error("Auto-notify error:", err));
+          } else {
+            sendStatusUpdate(order.contactEmail, order.orderNumber, req.body.status, order.contactName)
+              .catch(err => console.error("Auto-notify error:", err));
+          }
+        }
+      }
+      
       res.json({ success: true, order });
     } catch (error) {
+      console.error("Order update error:", error);
       res.status(500).json({ success: false, error: "Failed to update order" });
     }
   });

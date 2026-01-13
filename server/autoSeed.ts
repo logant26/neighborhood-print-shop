@@ -1,5 +1,60 @@
 import { storage } from "./storage";
 import { curatedProductsFixture } from "./curatedProductsFixture";
+import { db } from "./db";
+import { retailProducts } from "@shared/schema";
+import { sql } from "drizzle-orm";
+
+const retailProductsFixture = [
+  {
+    name: "Plaza Midwood University Sweatshirt",
+    description: "Classic heather grey crewneck sweatshirt featuring Plaza Midwood University crest design. Charlotte, North Carolina.",
+    category: "Sweatshirts",
+    price: "45.00",
+    imageUrl: "/products/plaza-midwood-sweatshirt.png",
+    sizes: ["S", "M", "L", "XL", "2XL"],
+    inStock: true,
+  },
+  {
+    name: "South End University Sweatshirt",
+    description: "Premium navy crewneck sweatshirt featuring South End University crest design. CLT NC.",
+    category: "Sweatshirts",
+    price: "45.00",
+    imageUrl: "/products/south-end-sweatshirt.png",
+    sizes: ["S", "M", "L", "XL", "2XL"],
+    inStock: true,
+  },
+  {
+    name: "Myers Park College Sweatshirt",
+    description: "Classic grey crewneck sweatshirt featuring Myers Park College design in forest green.",
+    category: "Sweatshirts",
+    price: "45.00",
+    imageUrl: "/products/myers-park-sweatshirt.png",
+    sizes: ["S", "M", "L", "XL", "2XL"],
+    inStock: true,
+  },
+];
+
+export async function autoSeedRetailProducts(): Promise<void> {
+  try {
+    const existing = await db.select({ count: sql<number>`count(*)` }).from(retailProducts);
+    const count = Number(existing[0]?.count || 0);
+    
+    if (count >= retailProductsFixture.length) {
+      console.log(`[RetailSeed] Found ${count} retail products. Skipping seed.`);
+      return;
+    }
+    
+    console.log(`[RetailSeed] Found ${count} retail products. Seeding ${retailProductsFixture.length} products...`);
+    
+    for (const product of retailProductsFixture) {
+      await db.insert(retailProducts).values(product).onConflictDoNothing();
+    }
+    
+    console.log(`[RetailSeed] Successfully seeded retail products.`);
+  } catch (error: any) {
+    console.error('[RetailSeed] Error seeding retail products:', error.message);
+  }
+}
 
 const categoryDefinitions = [
   { name: "T-Shirts", slug: "t-shirts", displayOrder: 0, icon: "Shirt" },
@@ -137,8 +192,6 @@ async function insertFixtureProducts(): Promise<{ success: boolean; productsAdde
         manualCategoryId: category.id,
         isApprovedForWholesale: true,
         wholesaleDisplayOrder: displayOrder,
-        source: "ss-activewear",
-        title: `${item.brandName} ${item.styleName}`,
       });
       productsAdded++;
     } catch (err: any) {

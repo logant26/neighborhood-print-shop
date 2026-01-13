@@ -35,6 +35,105 @@ function getStatusVariant(status: string): "default" | "secondary" | "destructiv
   return "default";
 }
 
+const progressSteps = [
+  { status: "quote", label: "Quote", icon: FileText },
+  { status: "pending_payment", label: "Payment", icon: CreditCard },
+  { status: "paid", label: "Confirmed", icon: CircleDollarSign },
+  { status: "pending_proof", label: "Design", icon: Clock },
+  { status: "proof_sent", label: "Review", icon: Send },
+  { status: "proof_approved", label: "Approved", icon: CheckCircle },
+  { status: "in_production", label: "Printing", icon: Package },
+  { status: "quality_check", label: "QC", icon: ClipboardCheck },
+  { status: "shipped", label: "Shipped", icon: Truck },
+  { status: "delivered", label: "Delivered", icon: CheckCircle2 },
+];
+
+function OrderProgress({ currentStatus }: { currentStatus: string }) {
+  const currentIndex = progressSteps.findIndex(s => s.status === currentStatus);
+  
+  if (currentStatus === "cancelled") {
+    return (
+      <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 text-center">
+        <XCircle className="h-8 w-8 mx-auto mb-2 text-destructive" />
+        <p className="font-medium text-destructive">Order Cancelled</p>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="space-y-4">
+      <h4 className="font-medium">Order Progress</h4>
+      <div className="relative">
+        <div className="flex justify-between">
+          {progressSteps.slice(0, 6).map((step, index) => {
+            const isCompleted = index < currentIndex;
+            const isCurrent = progressSteps[currentIndex]?.status === step.status;
+            const Icon = step.icon;
+            
+            return (
+              <div key={step.status} className="flex flex-col items-center flex-1">
+                <div className="relative flex items-center justify-center">
+                  {index > 0 && (
+                    <div className={`absolute right-1/2 w-full h-0.5 -translate-x-1/2 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
+                  )}
+                  <div
+                    className={`relative z-10 flex items-center justify-center w-8 h-8 rounded-full border-2 ${
+                      isCompleted
+                        ? 'bg-primary border-primary text-primary-foreground'
+                        : isCurrent
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-muted bg-background text-muted-foreground'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                </div>
+                <span className={`text-xs mt-2 text-center ${isCurrent ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
+                  {step.label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {currentIndex >= 6 && (
+          <div className="flex justify-between mt-4">
+            {progressSteps.slice(6).map((step, index) => {
+              const actualIndex = index + 6;
+              const isCompleted = actualIndex < currentIndex;
+              const isCurrent = progressSteps[currentIndex]?.status === step.status;
+              const Icon = step.icon;
+              
+              return (
+                <div key={step.status} className="flex flex-col items-center flex-1">
+                  <div className="relative flex items-center justify-center">
+                    {index > 0 && (
+                      <div className={`absolute right-1/2 w-full h-0.5 -translate-x-1/2 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
+                    )}
+                    <div
+                      className={`relative z-10 flex items-center justify-center w-8 h-8 rounded-full border-2 ${
+                        isCompleted
+                          ? 'bg-primary border-primary text-primary-foreground'
+                          : isCurrent
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-muted bg-background text-muted-foreground'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </div>
+                  </div>
+                  <span className={`text-xs mt-2 text-center ${isCurrent ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
+                    {step.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function OrderTracking() {
   const [searchNumber, setSearchNumber] = useState("");
   const [orderNumber, setOrderNumber] = useState<string | null>(null);
@@ -155,6 +254,10 @@ export default function OrderTracking() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-6">
+                <OrderProgress currentStatus={orderStatus} />
+                
+                <Separator />
+                
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <h4 className="font-medium mb-3">Contact Information</h4>
@@ -224,14 +327,16 @@ export default function OrderTracking() {
                 <CardContent>
                   <div className="space-y-4">
                     {history.map((entry) => {
-                      const entryStatus = statusConfig[entry.status] || statusConfig.quote;
+                      const entryStatusKey = entry.status as OrderStatus;
+                      const entryStatusInfo = ORDER_STATUS_CONFIG[entryStatusKey] || ORDER_STATUS_CONFIG.quote;
+                      const EntryIcon = statusIcons[entryStatusKey] || FileText;
                       return (
                         <div key={entry.id} className="flex gap-4 items-start">
                           <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                            <entryStatus.icon className="w-4 h-4" />
+                            <EntryIcon className="w-4 h-4" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="font-medium">{entryStatus.label}</p>
+                            <p className="font-medium">{entryStatusInfo.label}</p>
                             {entry.note && (
                               <p className="text-sm text-muted-foreground">{entry.note}</p>
                             )}

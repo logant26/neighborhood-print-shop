@@ -63,6 +63,7 @@ export interface IStorage {
   updateOrderStatus(id: string, status: string, note?: string): Promise<WholesaleOrder | undefined>;
   updateWholesaleOrder(id: string, updates: Partial<WholesaleOrder>): Promise<WholesaleOrder | undefined>;
   getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]>;
+  addOrderStatusHistoryEntry(orderId: string, status: string, note?: string): Promise<void>;
   getOrderDesignFiles(orderId: string): Promise<any[]>;
   
   getCustomStores(): Promise<CustomStore[]>;
@@ -226,6 +227,14 @@ export class DatabaseStorage implements IStorage {
       .from(orderStatusHistory)
       .where(eq(orderStatusHistory.orderId, orderId))
       .orderBy(desc(orderStatusHistory.createdAt));
+  }
+
+  async addOrderStatusHistoryEntry(orderId: string, status: string, note?: string): Promise<void> {
+    await db.insert(orderStatusHistory).values({
+      orderId,
+      status,
+      note: note || `Status changed to ${status.replace(/_/g, ' ')}`,
+    });
   }
 
   async getCustomStores(): Promise<CustomStore[]> {

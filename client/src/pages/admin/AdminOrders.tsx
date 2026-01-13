@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,46 +25,39 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { WholesaleOrder } from "@shared/schema";
+import { ORDER_STATUS_CONFIG, orderStatusEnum, type OrderStatus } from "@shared/schema";
 
 interface OrdersResponse {
   success: boolean;
   orders: WholesaleOrder[];
 }
 
-const orderStatuses = [
-  "quote",
-  "pending_payment",
-  "paid",
-  "pending_proof",
-  "proof_sent",
-  "proof_approved",
-  "in_production",
-  "shipped",
-  "delivered",
-] as const;
+const orderStatuses = orderStatusEnum.filter(s => s !== "cancelled");
 
 const statusSteps = [
   { status: "quote", label: "Quote", icon: Circle },
-  { status: "pending_payment", label: "Awaiting Payment", icon: Clock },
-  { status: "paid", label: "Paid", icon: CheckCircle2 },
-  { status: "pending_proof", label: "Proof Pending", icon: FileCheck },
-  { status: "proof_sent", label: "Proof Sent", icon: Send },
+  { status: "pending_payment", label: "Payment", icon: CreditCard },
+  { status: "paid", label: "Paid", icon: CircleDollarSign },
+  { status: "pending_proof", label: "Proof", icon: Clock },
+  { status: "proof_sent", label: "Sent", icon: Send },
   { status: "proof_approved", label: "Approved", icon: CheckCircle2 },
   { status: "in_production", label: "Production", icon: Package },
+  { status: "quality_check", label: "QC", icon: ClipboardCheck },
   { status: "shipped", label: "Shipped", icon: Truck },
   { status: "delivered", label: "Delivered", icon: CheckCircle2 },
 ];
 
 const statusColors: Record<string, string> = {
-  quote: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
+  quote: "bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-200",
   pending_payment: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
   paid: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
   pending_proof: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
   proof_sent: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-  proof_approved: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  in_production: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-  shipped: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200",
-  delivered: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
+  proof_approved: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200",
+  in_production: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200",
+  quality_check: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200",
+  shipped: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
+  delivered: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
   cancelled: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
 };
 
@@ -139,17 +132,32 @@ function StatusTimeline({ currentStatus }: { currentStatus: string }) {
 function OrderDetails({ order }: { order: WholesaleOrder }) {
   const printLocations = order.printLocations as Array<{ location: string; colors: number }> | null;
   const { toast } = useToast();
-  const [emailDraft, setEmailDraft] = useState("");
+  const [customMessage, setCustomMessage] = useState("");
 
   const sendNotification = useMutation({
-    mutationFn: async () => {
-      return { success: true };
+    mutationFn: async ({ template, message }: { template: string; message?: string }) => {
+      const res = await apiRequest("POST", `/api/wholesale/orders/${order.id}/notify`, {
+        template,
+        customMessage: message,
+      });
+      return res.json();
     },
     onSuccess: () => {
       toast({ title: "Notification Sent", description: `Email sent to ${order.contactEmail}` });
-      setEmailDraft("");
+      setCustomMessage("");
+      queryClient.invalidateQueries({ queryKey: ["/api/wholesale/orders", order.id, "history"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to send notification", variant: "destructive" });
     },
   });
+
+  const quickNotifications = [
+    { template: "status_update", label: "Status Update", icon: Send },
+    { template: "proof_ready", label: "Proof Ready", icon: FileCheck },
+    { template: "payment_received", label: "Payment Received", icon: CircleDollarSign },
+    { template: "shipped", label: "Order Shipped", icon: Truck },
+  ];
 
   return (
     <div className="p-4 space-y-6">
@@ -216,27 +224,46 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
 
       <Separator />
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         <h4 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
           <Mail className="h-4 w-4" />
-          Quick Customer Notification
+          Customer Notifications
         </h4>
-        <Textarea
-          placeholder="Type a message to send to the customer..."
-          value={emailDraft}
-          onChange={(e) => setEmailDraft(e.target.value)}
-          rows={3}
-          data-testid="input-email-draft"
-        />
-        <Button
-          size="sm"
-          disabled={!emailDraft.trim() || sendNotification.isPending}
-          onClick={() => sendNotification.mutate()}
-          data-testid="button-send-notification"
-        >
-          <Send className="h-4 w-4 mr-2" />
-          Send to {order.contactEmail}
-        </Button>
+        
+        <div className="flex flex-wrap gap-2">
+          {quickNotifications.map((notif) => (
+            <Button
+              key={notif.template}
+              size="sm"
+              variant="outline"
+              disabled={sendNotification.isPending}
+              onClick={() => sendNotification.mutate({ template: notif.template })}
+              data-testid={`button-notify-${notif.template}`}
+            >
+              <notif.icon className="h-4 w-4 mr-2" />
+              {notif.label}
+            </Button>
+          ))}
+        </div>
+
+        <div className="space-y-2">
+          <Textarea
+            placeholder="Or send a custom message..."
+            value={customMessage}
+            onChange={(e) => setCustomMessage(e.target.value)}
+            rows={2}
+            data-testid="input-custom-message"
+          />
+          <Button
+            size="sm"
+            disabled={!customMessage.trim() || sendNotification.isPending}
+            onClick={() => sendNotification.mutate({ template: "custom", message: customMessage })}
+            data-testid="button-send-custom"
+          >
+            <Send className="h-4 w-4 mr-2" />
+            Send Custom Message
+          </Button>
+        </div>
       </div>
     </div>
   );

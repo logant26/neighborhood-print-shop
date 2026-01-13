@@ -6,7 +6,7 @@ import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
-import { autoSeedCuratedProducts } from "./autoSeed";
+import { autoSeedCuratedProducts, autoSeedRetailProducts } from "./autoSeed";
 
 const app = express();
 const httpServer = createServer(app);
@@ -177,7 +177,10 @@ app.use((req, res, next) => {
       
       // Auto-seed products AFTER server is listening (non-blocking for health checks)
       console.log('[Startup] Initializing product catalog...');
-      autoSeedCuratedProducts()
+      Promise.all([
+        autoSeedCuratedProducts(),
+        autoSeedRetailProducts()
+      ])
         .then(() => console.log('[Startup] Product catalog ready.'))
         .catch(err => console.error('[Startup] Failed to seed products:', err));
       
