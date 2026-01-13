@@ -473,12 +473,6 @@ function ArtworkOverlay({
         </>
       )}
       
-      {/* Size indicator */}
-      <div className="absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap">
-        <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-          {artworkWidth}" × {artworkHeight}"
-        </Badge>
-      </div>
     </div>
   );
 }
