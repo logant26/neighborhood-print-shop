@@ -229,6 +229,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const fileInputRef = useRef<HTMLInputElement>(null);
   const prevQuoteRef = useRef<string>("");
   const containerRef = useRef<HTMLDivElement>(null);
+  const colorSectionRef = useRef<HTMLDivElement>(null);
   
   // Scroll to top of OrderBuilder when step changes
   useEffect(() => {
@@ -236,6 +237,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       containerRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [step]);
+  
+  // Scroll to color options when a product is selected
+  useEffect(() => {
+    if (selectedProduct && colorSectionRef.current) {
+      // Small delay to let the color options render
+      setTimeout(() => {
+        colorSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [selectedProduct]);
   
   // Function to assign a design to a location
   const assignDesignToLocation = (locationId: string, designId: string | null) => {
@@ -935,7 +946,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             </div>
 
             {selectedProduct && colorOptions.length > 0 && (
-              <div className="space-y-4">
+              <div ref={colorSectionRef} className="space-y-4">
                 <div>
                   <Label className="text-base font-medium">Select Color</Label>
                   <p className="text-sm text-muted-foreground mb-3">
