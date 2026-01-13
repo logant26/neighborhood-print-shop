@@ -64,7 +64,23 @@ Preferred communication style: Simple, everyday language.
 - **Component Examples**: Each custom component has an example file in `components/examples/`
 - **Storage Interface**: Abstract IStorage interface for data access layer (currently MemStorage, easily swappable to DB)
 
+### Email Service
+- **Provider**: Resend (`server/emailService.ts`)
+- **From Address**: onboarding@resend.dev (staging); needs verified domain for production
+- **Admin Notifications**: Sent to support@neighborhoodclt.com for new orders
+- **Customer Emails**: Order confirmations with tracking links
+- **Templates**: HTML email templates for admin_new_order, order_confirmation, quote_ready
+- **Error Handling**: Non-blocking async (fire-and-forget) to avoid request delays
+
 ## Recent Changes
+
+### January 13, 2026
+- Implemented Resend email integration for order notifications:
+  - Admin notifications sent to support@neighborhoodclt.com for both wholesale orders and checkout orders
+  - Customer confirmation emails with order number and tracking link
+  - Professional HTML email templates with company branding
+  - Non-blocking async email sending to avoid request delays
+- Added Open Graph meta tags to index.html for improved social sharing preview
 
 ### January 9, 2026
 - Added coupon/discount code system:
