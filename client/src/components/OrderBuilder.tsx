@@ -230,6 +230,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const prevQuoteRef = useRef<string>("");
   const containerRef = useRef<HTMLDivElement>(null);
   const colorSectionRef = useRef<HTMLDivElement>(null);
+  const navButtonsRef = useRef<HTMLDivElement>(null);
   
   // Scroll to top of OrderBuilder when step changes
   useEffect(() => {
@@ -247,6 +248,13 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       }, 100);
     }
   }, [selectedProduct]);
+  
+  // Scroll to navigation buttons (show Next button)
+  const scrollToNavButtons = () => {
+    setTimeout(() => {
+      navButtonsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }, 100);
+  };
   
   // Function to assign a design to a location
   const assignDesignToLocation = (locationId: string, designId: string | null) => {
@@ -896,6 +904,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                         setSelectedCategory(category.id);
                         setSelectedProduct(null);
                         setSelectedColor("");
+                        scrollToNavButtons();
                       }}
                       data-testid={`category-${category.slug}`}
                     >
@@ -1038,6 +1047,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                           onClick={() => {
                             if (!isOutOfStock) {
                               setSelectedColor(color.colorName);
+                              scrollToNavButtons();
                             }
                           }}
                           data-testid={`color-swatch-${color.colorName.replace(/\s+/g, '-').toLowerCase()}`}
@@ -1824,7 +1834,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       <CardContent className="space-y-6">
         {renderStep()}
 
-        <div className="flex items-center justify-between gap-4 pt-4 border-t">
+        <div ref={navButtonsRef} className="flex items-center justify-between gap-4 pt-4 border-t">
           <Button
             variant="outline"
             onClick={() => setStep(s => Math.max(1, s - 1))}
