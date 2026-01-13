@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image as ImageIcon, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck, Plus, Mail } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image as ImageIcon, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck, Plus, Mail, Save, LogOut } from "lucide-react";
+import { useLocation } from "wouter";
 import { ARTWORK_SIZE_PRESETS, PRINT_LOCATION_SPECS, chooseBestPrintMethod, SHIPPING_OPTIONS, calculateDecorationPricing, type PrintMethod, type ShippingMethod } from "@shared/pricing";
 import { GiPoloShirt, GiTShirt, GiHoodie, GiShorts, GiTrousers, GiBilledCap, GiBackpack, GiBabyFace, GiSleevelessJacket, GiShirt, GiMonclerJacket } from "react-icons/gi";
 import type { IconType } from "react-icons";
@@ -231,6 +233,30 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const containerRef = useRef<HTMLDivElement>(null);
   const colorSectionRef = useRef<HTMLDivElement>(null);
   const navButtonsRef = useRef<HTMLDivElement>(null);
+  const [showLeaveDialog, setShowLeaveDialog] = useState(false);
+  const [, navigate] = useLocation();
+  
+  // Check if order has been started (any progress made)
+  const hasOrderProgress = useMemo(() => {
+    return selectedCategory !== "" || 
+           selectedProduct !== null || 
+           designs.length > 0 || 
+           Object.values(quantities).some(q => q > 0);
+  }, [selectedCategory, selectedProduct, designs, quantities]);
+  
+  // Browser beforeunload warning for unsaved changes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasOrderProgress) {
+        e.preventDefault();
+        e.returnValue = '';
+        return '';
+      }
+    };
+    
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasOrderProgress]);
   
   // Scroll to top of OrderBuilder when step changes
   useEffect(() => {
@@ -1742,10 +1768,26 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   return (
     <Card ref={containerRef} className="w-full">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Shirt className="h-5 w-5" />
-          Build Your Order
-        </CardTitle>
+        <div className="flex items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <Shirt className="h-5 w-5" />
+            Build Your Order
+          </CardTitle>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              if (hasOrderProgress) {
+                setShowLeaveDialog(true);
+              } else {
+                navigate('/');
+              }
+            }}
+            data-testid="button-close-order-builder"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
         <CardDescription>
           Step {step} of 6: {stepTitles[step - 1]}
         </CardDescription>
@@ -1803,6 +1845,42 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           )}
         </div>
       </CardContent>
+      
+      {/* Leave Confirmation Dialog */}
+      <AlertDialog open={showLeaveDialog} onOpenChange={setShowLeaveDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave Order Builder?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have an order in progress. What would you like to do?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel className="mt-0">
+              Continue Building
+            </AlertDialogCancel>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowLeaveDialog(false);
+                navigate('/login?redirect=/wholesale&save=true');
+              }}
+              data-testid="button-save-order"
+            >
+              <Save className="h-4 w-4 mr-2" />
+              Save & Login
+            </Button>
+            <AlertDialogAction 
+              onClick={() => setShowLeaveDialog(false)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-leave-order"
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Leave Without Saving
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
