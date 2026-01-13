@@ -5,8 +5,35 @@ import { z } from "zod";
 
 export { users, sessions } from "./models/auth";
 
-export const orderStatusEnum = ["quote", "pending_proof", "proof_sent", "proof_approved", "in_production", "shipped", "delivered", "cancelled"] as const;
+export const orderStatusEnum = [
+  "quote",           // Initial quote request submitted
+  "pending_payment", // Awaiting payment/deposit
+  "paid",            // Payment received
+  "pending_proof",   // Awaiting design proof creation
+  "proof_sent",      // Proof sent to customer
+  "proof_approved",  // Customer approved proof
+  "in_production",   // Order is being produced
+  "quality_check",   // Production complete, quality review
+  "shipped",         // Order shipped
+  "delivered",       // Order delivered
+  "cancelled"        // Order cancelled
+] as const;
 export type OrderStatus = typeof orderStatusEnum[number];
+
+// Status configuration for UI display
+export const ORDER_STATUS_CONFIG: Record<OrderStatus, { label: string; description: string; color: string }> = {
+  quote: { label: "Quote Requested", description: "Your quote request is being reviewed", color: "bg-slate-500" },
+  pending_payment: { label: "Awaiting Payment", description: "Payment or deposit required to proceed", color: "bg-amber-500" },
+  paid: { label: "Payment Received", description: "Your payment has been confirmed", color: "bg-green-500" },
+  pending_proof: { label: "Creating Proof", description: "Our design team is preparing your proof", color: "bg-blue-500" },
+  proof_sent: { label: "Proof Ready", description: "Please review and approve your proof", color: "bg-purple-500" },
+  proof_approved: { label: "Proof Approved", description: "Your design is ready for production", color: "bg-indigo-500" },
+  in_production: { label: "In Production", description: "Your order is being printed", color: "bg-cyan-500" },
+  quality_check: { label: "Quality Check", description: "Final inspection before shipping", color: "bg-teal-500" },
+  shipped: { label: "Shipped", description: "Your order is on its way", color: "bg-emerald-500" },
+  delivered: { label: "Delivered", description: "Order has been delivered", color: "bg-green-600" },
+  cancelled: { label: "Cancelled", description: "Order has been cancelled", color: "bg-red-500" },
+};
 
 export const retailProducts = pgTable("retail_products", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

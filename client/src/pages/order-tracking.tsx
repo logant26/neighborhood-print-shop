@@ -6,19 +6,34 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Search, Package, Clock, CheckCircle, AlertCircle, Truck, FileText } from "lucide-react";
+import { 
+  Search, Package, Clock, CheckCircle, AlertCircle, Truck, FileText, 
+  CreditCard, Send, Eye, ClipboardCheck, CircleDollarSign, XCircle,
+  CheckCircle2
+} from "lucide-react";
 import type { WholesaleOrder } from "@shared/schema";
+import { ORDER_STATUS_CONFIG, orderStatusEnum, type OrderStatus } from "@shared/schema";
 
-const statusConfig: Record<string, { label: string; icon: any; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-  quote: { label: "Quote Pending", icon: FileText, variant: "secondary" },
-  deposit_paid: { label: "Deposit Paid", icon: CheckCircle, variant: "default" },
-  paid: { label: "Fully Paid", icon: CheckCircle, variant: "default" },
-  in_production: { label: "In Production", icon: Package, variant: "default" },
-  proof_ready: { label: "Proof Ready", icon: AlertCircle, variant: "outline" },
-  proof_approved: { label: "Proof Approved", icon: CheckCircle, variant: "default" },
-  shipped: { label: "Shipped", icon: Truck, variant: "default" },
-  completed: { label: "Completed", icon: CheckCircle, variant: "default" },
+const statusIcons: Record<OrderStatus, React.ElementType> = {
+  quote: FileText,
+  pending_payment: CreditCard,
+  paid: CircleDollarSign,
+  pending_proof: Clock,
+  proof_sent: Send,
+  proof_approved: CheckCircle,
+  in_production: Package,
+  quality_check: ClipboardCheck,
+  shipped: Truck,
+  delivered: CheckCircle2,
+  cancelled: XCircle,
 };
+
+function getStatusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
+  if (status === "cancelled") return "destructive";
+  if (status === "quote" || status === "pending_payment") return "secondary";
+  if (status === "proof_sent") return "outline";
+  return "default";
+}
 
 export default function OrderTracking() {
   const [searchNumber, setSearchNumber] = useState("");
@@ -61,7 +76,9 @@ export default function OrderTracking() {
 
   const order = orderData?.order;
   const history = historyData?.history || [];
-  const status = order ? statusConfig[order.status] || statusConfig.quote : null;
+  const orderStatus = order?.status as OrderStatus;
+  const statusInfo = orderStatus ? ORDER_STATUS_CONFIG[orderStatus] : null;
+  const StatusIcon = orderStatus ? statusIcons[orderStatus] : FileText;
 
   return (
     <div className="min-h-screen bg-background">
@@ -118,7 +135,7 @@ export default function OrderTracking() {
           </Card>
         )}
 
-        {order && status && (
+        {order && statusInfo && (
           <div className="space-y-6">
             <Card>
               <CardHeader>
@@ -131,9 +148,9 @@ export default function OrderTracking() {
                       Placed on {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : "Unknown"}
                     </CardDescription>
                   </div>
-                  <Badge variant={status.variant} className="w-fit" data-testid="badge-order-status">
-                    <status.icon className="w-4 h-4 mr-2" />
-                    {status.label}
+                  <Badge variant={getStatusVariant(orderStatus)} className="w-fit" data-testid="badge-order-status">
+                    <StatusIcon className="w-4 h-4 mr-2" />
+                    {statusInfo.label}
                   </Badge>
                 </div>
               </CardHeader>
