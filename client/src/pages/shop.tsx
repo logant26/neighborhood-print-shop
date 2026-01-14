@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import Footer from "@/components/Footer";
 import { useToast } from "@/hooks/use-toast";
@@ -54,10 +54,23 @@ export default function Shop({ onAddToCart }: ShopProps) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showCart, setShowCart] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const colorSectionRef = useRef<HTMLDivElement>(null);
+  const sizeSectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setCart(getStoredCart());
   }, []);
+
+  useEffect(() => {
+    if (selectedProduct) {
+      setTimeout(() => {
+        const targetRef = colorSectionRef.current || sizeSectionRef.current;
+        if (targetRef) {
+          targetRef.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 150);
+    }
+  }, [selectedProduct]);
 
   useEffect(() => {
     saveCart(cart);
@@ -318,7 +331,7 @@ export default function Shop({ onAddToCart }: ShopProps) {
                   )}
 
                   {selectedProduct.colors && selectedProduct.colors.length > 0 ? (
-                    <div>
+                    <div ref={colorSectionRef}>
                       <h4 className="font-medium mb-2">Color</h4>
                       <div className="flex flex-wrap gap-2">
                         {selectedProduct.colors.map((color) => (
@@ -339,7 +352,7 @@ export default function Shop({ onAddToCart }: ShopProps) {
                   ) : null}
 
                   {selectedProduct.sizes && selectedProduct.sizes.length > 0 && (
-                    <div>
+                    <div ref={sizeSectionRef}>
                       <h4 className="font-medium mb-2">Size</h4>
                       <div className="flex flex-wrap gap-2">
                         {selectedProduct.sizes.map((size) => (
