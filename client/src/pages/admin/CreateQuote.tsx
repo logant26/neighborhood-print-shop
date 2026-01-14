@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign } from "lucide-react";
+import { SCREEN_PRINT_FACILITY_COSTS, OVERHEAD_CONFIG } from "@shared/pricing";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -196,7 +197,7 @@ export default function CreateQuote() {
         const data = await response.json();
         if (data.success && data.products) {
           // Extract unique colors
-          const uniqueColors = [...new Set(data.products.map((p: SSProductData) => p.colorName))];
+          const uniqueColors = Array.from(new Set(data.products.map((p: SSProductData) => p.colorName))) as string[];
           setLineItems(prev => prev.map(item => 
             item.id === lineItemId 
               ? { ...item, availableColors: uniqueColors as string[] }
@@ -292,6 +293,35 @@ export default function CreateQuote() {
     setFees(fees.map(f => f.id === id ? { ...f, [field]: value } : f));
   };
 
+  // Get quantity tier for screen print pricing
+  const getQuantityTier = (qty: number): string => {
+    if (qty <= 5) return '1-5';
+    if (qty <= 23) return '6-23';
+    if (qty <= 47) return '24-47';
+    if (qty <= 95) return '48-95';
+    if (qty <= 143) return '96-143';
+    if (qty <= 287) return '144-287';
+    if (qty <= 499) return '288-499';
+    if (qty <= 999) return '500-999';
+    return '1000+';
+  };
+
+  // Calculate imprint cost for a single imprint
+  const getImprintCost = (colors: number, quantity: number): number => {
+    if (quantity === 0 || colors === 0) return 0;
+    const colorCount = Math.min(colors, 6); // Max 6 colors in pricing table
+    const tier = getQuantityTier(quantity);
+    const facilityCost = SCREEN_PRINT_FACILITY_COSTS[colorCount]?.[tier] || 0;
+    // Apply markup (2x for decoration)
+    return facilityCost * OVERHEAD_CONFIG.decorationMarkup * quantity;
+  };
+
+  // Calculate total imprint costs for a line item
+  const getLineItemImprintCost = (item: LineItem): number => {
+    const qty = Object.values(item.sizeQuantities).reduce((sum, q) => sum + q, 0);
+    return item.imprints.reduce((sum, imprint) => sum + getImprintCost(imprint.colors, qty), 0);
+  };
+
   // Calculate totals
   const getTotalQuantity = (item: LineItem) => {
     return Object.values(item.sizeQuantities).reduce((sum, qty) => sum + qty, 0);
@@ -299,11 +329,15 @@ export default function CreateQuote() {
 
   const getLineItemTotal = (item: LineItem) => {
     const qty = getTotalQuantity(item);
-    return qty * item.unitPrice;
+    const garmentCost = qty * item.unitPrice;
+    const imprintCost = getLineItemImprintCost(item);
+    return garmentCost + imprintCost;
   };
 
   const totalQuantity = lineItems.reduce((sum, item) => sum + getTotalQuantity(item), 0);
-  const itemTotal = lineItems.reduce((sum, item) => sum + getLineItemTotal(item), 0);
+  const garmentTotal = lineItems.reduce((sum, item) => sum + (getTotalQuantity(item) * item.unitPrice), 0);
+  const imprintTotal = lineItems.reduce((sum, item) => sum + getLineItemImprintCost(item), 0);
+  const itemTotal = garmentTotal + imprintTotal;
   const feesTotal = fees.reduce((sum, fee) => sum + (fee.quantity * fee.amount), 0);
   const subTotal = itemTotal + feesTotal;
 
@@ -647,7 +681,10 @@ export default function CreateQuote() {
               {/* Imprints */}
               {item.imprints.length > 0 && (
                 <div className="space-y-2 pl-4 border-l-2 border-primary/20">
-                  {item.imprints.map((imprint) => (
+                  {item.imprints.map((imprint) => {
+                    const qty = getTotalQuantity(item);
+                    const impCost = getImprintCost(imprint.colors, qty);
+                    return (
                     <div key={imprint.id} className="flex items-center gap-3 p-2 bg-background rounded">
                       <Palette className="h-4 w-4 text-muted-foreground" />
                       <Select
@@ -680,6 +717,9 @@ export default function CreateQuote() {
                         className="flex-1 h-8"
                         data-testid={`input-imprint-desc-${imprint.id}`}
                       />
+                      <span className="text-sm font-medium text-primary min-w-20 text-right">
+                        ${impCost.toFixed(2)}
+                      </span>
                       <Button
                         size="icon"
                         variant="ghost"
@@ -690,7 +730,8 @@ export default function CreateQuote() {
                         <Trash2 className="h-3 w-3" />
                       </Button>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -791,11 +832,15 @@ export default function CreateQuote() {
                 <span className="font-medium">{totalQuantity}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Item Total</span>
-                <span>${itemTotal.toFixed(2)}</span>
+                <span className="text-muted-foreground">Garments</span>
+                <span>${garmentTotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Fees Total</span>
+                <span className="text-muted-foreground">Imprints/Decoration</span>
+                <span>${imprintTotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Fees</span>
                 <span>${feesTotal.toFixed(2)}</span>
               </div>
               <Separator />
