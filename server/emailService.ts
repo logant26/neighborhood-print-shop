@@ -3,7 +3,7 @@ import { Resend } from 'resend';
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 const ADMIN_EMAIL = 'support@neighborhoodclt.com';
-const FROM_EMAIL = 'Neighborhood Print Shop <orders@neighborhoodclt.com>';
+const FROM_EMAIL = 'Neighborhood Print Shop <orders@orders.neighborhoodclt.com>';
 
 type EmailTemplate = 'order_confirmation' | 'payment_received' | 'proof_ready' | 'order_shipped' | 'order_status_update' | 'admin_new_order' | 'abandoned_cart';
 
