@@ -1021,13 +1021,195 @@ export async function registerRoutes(
         sentBy: user?.id,
       });
 
-      // TODO: Integrate with SendGrid/Resend here
-      // For now, mark as sent after "sending"
-      await storage.updateEmailLogStatus(log.id, "sent");
+      // Save/update customer contact
+      if (recipientEmail) {
+        await storage.upsertCustomer({
+          email: recipientEmail,
+          name: recipientName,
+        });
+      }
 
-      res.json({ success: true, email: log, message: "Email logged successfully" });
+      // Send via Resend
+      try {
+        const { sendCustomEmail } = await import("./emailService");
+        await sendCustomEmail(recipientEmail, subject, body);
+        await storage.updateEmailLogStatus(log.id, "sent");
+      } catch (emailError: any) {
+        await storage.updateEmailLogStatus(log.id, "failed", emailError.message);
+        throw emailError;
+      }
+
+      res.json({ success: true, email: log, message: "Email sent successfully" });
     } catch (error) {
+      console.error("Email send error:", error);
       res.status(500).json({ success: false, error: "Failed to send email" });
+    }
+  });
+
+  // Admin: Customer contacts for autocomplete
+  app.get("/api/admin/customers", requireAdmin, async (req, res) => {
+    try {
+      const { search } = req.query;
+      if (search && typeof search === "string" && search.length > 0) {
+        const customers = await storage.searchCustomers(search);
+        res.json({ success: true, customers });
+      } else {
+        const customers = await storage.getCustomers();
+        res.json({ success: true, customers });
+      }
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch customers" });
+    }
+  });
+
+  // Admin: Email templates
+  app.get("/api/admin/email-templates", requireAdmin, async (req, res) => {
+    try {
+      const templates = await storage.getEmailTemplates();
+      res.json({ success: true, templates });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch templates" });
+    }
+  });
+
+  app.post("/api/admin/email-templates", requireAdmin, async (req, res) => {
+    try {
+      const template = await storage.createEmailTemplate(req.body);
+      res.json({ success: true, template });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to create template" });
+    }
+  });
+
+  app.patch("/api/admin/email-templates/:id", requireAdmin, async (req, res) => {
+    try {
+      const template = await storage.updateEmailTemplate(req.params.id, req.body);
+      res.json({ success: true, template });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update template" });
+    }
+  });
+
+  app.delete("/api/admin/email-templates/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteEmailTemplate(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete template" });
+    }
+  });
+
+  app.post("/api/admin/email-templates/seed", requireAdmin, async (req, res) => {
+    try {
+      const existing = await storage.getEmailTemplates();
+      if (existing.length > 0) {
+        return res.json({ success: true, message: "Templates already exist", templates: existing });
+      }
+      
+      const defaultTemplates = [
+        {
+          name: "Quote Ready",
+          type: "quote_ready",
+          subject: "Your Quote is Ready - Neighborhood Print Shop",
+          body: `Hi {{name}},
+
+Thank you for your interest in Neighborhood Print Shop! Your quote is ready for review.
+
+Order Details:
+- Style: {{garmentStyle}}
+- Color: {{garmentColor}}
+- Quantity: {{quantity}}
+- Estimated Total: {{totalPrice}}
+
+To proceed with your order, please review and approve the quote at your convenience.
+
+If you have any questions, feel free to reply to this email or call us.
+
+Best regards,
+Neighborhood Print Shop Team
+support@neighborhoodclt.com`,
+        },
+        {
+          name: "Proof Ready for Review",
+          type: "proof_ready",
+          subject: "Your Proof is Ready - Neighborhood Print Shop",
+          body: `Hi {{name}},
+
+Great news! Your proof is ready for review.
+
+Please take a moment to review the artwork proof carefully. Once you approve, we'll move your order into production.
+
+To approve your proof, simply reply to this email with "APPROVED" or contact us if you need any changes.
+
+We look forward to hearing from you!
+
+Best regards,
+Neighborhood Print Shop Team`,
+        },
+        {
+          name: "Order Shipped",
+          type: "shipping_notice",
+          subject: "Your Order Has Shipped! - Neighborhood Print Shop",
+          body: `Hi {{name}},
+
+Exciting news! Your order #{{orderNumber}} has been shipped.
+
+Tracking Information:
+- Carrier: {{carrier}}
+- Tracking Number: {{trackingNumber}}
+
+You can track your package using the tracking number above.
+
+Thank you for choosing Neighborhood Print Shop!
+
+Best regards,
+Neighborhood Print Shop Team`,
+        },
+        {
+          name: "Payment Reminder",
+          type: "payment_reminder",
+          subject: "Payment Reminder - Neighborhood Print Shop",
+          body: `Hi {{name}},
+
+This is a friendly reminder that your order #{{orderNumber}} is awaiting payment.
+
+Order Total: {{totalPrice}}
+
+To proceed with your order, please complete the payment at your earliest convenience.
+
+If you have any questions about your order or need assistance with payment, please don't hesitate to reach out.
+
+Best regards,
+Neighborhood Print Shop Team`,
+        },
+        {
+          name: "Thank You / Follow-up",
+          type: "follow_up",
+          subject: "Thank You for Your Order! - Neighborhood Print Shop",
+          body: `Hi {{name}},
+
+Thank you for your recent order with Neighborhood Print Shop!
+
+We hope you're enjoying your custom apparel. If you have a moment, we'd love to hear your feedback.
+
+If you have any questions or need anything else, please don't hesitate to reach out.
+
+Thank you for supporting our mission!
+
+Best regards,
+Neighborhood Print Shop Team`,
+        },
+      ];
+
+      const created = [];
+      for (const t of defaultTemplates) {
+        const template = await storage.createEmailTemplate(t);
+        created.push(template);
+      }
+
+      res.json({ success: true, templates: created });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to seed templates" });
     }
   });
 

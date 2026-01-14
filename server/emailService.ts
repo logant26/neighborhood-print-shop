@@ -301,3 +301,48 @@ export async function sendAbandonedCartEmail(email: string, customerName: string
     garmentInfo 
   });
 }
+
+// Custom email from admin compose
+export async function sendCustomEmail(to: string, subject: string, body: string) {
+  const { Resend } = await import('resend');
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  
+  if (!process.env.RESEND_API_KEY) {
+    console.log('[Email] No RESEND_API_KEY, skipping custom email');
+    return false;
+  }
+
+  try {
+    const htmlBody = body
+      .replace(/\n\n/g, '</p><p>')
+      .replace(/\n/g, '<br>');
+    
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="text-align: center; margin-bottom: 20px;">
+          <h2 style="color: #1a1a1a; margin: 0;">Neighborhood Print Shop</h2>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; border-radius: 8px;">
+          <p>${htmlBody}</p>
+        </div>
+        <div style="text-align: center; margin-top: 20px; color: #666; font-size: 12px;">
+          <p>Neighborhood Print Shop | support@neighborhoodclt.com</p>
+        </div>
+      </div>
+    `;
+
+    const result = await resend.emails.send({
+      from: 'Neighborhood Print Shop <onboarding@resend.dev>',
+      to: [to],
+      subject,
+      html,
+      text: body,
+    });
+
+    console.log(`[Email] Custom email sent to ${to}: ${subject}`);
+    return true;
+  } catch (error) {
+    console.error('[Email] Failed to send custom email:', error);
+    throw error;
+  }
+}

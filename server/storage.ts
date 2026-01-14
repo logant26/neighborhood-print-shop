@@ -13,6 +13,10 @@ import {
   type InsertCalendarEvent,
   type EmailLog,
   type InsertEmailLog,
+  type Customer,
+  type InsertCustomer,
+  type EmailTemplate,
+  type InsertEmailTemplate,
   type Supplier,
   type InsertSupplier,
   type ProductCategory,
@@ -36,6 +40,8 @@ import {
   orderStatusHistory,
   calendarEvents,
   emailLog,
+  customers,
+  emailTemplates,
   orderDesignFiles,
   suppliers,
   productCategories,
@@ -96,6 +102,19 @@ export interface IStorage {
   getEmailLogs(orderId?: string): Promise<EmailLog[]>;
   createEmailLog(log: InsertEmailLog): Promise<EmailLog>;
   updateEmailLogStatus(id: string, status: string, errorMessage?: string): Promise<EmailLog | undefined>;
+
+  // Admin: Customer contacts (for autocomplete)
+  getCustomers(): Promise<Customer[]>;
+  searchCustomers(query: string): Promise<Customer[]>;
+  getCustomerByEmail(email: string): Promise<Customer | undefined>;
+  upsertCustomer(customer: InsertCustomer): Promise<Customer>;
+
+  // Admin: Email templates
+  getEmailTemplates(): Promise<EmailTemplate[]>;
+  getEmailTemplate(id: string): Promise<EmailTemplate | undefined>;
+  createEmailTemplate(template: InsertEmailTemplate): Promise<EmailTemplate>;
+  updateEmailTemplate(id: string, updates: Partial<InsertEmailTemplate>): Promise<EmailTemplate | undefined>;
+  deleteEmailTemplate(id: string): Promise<boolean>;
 
   // Admin: Analytics
   getOrderStats(): Promise<{ totalOrders: number; totalRevenue: number; avgOrderValue: number }>;
@@ -395,6 +414,75 @@ export class DatabaseStorage implements IStorage {
       .where(eq(emailLog.id, id))
       .returning();
     return updated;
+  }
+
+  // Admin: Customer contacts (for autocomplete)
+  async getCustomers(): Promise<Customer[]> {
+    return db.select().from(customers).orderBy(desc(customers.lastOrderAt));
+  }
+
+  async searchCustomers(query: string): Promise<Customer[]> {
+    const lowerQuery = query.toLowerCase();
+    const allCustomers = await db.select().from(customers);
+    return allCustomers.filter(c => 
+      c.email.toLowerCase().includes(lowerQuery) ||
+      (c.name && c.name.toLowerCase().includes(lowerQuery)) ||
+      (c.company && c.company.toLowerCase().includes(lowerQuery))
+    ).slice(0, 10);
+  }
+
+  async getCustomerByEmail(email: string): Promise<Customer | undefined> {
+    const [customer] = await db.select().from(customers).where(eq(customers.email, email.toLowerCase()));
+    return customer;
+  }
+
+  async upsertCustomer(customer: InsertCustomer): Promise<Customer> {
+    const existing = await this.getCustomerByEmail(customer.email);
+    if (existing) {
+      const [updated] = await db.update(customers)
+        .set({ 
+          ...customer,
+          email: customer.email.toLowerCase(),
+          totalOrders: (existing.totalOrders || 0) + 1,
+          lastOrderAt: new Date(),
+          updatedAt: new Date()
+        })
+        .where(eq(customers.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(customers)
+      .values({ ...customer, email: customer.email.toLowerCase() })
+      .returning();
+    return created;
+  }
+
+  // Admin: Email templates
+  async getEmailTemplates(): Promise<EmailTemplate[]> {
+    return db.select().from(emailTemplates).orderBy(emailTemplates.name);
+  }
+
+  async getEmailTemplate(id: string): Promise<EmailTemplate | undefined> {
+    const [template] = await db.select().from(emailTemplates).where(eq(emailTemplates.id, id));
+    return template;
+  }
+
+  async createEmailTemplate(template: InsertEmailTemplate): Promise<EmailTemplate> {
+    const [created] = await db.insert(emailTemplates).values(template).returning();
+    return created;
+  }
+
+  async updateEmailTemplate(id: string, updates: Partial<InsertEmailTemplate>): Promise<EmailTemplate | undefined> {
+    const [updated] = await db.update(emailTemplates)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(emailTemplates.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteEmailTemplate(id: string): Promise<boolean> {
+    await db.delete(emailTemplates).where(eq(emailTemplates.id, id));
+    return true;
   }
 
   // Admin: Analytics
