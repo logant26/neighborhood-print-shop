@@ -88,6 +88,32 @@ export const OVERHEAD_CONFIG = {
 };
 
 // ============================================
+// SIZE UPCHARGES (for larger sizes)
+// ============================================
+// Per-piece upcharges for extended sizes (from S&S Activewear pricing)
+export const SIZE_UPCHARGES: Record<string, number> = {
+  'S': 0,
+  'M': 0,
+  'L': 0,
+  'XL': 0,
+  '2XL': 2.50,
+  '3XL': 3.50,
+  '4XL': 4.50,
+  '5XL': 5.50,
+  '6XL': 6.50,
+};
+
+// Calculate total size upcharge based on quantity breakdown
+export function calculateSizeUpcharges(quantities: Record<string, number>): number {
+  let total = 0;
+  for (const [size, qty] of Object.entries(quantities)) {
+    const upcharge = SIZE_UPCHARGES[size] || 0;
+    total += upcharge * qty;
+  }
+  return total;
+}
+
+// ============================================
 // SHIPPING OPTIONS
 // ============================================
 export type ShippingMethod = 'standard' | 'expedited' | 'pickup';
@@ -305,6 +331,7 @@ export interface DecorationPricing {
   // Breakdown for display
   breakdown: {
     garmentTotal: number;
+    sizeUpchargeTotal: number;
     decorationTotal: number;
     handlingTotal: number;
     overheadAmount: number;
@@ -325,6 +352,7 @@ export function calculateDecorationPricing(params: {
   stitchCount?: number;          // For embroidery
   printLocations: number;
   rushOrder: boolean;
+  sizeQuantities?: Record<string, number>;  // For size upcharges
 }): DecorationPricing {
   const {
     garmentCostPerPiece,
@@ -336,6 +364,7 @@ export function calculateDecorationPricing(params: {
     stitchCount = 7000,
     printLocations,
     rushOrder,
+    sizeQuantities = {},
   } = params;
 
   // Calculate decoration cost per location
@@ -363,14 +392,17 @@ export function calculateDecorationPricing(params: {
     decorationCostPerPiece = decorationTotal / quantity;
   }
 
-  // Garment total
+  // Garment total (base price)
   const garmentTotal = garmentCostPerPiece * quantity;
+
+  // Size upcharges for extended sizes (2XL+)
+  const sizeUpchargeTotal = calculateSizeUpcharges(sizeQuantities);
 
   // Handling fee
   const handlingTotal = OVERHEAD_CONFIG.handlingFeePerPiece * quantity;
 
-  // Subtotal before overhead
-  const subtotalBeforeOverhead = garmentTotal + decorationTotal + handlingTotal;
+  // Subtotal before overhead (includes size upcharges)
+  const subtotalBeforeOverhead = garmentTotal + sizeUpchargeTotal + decorationTotal + handlingTotal;
 
   // Overhead
   const overheadAmount = subtotalBeforeOverhead * OVERHEAD_CONFIG.overheadPercentage;
@@ -395,6 +427,7 @@ export function calculateDecorationPricing(params: {
     pricePerPiece,
     breakdown: {
       garmentTotal,
+      sizeUpchargeTotal,
       decorationTotal,
       handlingTotal,
       overheadAmount,

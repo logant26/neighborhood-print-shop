@@ -34,6 +34,7 @@ interface OrderData {
   artworkHeight?: number;
   isComplete?: boolean;
   shippingMethod?: ShippingMethod;
+  sizeQuantities?: Record<string, number>;
 }
 
 interface CouponInfo {
@@ -75,6 +76,7 @@ export default function Wholesale() {
     artworkHeight: 12,
     isComplete: false,
     shippingMethod: 'standard',
+    sizeQuantities: {},
   });
   const [appliedCoupon, setAppliedCoupon] = useState<CouponInfo | null>(null);
   const [couponDiscount, setCouponDiscount] = useState(0);
@@ -318,6 +320,7 @@ export default function Wholesale() {
                   artworkHeight: data.artworkHeight,
                   isComplete: data.isComplete,
                   shippingMethod: data.shippingMethod,
+                  sizeQuantities: data.sizeQuantities,
                 })}
                 onSubmit={handlePayNow}
                 onRequestQuote={handleRequestQuote}
@@ -336,6 +339,7 @@ export default function Wholesale() {
                 stitchCount={quoteData.stitchCount}
                 rushOrder={quoteData.rushOrder}
                 shippingMethod={quoteData.shippingMethod}
+                sizeQuantities={quoteData.sizeQuantities}
                 onRequestQuote={handleRequestQuote}
                 onPayNow={isOrderReady ? handlePayNow : undefined}
                 appliedCoupon={appliedCoupon}

@@ -28,6 +28,7 @@ interface QuoteCalculatorProps {
   stitchCount?: number;
   rushOrder?: boolean;
   shippingMethod?: ShippingMethod;
+  sizeQuantities?: Record<string, number>;  // For size upcharges
   onRequestQuote?: () => void;
   onPayNow?: () => void;
   appliedCoupon?: CouponInfo | null;
@@ -48,6 +49,7 @@ export default function QuoteCalculator({
   stitchCount = 7000,
   rushOrder = false,
   shippingMethod = 'standard',
+  sizeQuantities = {},
   onRequestQuote,
   onPayNow,
   appliedCoupon,
@@ -74,15 +76,16 @@ export default function QuoteCalculator({
     stitchCount,
     printLocations: Math.max(printLocations, 1),
     rushOrder,
-  }) : { breakdown: { garmentTotal: 0, decorationTotal: 0, handlingTotal: 0, overheadAmount: 0, rushFee: 0 }, total: 0, pricePerPiece: 0 };
+    sizeQuantities,
+  }) : { breakdown: { garmentTotal: 0, sizeUpchargeTotal: 0, decorationTotal: 0, handlingTotal: 0, overheadAmount: 0, rushFee: 0 }, total: 0, pricePerPiece: 0 };
 
   const { breakdown, total, pricePerPiece } = pricing;
 
   // Calculate shipping cost
   const shippingCost = hasSelection ? calculateShippingCost(shippingMethod, safeQuantity) : 0;
 
-  // Calculate combined subtotal (garments + decoration + handling + overhead)
-  const subtotal = breakdown.garmentTotal + breakdown.decorationTotal + breakdown.handlingTotal + breakdown.overheadAmount;
+  // Calculate combined subtotal (garments + size upcharges + decoration + handling + overhead)
+  const subtotal = breakdown.garmentTotal + breakdown.sizeUpchargeTotal + breakdown.decorationTotal + breakdown.handlingTotal + breakdown.overheadAmount;
   
   // Grand total including shipping (before coupon)
   const totalBeforeDiscount = total + shippingCost;
@@ -171,6 +174,11 @@ export default function QuoteCalculator({
             <span className="text-muted-foreground">Subtotal</span>
             <span>${subtotal.toFixed(2)}</span>
           </div>
+          {breakdown.sizeUpchargeTotal > 0 && (
+            <div className="flex justify-between text-muted-foreground text-xs">
+              <span className="ml-2">(Includes +${breakdown.sizeUpchargeTotal.toFixed(2)} for extended sizes)</span>
+            </div>
+          )}
           {rushOrder && breakdown.rushFee > 0 && (
             <div className="flex justify-between text-amber-600 dark:text-amber-400">
               <span className="flex items-center gap-1">

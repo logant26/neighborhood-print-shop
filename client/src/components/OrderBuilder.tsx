@@ -179,6 +179,7 @@ interface OrderBuilderProps {
     artworkHeight?: number;
     isComplete?: boolean;
     shippingMethod?: ShippingMethod;
+    sizeQuantities?: Record<string, number>;
   }) => void;
   onSubmit?: () => void;
   onRequestQuote?: () => void;
@@ -226,7 +227,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const [mockupContainerWidth, setMockupContainerWidth] = useState(300);
   const [colorCount, setColorCount] = useState(1);
   const [quantities, setQuantities] = useState<Record<string, number>>({
-    S: 0, M: 0, L: 0, XL: 0, "2XL": 0, "3XL": 0,
+    S: 0, M: 0, L: 0, XL: 0, "2XL": 0, "3XL": 0, "4XL": 0, "5XL": 0,
   });
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
   const [designAssignments, setDesignAssignments] = useState<Record<string, string>>({}); // locationId -> designId
@@ -789,6 +790,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         artworkHeight: dims.height,
         isComplete: !!selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12,
         shippingMethod,
+        sizeQuantities: quantities,
       };
       const quoteKey = JSON.stringify(quoteData);
       if (quoteKey !== prevQuoteRef.current) {
@@ -796,7 +798,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         onQuoteUpdate(quoteData);
       }
     }
-  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, locationSettings, colorCount, rushOrder, printMethod, shippingMethod, onQuoteUpdate, step, designs]);
+  }, [selectedProduct, selectedColor, garmentCost, totalQuantity, selectedLocations, locationSettings, colorCount, rushOrder, printMethod, shippingMethod, onQuoteUpdate, step, designs, quantities]);
 
   const toggleLocation = (id: string) => {
     setSelectedLocations(prev => {
