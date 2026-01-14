@@ -2072,7 +2072,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               variant="outline" 
               onClick={() => {
                 setShowLeaveDialog(false);
-                navigate('/login?redirect=/wholesale&save=true');
+                navigate('/auth?redirect=/wholesale&save=true');
               }}
               data-testid="button-save-order"
             >
