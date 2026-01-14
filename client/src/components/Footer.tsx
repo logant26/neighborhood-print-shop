@@ -42,7 +42,7 @@ export default function Footer() {
               <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-facebook">
                 <SiFacebook className="h-5 w-5" />
               </a>
-              <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-instagram">
+              <a href="https://instagram.com/neighborhoodprintshopclt" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-instagram">
                 <SiInstagram className="h-5 w-5" />
               </a>
               <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-twitter">
