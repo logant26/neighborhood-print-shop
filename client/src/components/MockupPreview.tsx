@@ -92,16 +92,35 @@ interface ColorVariant {
 }
 
 // Position mapping for each print location (percentage-based coordinates on garment)
+// Positions are calibrated for typical garment product photos with 3:4 aspect ratio
 // Note: x positions are from viewer's perspective looking at the shirt
-// Left chest = wearer's left side = viewer's right (x: 65)
-// Right chest = wearer's right side = viewer's left (x: 35)
+// Left chest = wearer's left side = viewer's right (x: 62)
+// Right chest = wearer's right side = viewer's left (x: 38)
 export const LOCATION_POSITIONS: Record<string, { x: number; y: number; view: 'front' | 'back' | 'left' | 'right' }> = {
-  'front-center': { x: 50, y: 50, view: 'front' },
-  'back-center': { x: 50, y: 50, view: 'back' },
-  'left-chest': { x: 65, y: 32, view: 'front' },
-  'right-chest': { x: 35, y: 32, view: 'front' },
-  'left-sleeve': { x: 50, y: 40, view: 'left' },
-  'right-sleeve': { x: 50, y: 40, view: 'right' },
+  'front-center': { x: 50, y: 48, view: 'front' },
+  'back-center': { x: 50, y: 48, view: 'back' },
+  'left-chest': { x: 62, y: 32, view: 'front' },
+  'right-chest': { x: 38, y: 32, view: 'front' },
+  'left-sleeve': { x: 50, y: 38, view: 'left' },
+  'right-sleeve': { x: 50, y: 38, view: 'right' },
+};
+
+// Fixed print zone specifications - defines the visible print area boxes
+// Sized to visually represent the printable area on a typical garment photo
+// The dimensions represent the maximum print area for each location
+export const PRINT_ZONE_SPECS: Record<string, { 
+  widthPercent: number; 
+  heightPercent: number;
+  widthInches: number;
+  heightInches: number;
+  label: string;
+}> = {
+  'front-center': { widthPercent: 38, heightPercent: 42, widthInches: 14, heightInches: 19, label: 'Front' },
+  'back-center': { widthPercent: 38, heightPercent: 42, widthInches: 14, heightInches: 19, label: 'Back' },
+  'left-chest': { widthPercent: 14, heightPercent: 12, widthInches: 5, heightInches: 5, label: 'Left Chest' },
+  'right-chest': { widthPercent: 14, heightPercent: 12, widthInches: 5, heightInches: 5, label: 'Right Chest' },
+  'left-sleeve': { widthPercent: 16, heightPercent: 20, widthInches: 5, heightInches: 12, label: 'Left Sleeve' },
+  'right-sleeve': { widthPercent: 16, heightPercent: 20, widthInches: 5, heightInches: 12, label: 'Right Sleeve' },
 };
 
 // Garment dimensions in inches (approximate for scaling)
@@ -307,6 +326,23 @@ function ArtworkOverlay({
   const artworkWidth = design?.artworkWidth || settings.artworkWidth;
   const artworkHeight = design?.artworkHeight || settings.artworkHeight;
 
+  // Get the zone specs for this location to size artwork relative to zone
+  const zoneSpec = PRINT_ZONE_SPECS[locationId];
+  const zoneWidthInches = zoneSpec?.widthInches || 14;
+  const zoneHeightInches = zoneSpec?.heightInches || 19;
+  
+  // Calculate what percentage of the zone the artwork should fill
+  // Artwork dimensions are in inches, zone dimensions are also in inches
+  const widthRatio = Math.min(1, artworkWidth / zoneWidthInches);
+  const heightRatio = Math.min(1, artworkHeight / zoneHeightInches);
+  // Use the smaller ratio to fit the artwork within the zone
+  const fillRatio = Math.min(widthRatio, heightRatio);
+  
+  // Convert to percentage of zone (which we'll apply as percentage width/height)
+  const widthPercent = (artworkWidth / zoneWidthInches) * 100;
+  const heightPercent = (artworkHeight / zoneHeightInches) * 100;
+  
+  // For resize calculations, still need pixel conversion
   const inchesToPixels = containerWidth / GARMENT_WIDTH_INCHES;
   const widthPx = artworkWidth * inchesToPixels;
   const heightPx = artworkHeight * inchesToPixels;
@@ -397,11 +433,11 @@ function ArtworkOverlay({
       ref={overlayRef}
       className={`absolute cursor-move select-none ${isDragging || isResizing || isRotating ? 'z-50' : 'z-10'} ${isSelected ? 'ring-2 ring-primary ring-offset-2' : ''}`}
       style={{
-        left: `calc(${locationPos.x}% + ${artworkState.offsetX}px)`,
-        top: `calc(${locationPos.y}% + ${artworkState.offsetY}px)`,
+        left: `calc(50% + ${artworkState.offsetX}px)`,
+        top: `calc(50% + ${artworkState.offsetY}px)`,
         transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
-        width: widthPx,
-        height: heightPx,
+        width: `${Math.min(100, widthPercent)}%`,
+        height: `${Math.min(100, heightPercent)}%`,
         touchAction: 'none',
       }}
       onClick={(e) => { e.stopPropagation(); onSelect(); }}
@@ -785,59 +821,66 @@ export function MockupPreview({
           </div>
         )}
 
-        {/* Artwork overlays */}
+        {/* Fixed print zones with dashed borders */}
         {locationsInView.map(locationId => {
-          const settings = locationSettings[locationId];
-          if (!settings) return null;
-          
-          const design = getDesignForLocation(locationId);
-          if (!design) return null;
-          
-          return (
-            <ArtworkOverlay
-              key={locationId}
-              design={design}
-              locationId={locationId}
-              settings={settings}
-              containerWidth={containerWidth}
-              artworkState={getArtworkState(locationId)}
-              onResize={(w, h) => handleResize(locationId, w, h)}
-              onRotate={(deg) => handleRotate(locationId, deg)}
-              onMove={(x, y) => handleMove(locationId, x, y)}
-              onRemove={() => onAssignDesign(locationId, null)}
-              isSelected={selectedOverlay === locationId}
-              onSelect={() => setSelectedOverlay(locationId)}
-              colorEraseMode={colorEraseMode}
-              erasedColors={getErasedColors(design.id)}
-              onEraseColor={(color) => addErasedColor(design.id, color)}
-            />
-          );
-        })}
-
-        {/* Location labels for empty locations */}
-        {locationsInView.map(locationId => {
-          const design = getDesignForLocation(locationId);
-          if (design) return null;
+          const pos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
+          const zoneSpec = PRINT_ZONE_SPECS[locationId];
+          if (!zoneSpec) return null;
           
           const location = printLocations.find(l => l.id === locationId);
-          const pos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
+          const design = getDesignForLocation(locationId);
+          const settings = locationSettings[locationId];
           
           return (
             <div
-              key={`empty-${locationId}`}
-              className="absolute flex flex-col items-center gap-2"
+              key={`zone-${locationId}`}
+              className="absolute"
               style={{
                 left: `${pos.x}%`,
                 top: `${pos.y}%`,
+                width: `${zoneSpec.widthPercent}%`,
+                height: `${zoneSpec.heightPercent}%`,
                 transform: 'translate(-50%, -50%)',
               }}
+              data-testid={`print-zone-${locationId}`}
             >
-              <div className="w-20 h-20 border-2 border-dashed border-muted-foreground/30 rounded flex items-center justify-center bg-muted/20">
-                <Plus className="h-6 w-6 text-muted-foreground/50" />
-              </div>
-              <Badge variant="outline" className="text-[10px] bg-background/80">
+              {/* Dashed border print zone box */}
+              <div 
+                className="absolute inset-0 border-2 border-dashed border-blue-400/60 bg-blue-400/5 pointer-events-none"
+                style={{ borderRadius: 2 }}
+              />
+              
+              {/* Zone label at top */}
+              <div className="absolute -top-5 left-0 text-[10px] text-muted-foreground font-medium">
                 {location?.label}
-              </Badge>
+              </div>
+              
+              {/* Artwork inside the zone */}
+              {design && settings && (
+                <ArtworkOverlay
+                  design={design}
+                  locationId={locationId}
+                  settings={settings}
+                  containerWidth={containerWidth}
+                  artworkState={getArtworkState(locationId)}
+                  onResize={(w, h) => handleResize(locationId, w, h)}
+                  onRotate={(deg) => handleRotate(locationId, deg)}
+                  onMove={(x, y) => handleMove(locationId, x, y)}
+                  onRemove={() => onAssignDesign(locationId, null)}
+                  isSelected={selectedOverlay === locationId}
+                  onSelect={() => setSelectedOverlay(locationId)}
+                  colorEraseMode={colorEraseMode}
+                  erasedColors={getErasedColors(design.id)}
+                  onEraseColor={(color) => addErasedColor(design.id, color)}
+                />
+              )}
+              
+              {/* Empty state with plus icon */}
+              {!design && (
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <Plus className="h-6 w-6 text-muted-foreground/40" />
+                </div>
+              )}
             </div>
           );
         })}
