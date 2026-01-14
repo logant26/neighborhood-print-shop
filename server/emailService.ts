@@ -5,7 +5,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const ADMIN_EMAIL = 'support@neighborhoodclt.com';
 const FROM_EMAIL = 'Neighborhood Print Shop <orders@orders.neighborhoodclt.com>';
 
-type EmailTemplate = 'order_confirmation' | 'payment_received' | 'proof_ready' | 'order_shipped' | 'order_status_update' | 'admin_new_order' | 'abandoned_cart';
+type EmailTemplate = 'order_confirmation' | 'quote_confirmation' | 'payment_received' | 'proof_ready' | 'order_shipped' | 'order_status_update' | 'admin_new_order' | 'abandoned_cart';
 
 interface EmailData {
   to: string;
@@ -73,6 +73,35 @@ What happens next:
 All proceeds support Home Front ministries' Gospel education and training programs.
 
 Thank you for your support!
+Neighborhood Print Shop
+support@neighborhoodclt.com
+    `.trim()
+  },
+
+  quote_confirmation: {
+    subject: () => 'Quote Request Received - Neighborhood Print Shop',
+    getBody: (data) => `
+Dear ${data.customerName || 'Customer'},
+
+Thank you for your quote request with Neighborhood Print Shop!
+
+Reference Number: ${data.orderNumber}
+${data.totalAmount ? `Estimated Total: $${data.totalAmount.toFixed(2)}` : ''}
+
+You can view your quote details at:
+${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}
+
+What happens next:
+1. Our team will review your artwork and specifications
+2. We'll confirm pricing and timeline within 1-2 business days
+3. Once you approve and submit payment, production begins
+4. Standard production is 10-14 business days
+
+Have questions? Reply to this email or contact us at support@neighborhoodclt.com
+
+All proceeds support Home Front ministries' Gospel education and training programs.
+
+Thank you for considering us!
 Neighborhood Print Shop
 support@neighborhoodclt.com
     `.trim()
@@ -242,6 +271,10 @@ export async function sendAdminOrderNotification(
 // Customer notifications
 export async function sendOrderConfirmation(email: string, orderNumber: string, customerName?: string, totalAmount?: number, depositAmount?: number) {
   return sendOrderEmail('order_confirmation', { to: email, orderNumber, customerName, totalAmount, depositAmount });
+}
+
+export async function sendQuoteConfirmation(email: string, orderNumber: string, customerName?: string, totalAmount?: number) {
+  return sendOrderEmail('quote_confirmation', { to: email, orderNumber, customerName, totalAmount });
 }
 
 export async function sendPaymentReceived(email: string, orderNumber: string, customerName?: string, depositAmount?: number, totalAmount?: number) {

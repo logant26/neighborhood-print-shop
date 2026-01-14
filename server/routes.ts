@@ -6,7 +6,7 @@ import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { syncSSCatalog } from "./ssActivewear";
-import { sendAdminOrderNotification, sendOrderConfirmation, sendAbandonedCartEmail } from "./emailService";
+import { sendAdminOrderNotification, sendOrderConfirmation, sendQuoteConfirmation, sendAbandonedCartEmail } from "./emailService";
 import multer from "multer";
 import { exec } from "child_process";
 import { promisify } from "util";
@@ -158,14 +158,14 @@ export async function registerRoutes(
         orderDetails
       ).catch(err => console.error('[Email] Failed to send admin notification:', err));
       
-      // Send confirmation to customer
+      // Send quote confirmation to customer
       if (data.contactEmail) {
-        sendOrderConfirmation(
+        sendQuoteConfirmation(
           data.contactEmail,
           order.orderNumber,
           data.contactName,
           quote.totalPrice
-        ).catch(err => console.error('[Email] Failed to send customer confirmation:', err));
+        ).catch(err => console.error('[Email] Failed to send quote confirmation:', err));
       }
       
       res.json({ success: true, order });
