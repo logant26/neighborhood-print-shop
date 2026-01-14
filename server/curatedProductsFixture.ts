@@ -68,7 +68,7 @@ export const curatedProductsFixture: CuratedProductData[] = [
   { styleName: "19500", brandName: "Gildan", basePrice: "18.18", imageUrl: "Images/Style/12449_fm.jpg", supplierStyleId: "12449", categorySlug: "hoodies" },
   { styleName: "18500", brandName: "Gildan", basePrice: "10.30", imageUrl: "Images/Style/395_fm.jpg", supplierStyleId: "395", categorySlug: "hoodies" },
   { styleName: "SS4500", brandName: "Independent Trading Co.", basePrice: "10.25", imageUrl: "https://www.ssactivewear.com/Images/Color/64737_f_fm.jpg", supplierStyleId: "1828", categorySlug: "hoodies" },
-  { styleName: "PRM4500", brandName: "Independent Trading Co.", basePrice: "23.64", imageUrl: "https://www.ssactivewear.com/Images/Color/65067_f_fm.jpg", supplierStyleId: "6015", categorySlug: "hoodies" },
+  { styleName: "PRM4500", brandName: "Independent Trading Co.", basePrice: "17.89", imageUrl: "https://www.ssactivewear.com/Images/Color/65067_f_fm.jpg", supplierStyleId: "6015", categorySlug: "hoodies" },
   { styleName: "P170", brandName: "Hanes", basePrice: "9.46", imageUrl: "Images/Style/391_fm.jpg", supplierStyleId: "391", categorySlug: "hoodies" },
   { styleName: "18600", brandName: "Gildan", basePrice: "14.92", imageUrl: "Images/Style/415_fm.jpg", supplierStyleId: "415", categorySlug: "hoodies" },
   { styleName: "996MR", brandName: "JERZEES", basePrice: "8.61", imageUrl: "Images/Style/393_fm.jpg", supplierStyleId: "393", categorySlug: "hoodies" },

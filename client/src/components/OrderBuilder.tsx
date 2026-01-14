@@ -539,16 +539,17 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     return prices.length > 0 ? Math.min(...prices) : 0;
   }, [ssProducts]);
   
-  // Get the effective base price - priority: live S&S API > stored variants > stored basePrice
+  // Get the effective base price - priority: stored basePrice (user's actual S&S pricing) > variants > API
   const getEffectiveBasePrice = (product: typeof selectedProduct) => {
     if (!product) return 0;
-    // Priority 1: Live S&S API price (most accurate)
-    if (liveSSPrice > 0) return liveSSPrice;
+    // Priority 1: Stored base price (user's actual S&S account pricing)
+    const base = parseFloat(product.basePrice || "0");
+    if (base > 0) return base;
     // Priority 2: Stored variant prices
     if (minVariantPrice > 0) return minVariantPrice;
-    // Priority 3: Stored base price
-    const base = parseFloat(product.basePrice || "0");
-    return base > 0 ? base : 0;
+    // Priority 3: Live S&S API price (fallback)
+    if (liveSSPrice > 0) return liveSSPrice;
+    return 0;
   };
   
   // Get size-level inventory for selected color
