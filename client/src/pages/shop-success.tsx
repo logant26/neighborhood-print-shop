@@ -4,7 +4,6 @@ import { CheckCircle, Package, ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Footer from "@/components/Footer";
-import { trackPurchase } from "@/lib/pixel";
 
 const CART_STORAGE_KEY = "nps_cart";
 
@@ -15,27 +14,6 @@ export default function ShopSuccess() {
   const [isClearing, setIsClearing] = useState(true);
 
   useEffect(() => {
-    const cart = localStorage.getItem(CART_STORAGE_KEY);
-    let purchaseValue = 0;
-    let numItems = 0;
-    
-    if (cart) {
-      try {
-        const items = JSON.parse(cart);
-        purchaseValue = items.reduce((sum: number, item: { price: number; quantity: number }) => 
-          sum + item.price * item.quantity, 0);
-        numItems = items.reduce((sum: number, item: { quantity: number }) => 
-          sum + item.quantity, 0);
-      } catch (e) {}
-    }
-    
-    if (purchaseValue > 0) {
-      trackPurchase({
-        value: purchaseValue,
-        num_items: numItems,
-      });
-    }
-    
     localStorage.removeItem(CART_STORAGE_KEY);
     setIsClearing(false);
   }, []);
