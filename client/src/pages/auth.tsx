@@ -54,7 +54,7 @@ export default function AuthPage() {
         if (result.user.isAdmin) {
           setLocation("/admin");
         } else {
-          setLocation("/");
+          setLocation("/dashboard");
         }
       } else {
         toast({ title: "Login failed", description: result.message || "Invalid credentials", variant: "destructive" });
@@ -103,7 +103,7 @@ export default function AuthPage() {
       if (result.success) {
         toast({ title: "Account created!", description: "Welcome to Neighborhood Print Shop!" });
         queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
-        setLocation("/");
+        setLocation("/dashboard");
       } else {
         toast({ title: "Registration failed", description: result.message || "Could not create account", variant: "destructive" });
       }
