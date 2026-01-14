@@ -27,6 +27,8 @@ import {
   type InsertPricingConfig,
   type Coupon,
   type InsertCoupon,
+  type AbandonedCart,
+  type InsertAbandonedCart,
   retailProducts,
   wholesaleOrders,
   customStores,
@@ -42,6 +44,7 @@ import {
   blogPosts,
   pricingConfig,
   coupons,
+  abandonedCarts,
 } from "@shared/schema";
 import { users, type User } from "@shared/models/auth";
 import { db } from "./db";
@@ -671,6 +674,53 @@ export class DatabaseStorage implements IStorage {
       .where(eq(coupons.id, id))
       .returning();
     return updated;
+  }
+
+  // Abandoned Carts
+  async createAbandonedCart(cart: InsertAbandonedCart): Promise<AbandonedCart> {
+    const [created] = await db.insert(abandonedCarts).values(cart).returning();
+    return created;
+  }
+
+  async updateAbandonedCart(id: string, cartData: any): Promise<void> {
+    await db.update(abandonedCarts)
+      .set({ cartData, createdAt: new Date() })
+      .where(eq(abandonedCarts.id, id));
+  }
+
+  async getAbandonedCartByEmail(email: string): Promise<AbandonedCart | undefined> {
+    const [cart] = await db.select()
+      .from(abandonedCarts)
+      .where(and(
+        eq(abandonedCarts.customerEmail, email),
+        eq(abandonedCarts.recovered, false)
+      ))
+      .orderBy(desc(abandonedCarts.createdAt))
+      .limit(1);
+    return cart;
+  }
+
+  async markAbandonedCartEmailSent(id: string): Promise<void> {
+    await db.update(abandonedCarts)
+      .set({ emailSent: true, emailSentAt: new Date() })
+      .where(eq(abandonedCarts.id, id));
+  }
+
+  async markAbandonedCartRecovered(email: string): Promise<void> {
+    await db.update(abandonedCarts)
+      .set({ recovered: true })
+      .where(eq(abandonedCarts.customerEmail, email));
+  }
+
+  async getUnsentAbandonedCarts(): Promise<AbandonedCart[]> {
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    return db.select()
+      .from(abandonedCarts)
+      .where(and(
+        eq(abandonedCarts.emailSent, false),
+        eq(abandonedCarts.recovered, false),
+        lte(abandonedCarts.createdAt, oneHourAgo)
+      ));
   }
 }
 

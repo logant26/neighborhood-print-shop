@@ -5,7 +5,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const ADMIN_EMAIL = 'support@neighborhoodclt.com';
 const FROM_EMAIL = 'Neighborhood Print Shop <onboarding@resend.dev>'; // Use verified domain in production
 
-type EmailTemplate = 'order_confirmation' | 'payment_received' | 'proof_ready' | 'order_shipped' | 'order_status_update' | 'admin_new_order';
+type EmailTemplate = 'order_confirmation' | 'payment_received' | 'proof_ready' | 'order_shipped' | 'order_status_update' | 'admin_new_order' | 'abandoned_cart';
 
 interface EmailData {
   to: string;
@@ -19,6 +19,8 @@ interface EmailData {
   totalAmount?: number;
   depositAmount?: number;
   orderDetails?: string;
+  cartId?: string;
+  garmentInfo?: string;
 }
 
 const emailTemplates: Record<EmailTemplate, { subject: (data: EmailData) => string; getBody: (data: EmailData) => string }> = {
@@ -150,6 +152,33 @@ Track your order: ${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodcl
 Thank you!
 Neighborhood Print Shop
     `.trim()
+  },
+
+  abandoned_cart: {
+    subject: () => 'You left something behind - Neighborhood Print Shop',
+    getBody: (data) => `
+Hi ${data.customerName || 'there'},
+
+We noticed you started building a custom order with us but didn't finish. No worries - your progress is saved!
+
+${data.garmentInfo ? `Your selection: ${data.garmentInfo}` : ''}
+
+Ready to complete your order? Just visit us at:
+${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/wholesale
+
+Need help? Our team is here to assist with:
+- Design questions
+- Sizing recommendations  
+- Rush order options
+- Bulk pricing
+
+Simply reply to this email or contact us at support@neighborhoodclt.com
+
+All proceeds support Home Front ministries' Gospel education and training programs.
+
+Best,
+Neighborhood Print Shop Team
+    `.trim()
   }
 };
 
@@ -229,4 +258,13 @@ export async function sendOrderShipped(email: string, orderNumber: string, custo
 
 export async function sendStatusUpdate(email: string, orderNumber: string, status: string, customerName?: string) {
   return sendOrderEmail('order_status_update', { to: email, orderNumber, status, customerName });
+}
+
+export async function sendAbandonedCartEmail(email: string, customerName: string, garmentInfo?: string) {
+  return sendOrderEmail('abandoned_cart', { 
+    to: email, 
+    orderNumber: 'N/A',
+    customerName, 
+    garmentInfo 
+  });
 }

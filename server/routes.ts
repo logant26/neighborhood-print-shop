@@ -6,7 +6,7 @@ import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { syncSSCatalog } from "./ssActivewear";
-import { sendAdminOrderNotification, sendOrderConfirmation } from "./emailService";
+import { sendAdminOrderNotification, sendOrderConfirmation, sendAbandonedCartEmail } from "./emailService";
 import multer from "multer";
 import { exec } from "child_process";
 import { promisify } from "util";
@@ -295,6 +295,70 @@ export async function registerRoutes(
       res.json({ success: true, order });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to fetch order" });
+    }
+  });
+
+  // Abandoned Cart - save incomplete orders
+  app.post("/api/abandoned-cart", async (req, res) => {
+    try {
+      const { customerName, customerEmail, cartData } = req.body;
+      
+      if (!customerName || !customerEmail || !cartData) {
+        return res.status(400).json({ success: false, error: "Missing required fields" });
+      }
+
+      // Check if there's already an abandoned cart for this email
+      const existingCart = await storage.getAbandonedCartByEmail(customerEmail);
+      
+      if (existingCart) {
+        // Update existing cart with latest data
+        await storage.updateAbandonedCart(existingCart.id, cartData);
+        console.log(`[AbandonedCart] Updated cart for ${customerEmail}`);
+      } else {
+        // Create new abandoned cart
+        await storage.createAbandonedCart({
+          customerName,
+          customerEmail,
+          cartData,
+        });
+        console.log(`[AbandonedCart] Created cart for ${customerEmail}`);
+      }
+
+      // Schedule email after 1 hour (in practice, this would be a background job)
+      // For now, we'll send immediately for testing, but the storage tracks sent status
+      setTimeout(async () => {
+        try {
+          const cart = await storage.getAbandonedCartByEmail(customerEmail);
+          if (cart && !cart.emailSent && !cart.recovered) {
+            const cartInfo = cart.cartData as any;
+            const garmentInfo = cartInfo?.garmentStyle || cartInfo?.selectedProduct?.styleName;
+            
+            await sendAbandonedCartEmail(customerEmail, customerName, garmentInfo);
+            await storage.markAbandonedCartEmailSent(cart.id);
+            console.log(`[AbandonedCart] Sent recovery email to ${customerEmail}`);
+          }
+        } catch (err) {
+          console.error('[AbandonedCart] Failed to send email:', err);
+        }
+      }, 5 * 60 * 1000); // 5 minutes for testing (would be 1 hour in production)
+
+      res.json({ success: true, message: "Cart saved" });
+    } catch (error) {
+      console.error("[AbandonedCart] Error:", error);
+      res.status(500).json({ success: false, error: "Failed to save cart" });
+    }
+  });
+
+  // Mark cart as recovered when order is completed
+  app.post("/api/abandoned-cart/recover", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (email) {
+        await storage.markAbandonedCartRecovered(email);
+      }
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to mark cart as recovered" });
     }
   });
 

@@ -75,6 +75,12 @@ Preferred communication style: Simple, everyday language.
 ## Recent Changes
 
 ### January 14, 2026
+- Implemented abandoned cart recovery system:
+  - Database table `abandoned_carts` for storing incomplete orders (customerName, customerEmail, cartData JSON)
+  - Automatic cart saving when user uploads artwork but doesn't complete checkout
+  - Recovery email sent 5 minutes after abandonment (production would be 1 hour)
+  - Cart marked as recovered when order/quote successfully submitted
+  - Email template with link to resume order at `/wholesale`
 - Modified Quote PDF generation:
   - Removed "Handling & Production" and "Shop Overhead" line items from customer quotes
   - Changed payment terms from "50% deposit" to "100% due before production"

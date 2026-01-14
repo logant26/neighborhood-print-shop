@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -261,6 +262,47 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasOrderProgress]);
+
+  // Save abandoned cart when user has designs but hasn't completed order
+  const abandonedCartSaved = useRef(false);
+  useEffect(() => {
+    // Only save if user has contact info AND has uploaded designs but hasn't completed
+    if (customerName && customerEmail && designs.length > 0 && step < 7 && !abandonedCartSaved.current) {
+      const saveAbandonedCart = async () => {
+        try {
+          const cartData = {
+            customerName,
+            customerEmail,
+            selectedCategory,
+            selectedProduct: selectedProduct ? {
+              styleId: selectedProduct.styleId,
+              styleName: selectedProduct.styleName,
+              brandName: selectedProduct.brandName,
+            } : null,
+            selectedColor,
+            printMethod,
+            designs: designs.map(d => ({
+              id: d.id,
+              name: d.name,
+              preview: d.preview,
+            })),
+            quantities,
+            step,
+          };
+          
+          await apiRequest('POST', '/api/abandoned-cart', { customerName, customerEmail, cartData });
+          abandonedCartSaved.current = true;
+          console.log('[OrderBuilder] Abandoned cart saved');
+        } catch (error) {
+          console.error('[OrderBuilder] Failed to save abandoned cart:', error);
+        }
+      };
+      
+      // Debounce the save
+      const timeoutId = setTimeout(saveAbandonedCart, 2000);
+      return () => clearTimeout(timeoutId);
+    }
+  }, [customerName, customerEmail, designs.length, step, selectedCategory, selectedProduct, selectedColor, printMethod, quantities]);
   
   // Scroll to top of OrderBuilder when step changes
   useEffect(() => {

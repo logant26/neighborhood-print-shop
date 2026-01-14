@@ -82,7 +82,12 @@ export default function Wholesale() {
       const response = await apiRequest("POST", "/api/wholesale/orders", data);
       return response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: async (data, variables) => {
+      // Mark abandoned cart as recovered
+      try {
+        await apiRequest("POST", "/api/abandoned-cart/recover", { email: variables.contactEmail });
+      } catch (e) { /* ignore */ }
+      
       setShowContactDialog(false);
       toast({
         title: "Quote Request Submitted",
@@ -104,7 +109,12 @@ export default function Wholesale() {
       const response = await apiRequest("POST", "/api/wholesale/checkout", data);
       return response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: async (data, variables) => {
+      // Mark abandoned cart as recovered
+      try {
+        await apiRequest("POST", "/api/abandoned-cart/recover", { email: variables.contactEmail });
+      } catch (e) { /* ignore */ }
+      
       if (data.checkoutUrl) {
         window.location.href = data.checkoutUrl;
       }
