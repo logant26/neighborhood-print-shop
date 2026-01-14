@@ -780,16 +780,18 @@ export default function CreateQuote() {
                       )}
                       {imprint.method === 'embroidery' && (
                         <>
-                          <Input
-                            type="number"
-                            min="1"
-                            max="20"
-                            value={imprint.stitchCount}
-                            onChange={(e) => updateImprint(item.id, imprint.id, "stitchCount", parseInt(e.target.value) || 1)}
-                            className="w-14 h-8"
-                            data-testid={`input-stitches-${imprint.id}`}
-                          />
-                          <span className="text-xs text-muted-foreground">k stitches</span>
+                          <Select
+                            value={imprint.stitchCount <= 7 ? 'small' : 'large'}
+                            onValueChange={(val) => updateImprint(item.id, imprint.id, "stitchCount", val === 'small' ? 7 : 12)}
+                          >
+                            <SelectTrigger className="w-32 h-8" data-testid={`select-emb-size-${imprint.id}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="small">Under 6"</SelectItem>
+                              <SelectItem value="large">Over 6"</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </>
                       )}
                       <Input
