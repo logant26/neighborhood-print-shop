@@ -6,7 +6,7 @@ import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
-import { autoSeedCuratedProducts, autoSeedRetailProducts } from "./autoSeed";
+import { autoSeedCuratedProducts, autoSeedRetailProducts, autoSeedBlogPosts } from "./autoSeed";
 
 const app = express();
 const httpServer = createServer(app);
@@ -176,13 +176,14 @@ app.use((req, res, next) => {
       log(`serving on port ${port}`);
       
       // Auto-seed products AFTER server is listening (non-blocking for health checks)
-      console.log('[Startup] Initializing product catalog...');
+      console.log('[Startup] Initializing product catalog and blog...');
       Promise.all([
         autoSeedCuratedProducts(),
-        autoSeedRetailProducts()
+        autoSeedRetailProducts(),
+        autoSeedBlogPosts()
       ])
-        .then(() => console.log('[Startup] Product catalog ready.'))
-        .catch(err => console.error('[Startup] Failed to seed products:', err));
+        .then(() => console.log('[Startup] Product catalog and blog ready.'))
+        .catch(err => console.error('[Startup] Failed to seed:', err));
       
       // Initialize Stripe asynchronously after server is running
       initStripe().catch(err => {
