@@ -211,6 +211,8 @@ const getDefaultLocationSetting = (locationId: string): LocationSetting => {
 
 export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }: OrderBuilderProps) {
   const [step, setStep] = useState(1);
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [selectedProduct, setSelectedProduct] = useState<SupplierProduct | null>(null);
   const [selectedColor, setSelectedColor] = useState<string>("");
@@ -238,11 +240,13 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   
   // Check if order has been started (any progress made)
   const hasOrderProgress = useMemo(() => {
-    return selectedCategory !== "" || 
+    return customerName !== "" ||
+           customerEmail !== "" ||
+           selectedCategory !== "" || 
            selectedProduct !== null || 
            designs.length > 0 || 
            Object.values(quantities).some(q => q > 0);
-  }, [selectedCategory, selectedProduct, designs, quantities]);
+  }, [customerName, customerEmail, selectedCategory, selectedProduct, designs, quantities]);
   
   // Browser beforeunload warning for unsaved changes
   useEffect(() => {
@@ -652,7 +656,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     }
   }, [totalQuantity, colorCount, garmentCost, selectedLocations, locationSettings, rushOrder, designs]);
 
-  const isOrderComplete = step === 6 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
+  const isOrderComplete = step === 7 && selectedProduct && selectedLocations.length > 0 && totalQuantity >= 12;
 
   // Track previous step to detect transitions
   const prevStepRef = useRef<number>(step);
@@ -663,8 +667,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     const previousStep = prevStepRef.current;
     prevStepRef.current = step;
     
-    // Only run auto-setup when transitioning INTO step 5 (not when already on step 5)
-    if (step === 5 && previousStep !== 5 && designs.length > 0 && !hasAutoAssignedRef.current) {
+    // Only run auto-setup when transitioning INTO step 6 (preview) (not when already on step 6)
+    if (step === 6 && previousStep !== 6 && designs.length > 0 && !hasAutoAssignedRef.current) {
       hasAutoAssignedRef.current = true;
       
       // Collect all unique locations from designs (default to front-center if no location specified)
@@ -702,8 +706,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       });
     }
     
-    // Reset auto-assign flag when leaving step 5
-    if (step !== 5 && previousStep === 5) {
+    // Reset auto-assign flag when leaving step 6 (preview)
+    if (step !== 6 && previousStep === 6) {
       hasAutoAssignedRef.current = false;
     }
   }, [step, designs.length]);
@@ -837,14 +841,15 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
 
   const canProceed = () => {
     switch (step) {
-      case 1: return !!selectedCategory;
-      case 2: 
+      case 1: return customerName.trim() !== "" && customerEmail.trim() !== "" && customerEmail.includes("@");
+      case 2: return !!selectedCategory;
+      case 3: 
         if (!selectedProduct) return false;
         if (availableColors.length > 0 && !selectedColor) return false;
         return true;
-      case 3: return true; // Design upload - always can proceed
-      case 4: return totalQuantity >= 12; // Quantity (was step 5)
-      case 5: return selectedLocations.length > 0; // Preview - need at least one location selected
+      case 4: return true; // Design upload - always can proceed
+      case 5: return totalQuantity >= 12; // Quantity
+      case 6: return selectedLocations.length > 0; // Preview - need at least one location selected
       default: return true;
     }
   };
@@ -921,6 +926,42 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         return (
           <div className="space-y-6">
             <div>
+              <Label className="text-base font-medium">Your Contact Information</Label>
+              <p className="text-sm text-muted-foreground mb-4">We'll use this to send your quote and order updates</p>
+              <div className="space-y-4 max-w-md">
+                <div className="space-y-2">
+                  <Label htmlFor="customerName">Your Name *</Label>
+                  <Input
+                    id="customerName"
+                    placeholder="Enter your full name"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    data-testid="input-customer-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="customerEmail">Email Address *</Label>
+                  <Input
+                    id="customerEmail"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    data-testid="input-customer-email"
+                  />
+                  {customerEmail && !customerEmail.includes("@") && (
+                    <p className="text-sm text-destructive">Please enter a valid email address</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 2:
+        return (
+          <div className="space-y-6">
+            <div>
               <Label className="text-base font-medium">Select Category</Label>
               <p className="text-sm text-muted-foreground mb-4">Choose the type of apparel you're looking for</p>
               {isLoadingCategories ? (
@@ -960,11 +1001,11 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           </div>
         );
 
-      case 2:
+      case 3:
         return (
           <div className="space-y-6">
             <div className="flex items-center gap-2 mb-4">
-              <Button variant="ghost" size="sm" onClick={() => setStep(1)} data-testid="button-back-category">
+              <Button variant="ghost" size="sm" onClick={() => setStep(2)} data-testid="button-back-category">
                 <ArrowLeft className="h-4 w-4 mr-1" />
                 Categories
               </Button>
@@ -1161,7 +1202,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           </div>
         );
 
-      case 3:
+      case 4:
         return (
           <div className="space-y-6">
             <div>
@@ -1342,7 +1383,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           </div>
         );
 
-      case 4:
+      case 5:
         return (
           <div className="space-y-6">
             <div>
@@ -1440,7 +1481,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           </div>
         );
 
-      case 5:
+      case 6:
         return (
           <div className="space-y-6">
             {/* Design Summary - shows uploaded designs with their locations */}
@@ -1454,7 +1495,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setStep(3)}
+                    onClick={() => setStep(4)}
                     data-testid="button-add-more-designs"
                   >
                     <Plus className="h-3 w-3 mr-1" />
@@ -1529,7 +1570,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           </div>
         );
 
-      case 6:
+      case 7:
         return (
           <div className="space-y-6">
             <div className="text-center py-8">
@@ -1704,8 +1745,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               });
               
               const quoteData = {
-                customerName: "Wholesale Customer",
-                customerEmail: "Contact info collected at submission",
+                customerName: customerName || "Wholesale Customer",
+                customerEmail: customerEmail || "Contact info collected at submission",
                 garmentStyle: `${selectedProduct?.brandName || ""} ${selectedProduct?.styleName || ""}`.trim(),
                 garmentColor: selectedColor || "Not selected",
                 quantity: totalQuantity,
@@ -1757,6 +1798,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   };
 
   const stepTitles = [
+    "Contact",
     "Category",
     "Garment",
     "Design",
@@ -1789,7 +1831,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           </Button>
         </div>
         <CardDescription>
-          Step {step} of 6: {stepTitles[step - 1]}
+          Step {step} of 7: {stepTitles[step - 1]}
         </CardDescription>
         <div className="flex gap-1 mt-3">
           {stepTitles.map((_, i) => (
@@ -1815,7 +1857,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back
           </Button>
-          {step < 6 ? (
+          {step < 7 ? (
             <Button
               onClick={() => setStep(s => s + 1)}
               disabled={!canProceed()}

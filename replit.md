@@ -74,6 +74,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### January 14, 2026
+- Modified Quote PDF generation:
+  - Removed "Handling & Production" and "Shop Overhead" line items from customer quotes
+  - Changed payment terms from "50% deposit" to "100% due before production"
+- Enhanced OrderBuilder workflow from 6 to 7 steps:
+  - New Step 1: Customer contact info (name and email required)
+  - Flow: Contact -> Category -> Garment -> Design -> Quantity -> Preview -> Review
+  - Customer name/email now displayed on generated quotes
+- Added visual order progress timeline to customer order tracking page
+
 ### January 13, 2026
 - Implemented Resend email integration for order notifications:
   - Admin notifications sent to support@neighborhoodclt.com for both wholesale orders and checkout orders
@@ -123,9 +133,9 @@ Preferred communication style: Simple, everyday language.
   - Per-design erased color tracking with visual swatches
   - COLOR_TOLERANCE = 40 for pixel matching
   - Clear All button to reset erased colors
-- Streamlined OrderBuilder from 7 steps to 6 steps:
-  - Removed step 4 (location selection) - now integrated into MockupPreview
-  - New flow: Category -> Garment -> Design Upload -> Quantity -> Preview -> Review
+- Streamlined OrderBuilder steps:
+  - Removed location selection step - now integrated into MockupPreview
+  - Flow at this point: Category -> Garment -> Design Upload -> Quantity -> Preview -> Review
 - Bug fixes and improvements:
   - QuoteCalculator now shows $0 when no garment is selected (instead of calculating with defaults)
   - View thumbnails now show visual differentiation (back mirrored, sides rotated)

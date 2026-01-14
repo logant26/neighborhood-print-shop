@@ -209,14 +209,6 @@ export function generateQuoteHTML(data: QuoteData): string {
             <span>Decoration</span>
             <span>${formatCurrency(data.pricing.decorationTotal)}</span>
           </div>
-          <div class="totals-row">
-            <span>Handling & Production</span>
-            <span>${formatCurrency(data.pricing.handlingTotal)}</span>
-          </div>
-          <div class="totals-row">
-            <span>Shop Overhead</span>
-            <span>${formatCurrency(data.pricing.overheadAmount)}</span>
-          </div>
           ${
             data.pricing.rushFee > 0
               ? `
@@ -242,7 +234,7 @@ export function generateQuoteHTML(data: QuoteData): string {
         <div class="terms-title">Terms & Conditions</div>
         <ul>
           <li>This quote is valid for 30 days from the date above</li>
-          <li>50% deposit required to begin production</li>
+          <li>100% payment due before production begins</li>
           <li>Standard production time: 10-14 business days after proof approval</li>
           ${data.isRushOrder ? "<li>Rush production time: 5-7 business days after proof approval</li>" : ""}
           <li>Artwork must be provided in vector format (AI, EPS, PDF) or high-resolution PNG</li>
