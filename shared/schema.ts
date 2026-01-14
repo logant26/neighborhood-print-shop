@@ -86,6 +86,7 @@ export const wholesaleOrders = pgTable("wholesale_orders", {
   proofApprovedAt: timestamp("proof_approved_at"),
   trackingNumber: text("tracking_number"),
   estimatedDelivery: timestamp("estimated_delivery"),
+  scheduledProductionDate: timestamp("scheduled_production_date"),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
