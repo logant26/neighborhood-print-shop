@@ -275,7 +275,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             customerEmail,
             selectedCategory,
             selectedProduct: selectedProduct ? {
-              styleId: selectedProduct.styleId,
+              styleId: selectedProduct.supplierStyleId,
               styleName: selectedProduct.styleName,
               brandName: selectedProduct.brandName,
             } : null,
@@ -283,8 +283,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             printMethod,
             designs: designs.map(d => ({
               id: d.id,
-              name: d.name,
-              preview: d.preview,
+              fileName: d.fileName,
+              previewUrl: d.previewUrl,
             })),
             quantities,
             step,
@@ -1749,6 +1749,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   designAssignments={designAssignments}
                   onAssignDesign={() => {}}
                   colorVariants={colorVariantsForMockup}
+                  onColorChange={setSelectedColor}
                   selectedColor={selectedColor}
                   artworkStates={artworkStates}
                 />
