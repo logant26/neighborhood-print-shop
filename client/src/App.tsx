@@ -9,6 +9,7 @@ import Navbar from "@/components/Navbar";
 import CartSidebar from "@/components/CartSidebar";
 import Home from "@/pages/home";
 import Shop from "@/pages/shop";
+import ShopSuccess from "@/pages/shop-success";
 import Wholesale from "@/pages/wholesale";
 import CustomStores from "@/pages/custom-stores";
 import About from "@/pages/about";
@@ -33,6 +34,7 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
       <Route path="/shop">
         <Shop onAddToCart={onAddToCart} />
       </Route>
+      <Route path="/shop/success" component={ShopSuccess} />
       <Route path="/wholesale" component={Wholesale} />
       <Route path="/custom-stores" component={CustomStores} />
       <Route path="/about" component={About} />

@@ -1830,6 +1830,70 @@ export async function registerRoutes(
     }
   });
 
+  // Retail checkout - create Stripe checkout session
+  app.post("/api/retail/checkout", async (req, res) => {
+    try {
+      const { items } = req.body;
+      
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ success: false, error: "Cart is empty" });
+      }
+
+      // Import Stripe client
+      const { getUncachableStripeClient } = await import("./stripeClient");
+      const stripe = await getUncachableStripeClient();
+
+      // Build line items for Stripe checkout
+      const lineItems = items.map((item: any) => {
+        const descParts = [`Size: ${item.size}`];
+        if (item.color) descParts.push(`Color: ${item.color}`);
+        return {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: item.name,
+              description: descParts.join(", "),
+              images: item.imageUrl ? [item.imageUrl] : [],
+            },
+            unit_amount: Math.round(item.price * 100), // Stripe uses cents
+          },
+          quantity: item.quantity,
+        };
+      });
+
+      // Get the domain for redirect URLs
+      const domain = process.env.REPLIT_DOMAINS?.split(",")[0] || "localhost:5000";
+      const protocol = domain.includes("localhost") ? "http" : "https";
+
+      // Create Stripe checkout session
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ["card"],
+        line_items: lineItems,
+        mode: "payment",
+        success_url: `${protocol}://${domain}/shop/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${protocol}://${domain}/shop`,
+        shipping_address_collection: {
+          allowed_countries: ["US"],
+        },
+        metadata: {
+          source: "retail_shop",
+          items: JSON.stringify(items.map((i: any) => ({
+            productId: i.productId,
+            name: i.name,
+            size: i.size,
+            color: i.color,
+            quantity: i.quantity,
+          }))),
+        },
+      });
+
+      res.json({ success: true, url: session.url });
+    } catch (error: any) {
+      console.error("Checkout error:", error);
+      res.status(500).json({ success: false, error: error.message || "Checkout failed" });
+    }
+  });
+
   // Admin: Create retail product
   app.post("/api/admin/retail/products", requireAdmin, async (req, res) => {
     try {
