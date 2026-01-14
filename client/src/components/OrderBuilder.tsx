@@ -562,6 +562,84 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       return acc;
     }, {} as Record<string, { inventory: number; isAvailable: boolean }>);
 
+  // Size ordering for different categories
+  const sizeOrder: Record<string, number> = {
+    // Adult sizes
+    'XS': 1, 'S': 2, 'M': 3, 'L': 4, 'XL': 5, '2XL': 6, '3XL': 7, '4XL': 8, '5XL': 9, '6XL': 10,
+    // Youth sizes
+    'YXS': 11, 'YS': 12, 'YM': 13, 'YL': 14, 'YXL': 15,
+    // Infant/Toddler sizes
+    'NB': 20, '3M': 21, '6M': 22, '12M': 23, '18M': 24, '24M': 25,
+    '2T': 26, '2/3T': 27, '3T': 28, '4T': 29, '5T': 30, '5/6T': 31, '6T': 32,
+    // One size
+    'OSFA': 50, 'OS': 51, 'One Size': 52, 'Adjustable': 53,
+  };
+
+  // Get available sizes from S&S API data or database variants for the selected color
+  const availableSizes = useMemo(() => {
+    // Try S&S API data first (most accurate, real-time)
+    const relevantSSProducts = selectedColor 
+      ? ssProducts.filter(p => p.colorName === selectedColor)
+      : ssProducts;
+    
+    if (relevantSSProducts.length > 0) {
+      const uniqueSizes = [...new Set(relevantSSProducts.map(p => p.sizeName))];
+      return uniqueSizes.sort((a, b) => {
+        const orderA = sizeOrder[a] ?? 100;
+        const orderB = sizeOrder[b] ?? 100;
+        return orderA - orderB;
+      });
+    }
+    
+    // Fallback to database variants
+    const relevantVariants = selectedColor
+      ? variants.filter(v => v.colorName === selectedColor)
+      : variants;
+    
+    if (relevantVariants.length > 0) {
+      const uniqueSizes = [...new Set(relevantVariants.map(v => v.sizeName))];
+      return uniqueSizes.sort((a, b) => {
+        const orderA = sizeOrder[a] ?? 100;
+        const orderB = sizeOrder[b] ?? 100;
+        return orderA - orderB;
+      });
+    }
+    
+    return [];
+  }, [ssProducts, variants, selectedColor]);
+
+  // Determine size category for display labels
+  const sizeCategory = useMemo(() => {
+    if (availableSizes.length === 0) return 'adult';
+    if (availableSizes.length === 1 && 
+        ['OSFA', 'OS', 'One Size', 'Adjustable'].includes(availableSizes[0])) {
+      return 'onesize';
+    }
+    if (availableSizes.some(s => ['YXS', 'YS', 'YM', 'YL', 'YXL'].includes(s))) {
+      return 'youth';
+    }
+    if (availableSizes.some(s => ['NB', '3M', '6M', '12M', '18M', '24M', '2T', '2/3T', '3T', '4T', '5T', '5/6T', '6T'].includes(s))) {
+      return 'infant';
+    }
+    return 'adult';
+  }, [availableSizes]);
+
+  // Reset quantities when available sizes change
+  useEffect(() => {
+    if (availableSizes.length > 0) {
+      const newQuantities: Record<string, number> = {};
+      availableSizes.forEach(size => {
+        newQuantities[size] = quantities[size] || 0;
+      });
+      // Only update if sizes actually changed
+      const currentSizes = Object.keys(quantities).sort().join(',');
+      const newSizes = availableSizes.sort().join(',');
+      if (currentSizes !== newSizes) {
+        setQuantities(newQuantities);
+      }
+    }
+  }, [availableSizes]);
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -1529,15 +1607,27 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         );
 
       case 5:
+        // Use available sizes from S&S API, or fallback to default adult sizes
+        const sizesToShow = availableSizes.length > 0 
+          ? availableSizes 
+          : ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
+        
         return (
           <div className="space-y-6">
             <div>
-              <Label className="text-base font-medium">Quantity by Size</Label>
-              <p className="text-sm text-muted-foreground mb-4">Enter the quantity for each size</p>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
-                {Object.entries(quantities).map(([size, qty]) => {
+              <Label className="text-base font-medium">
+                {sizeCategory === 'onesize' ? 'Quantity' : 'Quantity by Size'}
+              </Label>
+              <p className="text-sm text-muted-foreground mb-4">
+                {sizeCategory === 'youth' && 'Youth sizes available for this product'}
+                {sizeCategory === 'infant' && 'Infant/Toddler sizes available for this product'}
+                {sizeCategory === 'onesize' && 'This product comes in one size'}
+                {sizeCategory === 'adult' && 'Enter the quantity for each size'}
+              </p>
+              <div className={`grid gap-3 ${sizeCategory === 'onesize' ? 'grid-cols-1 max-w-[200px]' : 'grid-cols-3 sm:grid-cols-6'}`}>
+                {sizesToShow.map((size) => {
+                  const qty = quantities[size] || 0;
                   const sizeStock = sizeInventory[size];
-                  // If no variant exists for this size/color combo, or inventory is 0, it's out of stock
                   const hasVariantData = Object.keys(sizeInventory).length > 0;
                   const isOutOfStock = hasVariantData && (!sizeStock || !sizeStock.isAvailable || sizeStock.inventory === 0);
                   const stockLevel = sizeStock?.inventory || 0;
@@ -1546,7 +1636,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   return (
                     <div key={size} className="space-y-1">
                       <Label className={`text-xs text-center block ${isOutOfStock ? 'text-red-500' : ''}`}>
-                        {size}
+                        {sizeCategory === 'onesize' ? 'One Size' : size}
                         {isOutOfStock && <span className="block text-[10px]">Out of Stock</span>}
                         {isLowStock && !isOutOfStock && <span className="block text-[10px] text-amber-500">Low Stock</span>}
                       </Label>
