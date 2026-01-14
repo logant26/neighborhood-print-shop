@@ -431,52 +431,56 @@ export default function Shop({ onAddToCart }: ShopProps) {
             <div className="space-y-4">
               <div className="space-y-3 max-h-64 overflow-y-auto">
                 {cart.map((item, index) => (
-                  <div key={`${item.id}-${item.size}-${item.color}`} className="flex items-center gap-3 p-3 border rounded-md">
-                    <div className="w-12 h-12 bg-muted rounded overflow-hidden flex-shrink-0">
-                      {item.imageUrl ? (
-                        <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <Shirt className="h-6 w-6 text-muted-foreground" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate">{item.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.size}{item.color ? ` / ${item.color}` : ""}
-                      </p>
-                      <p className="text-sm font-medium">${(item.price * item.quantity).toFixed(2)}</p>
-                    </div>
-                    <div className="flex items-center gap-1">
+                  <div key={`${item.id}-${item.size}-${item.color}`} className="p-3 border rounded-md">
+                    <div className="flex items-start gap-3">
+                      <div className="w-12 h-12 bg-muted rounded overflow-hidden flex-shrink-0">
+                        {item.imageUrl ? (
+                          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Shirt className="h-6 w-6 text-muted-foreground" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm truncate">{item.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.size}{item.color ? ` / ${item.color}` : ""}
+                        </p>
+                      </div>
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7"
-                        onClick={() => updateCartQuantity(index, -1)}
-                        data-testid={`button-cart-decrease-${index}`}
-                      >
-                        <Minus className="h-3 w-3" />
-                      </Button>
-                      <span className="w-6 text-center text-sm">{item.quantity}</span>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
-                        onClick={() => updateCartQuantity(index, 1)}
-                        data-testid={`button-cart-increase-${index}`}
-                      >
-                        <Plus className="h-3 w-3" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
+                        className="h-6 w-6 flex-shrink-0"
                         onClick={() => removeFromCart(index)}
                         data-testid={`button-cart-remove-${index}`}
                       >
                         <Trash2 className="h-3 w-3 text-destructive" />
                       </Button>
+                    </div>
+                    <div className="flex items-center justify-between mt-2 pl-15">
+                      <div className="flex items-center gap-1 border rounded-md">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          onClick={() => updateCartQuantity(index, -1)}
+                          data-testid={`button-cart-decrease-${index}`}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </Button>
+                        <span className="w-6 text-center text-sm">{item.quantity}</span>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          onClick={() => updateCartQuantity(index, 1)}
+                          data-testid={`button-cart-increase-${index}`}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </Button>
+                      </div>
+                      <p className="text-sm font-semibold">${(item.price * item.quantity).toFixed(2)}</p>
                     </div>
                   </div>
                 ))}
