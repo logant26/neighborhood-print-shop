@@ -11,11 +11,13 @@ import {
   subMonths,
   startOfWeek,
   endOfWeek,
+  parseISO,
 } from "date-fns";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Trash2, Package, GripVertical, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -35,11 +37,16 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { CalendarEvent } from "@shared/schema";
+import type { CalendarEvent, WholesaleOrder } from "@shared/schema";
 
 interface EventsResponse {
   success: boolean;
   events: CalendarEvent[];
+}
+
+interface OrdersResponse {
+  success: boolean;
+  orders: WholesaleOrder[];
 }
 
 const eventTypeColors: Record<string, string> = {
@@ -49,13 +56,26 @@ const eventTypeColors: Record<string, string> = {
   other: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
 };
 
+const orderStatusColors: Record<string, string> = {
+  quote: "bg-gray-100 border-gray-300 text-gray-700",
+  pending_payment: "bg-yellow-100 border-yellow-300 text-yellow-800",
+  paid: "bg-blue-100 border-blue-300 text-blue-800",
+  pending_proof: "bg-purple-100 border-purple-300 text-purple-800",
+  proof_sent: "bg-indigo-100 border-indigo-300 text-indigo-800",
+  proof_approved: "bg-cyan-100 border-cyan-300 text-cyan-800",
+  in_production: "bg-orange-100 border-orange-300 text-orange-800",
+  shipped: "bg-emerald-100 border-emerald-300 text-emerald-800",
+  delivered: "bg-green-100 border-green-300 text-green-800",
+  cancelled: "bg-red-100 border-red-300 text-red-800",
+};
+
 const eventTypes = ["production", "deadline", "delivery", "other"] as const;
 
 function EventBadge({ event, onClick }: { event: CalendarEvent; onClick: () => void }) {
   return (
     <Badge
       variant="secondary"
-      className={`${eventTypeColors[event.eventType] || eventTypeColors.other} cursor-pointer truncate max-w-full`}
+      className={`${eventTypeColors[event.eventType] || eventTypeColors.other} cursor-pointer truncate max-w-full text-xs`}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
@@ -74,6 +94,7 @@ export default function AdminCalendar() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [draggedOrder, setDraggedOrder] = useState<WholesaleOrder | null>(null);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -85,12 +106,40 @@ export default function AdminCalendar() {
   const monthEnd = endOfMonth(currentDate);
   const calendarStart = startOfWeek(monthStart);
   const calendarEnd = endOfWeek(monthEnd);
+  const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
 
-  const { data, isLoading } = useQuery<EventsResponse>({
+  const { data: eventsData, isLoading: loadingEvents } = useQuery<EventsResponse>({
     queryKey: ["/api/admin/calendar"],
   });
 
-  const events = data?.events || [];
+  const { data: ordersData, isLoading: loadingOrders } = useQuery<OrdersResponse>({
+    queryKey: ["/api/admin/orders"],
+  });
+
+  const events = eventsData?.events || [];
+  const orders = ordersData?.orders || [];
+
+  const scheduledOrders = orders.filter(o => o.scheduledProductionDate);
+  const unscheduledOrders = orders.filter(o => 
+    !o.scheduledProductionDate && 
+    o.status !== "quote" && 
+    o.status !== "cancelled" && 
+    o.status !== "delivered"
+  );
+
+  const updateScheduleMutation = useMutation({
+    mutationFn: async ({ orderId, date }: { orderId: string; date: string | null }) => {
+      const response = await apiRequest("PATCH", `/api/admin/orders/${orderId}/schedule`, { date });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+      toast({ title: "Production date updated" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to update", description: error.message, variant: "destructive" });
+    },
+  });
 
   const createEvent = useMutation({
     mutationFn: async (eventData: typeof formData) => {
@@ -106,7 +155,7 @@ export default function AdminCalendar() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/calendar"] });
       setIsAddDialogOpen(false);
       resetForm();
-      toast({ title: "Event Created", description: "Calendar event has been added." });
+      toast({ title: "Event Created" });
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to create event.", variant: "destructive" });
@@ -128,7 +177,7 @@ export default function AdminCalendar() {
       setIsEditDialogOpen(false);
       setSelectedEvent(null);
       resetForm();
-      toast({ title: "Event Updated", description: "Calendar event has been updated." });
+      toast({ title: "Event Updated" });
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to update event.", variant: "destructive" });
@@ -144,7 +193,7 @@ export default function AdminCalendar() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/calendar"] });
       setIsEditDialogOpen(false);
       setSelectedEvent(null);
-      toast({ title: "Event Deleted", description: "Calendar event has been removed." });
+      toast({ title: "Event Deleted" });
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to delete event.", variant: "destructive" });
@@ -152,20 +201,12 @@ export default function AdminCalendar() {
   });
 
   const resetForm = () => {
-    setFormData({
-      title: "",
-      description: "",
-      eventType: "production",
-      startDate: "",
-    });
+    setFormData({ title: "", description: "", eventType: "production", startDate: "" });
   };
 
   const handleAddEvent = (date: Date) => {
     setSelectedDate(date);
-    setFormData({
-      ...formData,
-      startDate: format(date, "yyyy-MM-dd"),
-    });
+    setFormData({ ...formData, startDate: format(date, "yyyy-MM-dd") });
     setIsAddDialogOpen(true);
   };
 
@@ -180,10 +221,55 @@ export default function AdminCalendar() {
     setIsEditDialogOpen(true);
   };
 
-  const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
-
   const getEventsForDay = (day: Date) => {
     return events.filter((event) => isSameDay(new Date(event.startDate), day));
+  };
+
+  const getOrdersForDay = (day: Date) => {
+    return scheduledOrders.filter(order => {
+      if (!order.scheduledProductionDate) return false;
+      const orderDate = typeof order.scheduledProductionDate === "string"
+        ? parseISO(order.scheduledProductionDate)
+        : order.scheduledProductionDate;
+      return isSameDay(orderDate, day);
+    });
+  };
+
+  const handleDragStart = (e: React.DragEvent, order: WholesaleOrder) => {
+    setDraggedOrder(order);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDrop = (e: React.DragEvent, day: Date) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (draggedOrder) {
+      updateScheduleMutation.mutate({
+        orderId: draggedOrder.id,
+        date: format(day, "yyyy-MM-dd"),
+      });
+    }
+    setDraggedOrder(null);
+  };
+
+  const handleDropUnschedule = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (draggedOrder) {
+      updateScheduleMutation.mutate({
+        orderId: draggedOrder.id,
+        date: null,
+      });
+    }
+    setDraggedOrder(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedOrder(null);
   };
 
   return (
@@ -191,7 +277,10 @@ export default function AdminCalendar() {
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <CalendarIcon className="h-6 w-6" />
-          <h2 className="text-2xl font-semibold">Production Calendar</h2>
+          <div>
+            <h2 className="text-2xl font-semibold">Production Calendar</h2>
+            <p className="text-sm text-muted-foreground">Drag orders to schedule production dates</p>
+          </div>
         </div>
         <Button onClick={() => handleAddEvent(new Date())} data-testid="button-add-event">
           <Plus className="h-4 w-4 mr-2" />
@@ -199,83 +288,166 @@ export default function AdminCalendar() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4">
-          <CardTitle data-testid="text-current-month">
-            {format(currentDate, "MMMM yyyy")}
-          </CardTitle>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setCurrentDate(subMonths(currentDate, 1))}
-              data-testid="button-prev-month"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setCurrentDate(addMonths(currentDate, 1))}
-              data-testid="button-next-month"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-7 gap-px bg-border rounded-md overflow-hidden">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-              <div
-                key={day}
-                className="bg-muted p-2 text-center text-sm font-medium text-muted-foreground"
-              >
-                {day}
-              </div>
-            ))}
-            {calendarDays.map((day) => {
-              const dayEvents = getEventsForDay(day);
-              const isCurrentMonth = isSameMonth(day, currentDate);
-              const isToday = isSameDay(day, new Date());
-
-              return (
-                <div
-                  key={day.toISOString()}
-                  className={`bg-background min-h-24 p-2 cursor-pointer hover-elevate ${
-                    !isCurrentMonth ? "opacity-40" : ""
-                  }`}
-                  onClick={() => handleAddEvent(day)}
-                  data-testid={`cell-day-${format(day, "yyyy-MM-dd")}`}
+      <div className="grid lg:grid-cols-4 gap-6">
+        <div className="lg:col-span-3">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
+              <CardTitle data-testid="text-current-month">
+                {format(currentDate, "MMMM yyyy")}
+              </CardTitle>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setCurrentDate(subMonths(currentDate, 1))}
+                  data-testid="button-prev-month"
                 >
-                  <div
-                    className={`text-sm font-medium mb-1 ${
-                      isToday
-                        ? "h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center"
-                        : ""
-                    }`}
-                  >
-                    {format(day, "d")}
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setCurrentDate(addMonths(currentDate, 1))}
+                  data-testid="button-next-month"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-7 gap-1">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+                  <div key={day} className="text-center text-sm font-medium text-muted-foreground py-2">
+                    {day}
                   </div>
-                  <div className="space-y-1">
-                    {dayEvents.slice(0, 3).map((event) => (
-                      <EventBadge
-                        key={event.id}
-                        event={event}
-                        onClick={() => handleEditEvent(event)}
-                      />
-                    ))}
-                    {dayEvents.length > 3 && (
-                      <span className="text-xs text-muted-foreground">
-                        +{dayEvents.length - 3} more
-                      </span>
-                    )}
-                  </div>
+                ))}
+                {calendarDays.map((day) => {
+                  const dayEvents = getEventsForDay(day);
+                  const dayOrders = getOrdersForDay(day);
+                  const isCurrentMonth = isSameMonth(day, currentDate);
+                  const isToday = isSameDay(day, new Date());
+
+                  return (
+                    <div
+                      key={day.toISOString()}
+                      className={`min-h-28 p-1 border rounded-md ${
+                        isCurrentMonth ? "bg-background" : "bg-muted/30"
+                      } ${isToday ? "ring-2 ring-primary" : ""} ${
+                        draggedOrder ? "hover:bg-primary/10" : "hover-elevate"
+                      }`}
+                      onClick={() => handleAddEvent(day)}
+                      onDragOver={handleDragOver}
+                      onDrop={(e) => handleDrop(e, day)}
+                      data-testid={`cell-day-${format(day, "yyyy-MM-dd")}`}
+                    >
+                      <div className={`text-sm font-medium mb-1 ${
+                        isToday ? "h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center" : ""
+                      } ${!isCurrentMonth ? "text-muted-foreground" : ""}`}>
+                        {format(day, "d")}
+                      </div>
+                      <div className="space-y-1">
+                        {dayOrders.slice(0, 2).map((order) => (
+                          <div
+                            key={order.id}
+                            draggable
+                            onDragStart={(e) => handleDragStart(e, order)}
+                            onDragEnd={handleDragEnd}
+                            onClick={(e) => e.stopPropagation()}
+                            className={`text-xs p-1 rounded border cursor-grab active:cursor-grabbing ${
+                              orderStatusColors[order.status] || "bg-gray-100 border-gray-300"
+                            }`}
+                            data-testid={`calendar-order-${order.id}`}
+                          >
+                            <div className="flex items-center gap-1">
+                              <GripVertical className="h-3 w-3 flex-shrink-0 opacity-50" />
+                              <span className="truncate font-medium">{order.orderNumber}</span>
+                            </div>
+                          </div>
+                        ))}
+                        {dayEvents.slice(0, 2).map((event) => (
+                          <EventBadge key={event.id} event={event} onClick={() => handleEditEvent(event)} />
+                        ))}
+                        {(dayOrders.length + dayEvents.length) > 4 && (
+                          <span className="text-xs text-muted-foreground">
+                            +{dayOrders.length + dayEvents.length - 4} more
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          <Card
+            onDragOver={handleDragOver}
+            onDrop={handleDropUnschedule}
+            className={draggedOrder ? "ring-2 ring-dashed ring-muted-foreground" : ""}
+          >
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Package className="h-4 w-4" />
+                Unscheduled Orders
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {loadingOrders ? (
+                <div className="flex justify-center py-4">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                 </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
+              ) : unscheduledOrders.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  All orders scheduled
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {unscheduledOrders.map(order => (
+                    <div
+                      key={order.id}
+                      draggable
+                      onDragStart={(e) => handleDragStart(e, order)}
+                      onDragEnd={handleDragEnd}
+                      className={`p-2 rounded border cursor-grab active:cursor-grabbing ${
+                        orderStatusColors[order.status] || "bg-gray-100 border-gray-300"
+                      }`}
+                      data-testid={`unscheduled-order-${order.id}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <GripVertical className="h-4 w-4 flex-shrink-0 opacity-50" />
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium text-sm">{order.orderNumber}</div>
+                          <div className="text-xs opacity-75 truncate">
+                            {order.contactName} - {order.quantity} pcs
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Status Legend</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-1 text-xs">
+                {["paid", "pending_proof", "proof_approved", "in_production", "shipped"].map((status) => (
+                  <div key={status} className="flex items-center gap-2">
+                    <div className={`w-3 h-3 rounded border ${orderStatusColors[status]}`} />
+                    <span className="capitalize">{status.replace(/_/g, " ")}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
 
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent>
@@ -359,7 +531,6 @@ export default function AdminCalendar() {
                 id="edit-title"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                placeholder="Event title"
                 data-testid="input-edit-event-title"
               />
             </div>
@@ -397,7 +568,6 @@ export default function AdminCalendar() {
                 id="edit-description"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Event description (optional)"
                 data-testid="input-edit-event-description"
               />
             </div>
@@ -417,9 +587,7 @@ export default function AdminCalendar() {
                 Cancel
               </Button>
               <Button
-                onClick={() =>
-                  selectedEvent && updateEvent.mutate({ id: selectedEvent.id, data: formData })
-                }
+                onClick={() => selectedEvent && updateEvent.mutate({ id: selectedEvent.id, data: formData })}
                 disabled={!formData.title || !formData.startDate || updateEvent.isPending}
                 data-testid="button-update-event"
               >

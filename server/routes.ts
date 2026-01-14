@@ -782,6 +782,15 @@ export async function registerRoutes(
       if (previousOrder && req.body.status && previousOrder.status !== req.body.status) {
         await storage.addOrderStatusHistoryEntry(order.id, req.body.status, `Status updated by admin`);
         
+        // Auto-schedule production when order is paid (if not already scheduled)
+        const productionStatuses = ["paid", "pending_proof", "proof_sent", "proof_approved", "in_production"];
+        if (productionStatuses.includes(req.body.status) && !order.scheduledProductionDate) {
+          // Default: schedule for 5 business days from now
+          const scheduleDate = new Date();
+          scheduleDate.setDate(scheduleDate.getDate() + 7);
+          await storage.updateWholesaleOrder(order.id, { scheduledProductionDate: scheduleDate });
+        }
+        
         // Auto-send notifications for key status changes
         const autoNotifyStatuses = ["proof_sent", "shipped", "delivered"];
         if (autoNotifyStatuses.includes(req.body.status)) {
@@ -804,6 +813,27 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Order update error:", error);
       res.status(500).json({ success: false, error: "Failed to update order" });
+    }
+  });
+
+  // Admin: Update order production schedule
+  app.patch("/api/admin/orders/:id/schedule", requireAdmin, async (req, res) => {
+    try {
+      const { date } = req.body;
+      const scheduledProductionDate = date ? new Date(date) : null;
+      
+      const order = await storage.updateWholesaleOrder(req.params.id, {
+        scheduledProductionDate,
+      });
+      
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+      
+      res.json({ success: true, order });
+    } catch (error) {
+      console.error("Schedule update error:", error);
+      res.status(500).json({ success: false, error: "Failed to update schedule" });
     }
   });
 

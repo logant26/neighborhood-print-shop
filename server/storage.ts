@@ -211,8 +211,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateOrderStatus(id: string, status: string, note?: string): Promise<WholesaleOrder | undefined> {
+    // Get current order to check if already scheduled
+    const [currentOrder] = await db.select().from(wholesaleOrders).where(eq(wholesaleOrders.id, id));
+    
+    // Auto-schedule for production when order reaches paid status (if not already scheduled)
+    const productionStatuses = ["paid", "pending_proof", "proof_sent", "proof_approved", "in_production"];
+    const shouldAutoSchedule = productionStatuses.includes(status) && 
+      currentOrder && !currentOrder.scheduledProductionDate;
+    
+    const updates: any = { status, updatedAt: new Date() };
+    if (shouldAutoSchedule) {
+      const scheduleDate = new Date();
+      scheduleDate.setDate(scheduleDate.getDate() + 7); // Schedule 7 days out
+      updates.scheduledProductionDate = scheduleDate;
+    }
+    
     const [updated] = await db.update(wholesaleOrders)
-      .set({ status, updatedAt: new Date() })
+      .set(updates)
       .where(eq(wholesaleOrders.id, id))
       .returning();
     
