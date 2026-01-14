@@ -840,10 +840,28 @@ export async function registerRoutes(
   // Admin: Create quote manually
   app.post("/api/admin/quotes", requireAdmin, async (req, res) => {
     try {
-      const { contactName, contactEmail, contactPhone, organization, items, subtotal, rushFee, totalPrice, isRush, notes, sendEmail } = req.body;
+      const { 
+        contactName, contactEmail, contactPhone, organization, 
+        nickname, customerNotes, productionNotes,
+        items, fees, 
+        totalQuantity, itemTotal, feesTotal, totalPrice, 
+        sendEmail 
+      } = req.body;
       
       // Generate order number
       const orderNumber = `QT-${Date.now().toString(36).toUpperCase()}`;
+      
+      // Build comprehensive quote data for storage
+      const quoteData = {
+        nickname: nickname || null,
+        customerNotes: customerNotes || null,
+        productionNotes: productionNotes || null,
+        items: items || [],
+        fees: fees || [],
+        totalQuantity: totalQuantity || 0,
+        itemTotal: itemTotal || 0,
+        feesTotal: feesTotal || 0,
+      };
       
       // Create the order/quote record
       const order = await storage.createWholesaleOrder({
@@ -853,12 +871,12 @@ export async function registerRoutes(
         contactPhone: contactPhone || null,
         organization: organization || null,
         status: "quote",
-        items: JSON.stringify(items),
-        subtotal: subtotal.toString(),
-        rushFee: rushFee?.toString() || "0",
-        totalPrice: totalPrice.toString(),
-        isRush: isRush || false,
-        notes: notes || null,
+        items: JSON.stringify(quoteData),
+        subtotal: (itemTotal || 0).toString(),
+        rushFee: "0",
+        totalPrice: (totalPrice || 0).toString(),
+        isRush: false,
+        notes: productionNotes || null,
         createdByAdmin: true,
       });
       
@@ -868,7 +886,7 @@ export async function registerRoutes(
       // Send email to customer if requested
       if (sendEmail && contactEmail) {
         const { sendQuoteConfirmation } = await import("./emailService");
-        sendQuoteConfirmation(contactEmail, orderNumber, contactName, totalPrice)
+        sendQuoteConfirmation(contactEmail, orderNumber, contactName, totalPrice || 0)
           .catch(err => console.error("Quote email error:", err));
       }
       
