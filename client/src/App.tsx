@@ -75,9 +75,39 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
 function App() {
   const [location] = useLocation();
   const [cartOpen, setCartOpen] = useState(false);
-  const [cartItems, setCartItems] = useState(initialCartItems);
+  const [cartItems, setCartItems] = useState<CartItem[]>(getStoredCart);
 
   const isAdminRoute = location.startsWith("/admin");
+
+  // Sync cart to localStorage whenever it changes
+  useEffect(() => {
+    saveCart(cartItems);
+  }, [cartItems]);
+
+  // Listen for storage events (when Shop page updates cart)
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === CART_STORAGE_KEY) {
+        setCartItems(getStoredCart());
+      }
+    };
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, []);
+
+  // Periodically sync from localStorage to catch same-tab updates from Shop
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const stored = getStoredCart();
+      setCartItems(prev => {
+        if (JSON.stringify(prev) !== JSON.stringify(stored)) {
+          return stored;
+        }
+        return prev;
+      });
+    }, 500);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleUpdateQuantity = (id: number, quantity: number) => {
     setCartItems(items => items.map(item => 
@@ -89,15 +119,11 @@ function App() {
     setCartItems(items => items.filter(item => item.id !== id));
   };
 
-  const handleAddToCart = () => {
-    setCartItems(items => {
-      if (items.length > 0) {
-        return items.map((item, i) => i === 0 ? { ...item, quantity: item.quantity + 1 } : item);
-      }
-      return items;
-    });
+  const handleAddToCart = useCallback(() => {
+    // Refresh from localStorage and open cart
+    setCartItems(getStoredCart());
     setCartOpen(true);
-  };
+  }, []);
 
   if (isAdminRoute) {
     return (
