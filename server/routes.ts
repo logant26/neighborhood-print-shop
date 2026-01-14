@@ -1400,6 +1400,103 @@ export async function registerRoutes(
     }
   });
 
+  // Cache for S&S styles to avoid repeated API calls
+  let ssStylesCache: { data: any[]; timestamp: number } | null = null;
+  const SS_CACHE_TTL = 1000 * 60 * 30; // 30 minutes
+
+  // Admin: Search S&S products by style number or brand
+  app.get("/api/admin/catalog/search", requireAdmin, async (req, res) => {
+    try {
+      const { q } = req.query;
+      if (!q || typeof q !== "string" || q.length < 2) {
+        return res.json({ success: true, products: [] });
+      }
+      
+      // Check cache first
+      let allStyles: any[];
+      if (ssStylesCache && Date.now() - ssStylesCache.timestamp < SS_CACHE_TTL) {
+        allStyles = ssStylesCache.data;
+      } else {
+        const { getSSStyles } = await import("./ssActivewear");
+        allStyles = await getSSStyles();
+        ssStylesCache = { data: allStyles, timestamp: Date.now() };
+      }
+      
+      const query = q.toLowerCase();
+      const filtered = allStyles
+        .filter(style => 
+          style.partNumber?.toLowerCase().includes(query) ||
+          style.styleName?.toLowerCase().includes(query) ||
+          style.brandName?.toLowerCase().includes(query)
+        )
+        .slice(0, 20) // Limit to 20 results for performance
+        .map(style => ({
+          styleId: style.styleID,
+          styleNumber: style.partNumber,
+          styleName: style.styleName,
+          brandName: style.brandName,
+          description: style.description,
+          basePrice: style.basePrice,
+          imageUrl: style.styleImage ? `https://www.ssactivewear.com/${style.styleImage}` : null,
+          baseCategory: style.baseCategory,
+        }));
+      
+      res.json({ success: true, products: filtered });
+    } catch (error: any) {
+      console.error("Search error:", error);
+      res.status(500).json({ success: false, error: error.message || "Search failed" });
+    }
+  });
+
+  // Admin: Add product from S&S to curated catalog
+  app.post("/api/admin/catalog/add-product", requireAdmin, async (req, res) => {
+    try {
+      const { styleId, styleNumber, styleName, brandName, basePrice, imageUrl, categoryId } = req.body;
+      
+      if (!styleNumber || !styleName || !categoryId) {
+        return res.status(400).json({ success: false, error: "Missing required fields: style number, name, and category are required" });
+      }
+      
+      // Check if product already exists
+      const existing = await storage.getSupplierProductByStyleNumber(styleNumber);
+      if (existing) {
+        return res.status(400).json({ success: false, error: "This product is already in your catalog" });
+      }
+      
+      // Get supplier (create S&S if doesn't exist)
+      let supplier = await storage.getSupplierByCode("ss-activewear");
+      if (!supplier) {
+        supplier = await storage.createSupplier({
+          name: "S&S Activewear",
+          code: "ss-activewear",
+          isActive: true,
+        });
+      }
+      
+      // Create the product with all required fields
+      const product = await storage.createSupplierProduct({
+        supplierId: supplier.id,
+        supplierStyleId: styleId?.toString() || styleNumber, // Required field
+        styleNumber,
+        styleName,
+        brandName: brandName || null,
+        description: null,
+        basePrice: basePrice || null,
+        imageUrl: imageUrl || null,
+        categoryId,
+        manualCategoryId: categoryId, // Set manual override so it stays in chosen category
+        isApprovedForWholesale: true,
+        isApprovedForRetail: false,
+        isActive: true,
+      });
+      
+      res.json({ success: true, product });
+    } catch (error: any) {
+      console.error("Add product error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to add product" });
+    }
+  });
+
   // Admin: Test S&S connection
   app.get("/api/admin/catalog/test-connection", requireAdmin, async (req, res) => {
     try {

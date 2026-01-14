@@ -116,6 +116,7 @@ export interface IStorage {
   getSupplierProducts(options?: { categoryId?: string; supplierId?: string; approvedForWholesale?: boolean; approvedForRetail?: boolean; limit?: number; requireCategory?: boolean }): Promise<SupplierProduct[]>;
   getSupplierProduct(id: string): Promise<SupplierProduct | undefined>;
   getSupplierProductByStyleId(supplierId: string, styleId: string): Promise<SupplierProduct | undefined>;
+  getSupplierProductByStyleNumber(styleNumber: string): Promise<SupplierProduct | undefined>;
   createSupplierProduct(product: InsertSupplierProduct): Promise<SupplierProduct>;
   updateSupplierProduct(id: string, updates: Partial<InsertSupplierProduct>): Promise<SupplierProduct | undefined>;
   deleteSupplierProduct(id: string): Promise<boolean>;
@@ -514,6 +515,12 @@ export class DatabaseStorage implements IStorage {
         eq(supplierProducts.supplierId, supplierId),
         eq(supplierProducts.supplierStyleId, styleId)
       ));
+    return product;
+  }
+
+  async getSupplierProductByStyleNumber(styleNumber: string): Promise<SupplierProduct | undefined> {
+    const [product] = await db.select().from(supplierProducts)
+      .where(eq(supplierProducts.styleNumber, styleNumber));
     return product;
   }
 

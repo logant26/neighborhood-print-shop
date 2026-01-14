@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Check, X, Search, Filter, Loader2, Trash2, Edit2, Plus, GripVertical, ToggleLeft, ToggleRight, FolderInput } from "lucide-react";
+import { Search, Plus, Loader2, Trash2, Edit2, X, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
@@ -24,53 +24,53 @@ interface CategoriesResponse {
   categories: ProductCategory[];
 }
 
-interface SyncResult {
-  success: boolean;
-  productsAdded: number;
-  variantsAdded: number;
-  errors: string[];
+interface SearchResult {
+  styleId: number;
+  styleNumber: string;
+  styleName: string;
+  brandName: string;
+  description: string;
+  basePrice: string;
+  imageUrl: string | null;
+  baseCategory: string;
 }
 
-interface RecategorizeResult {
+interface SearchResponse {
   success: boolean;
-  updated: number;
-  errors: string[];
-}
-
-interface ConnectionTestResult {
-  success: boolean;
-  message: string;
+  products: SearchResult[];
 }
 
 export default function AdminCatalog() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [approvalFilter, setApprovalFilter] = useState<string>("all");
-  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
-  const [editingCategory, setEditingCategory] = useState<ProductCategory | null>(null);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [addSearchQuery, setAddSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState<SearchResult | null>(null);
+  const [selectedAddCategory, setSelectedAddCategory] = useState<string>("");
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategorySlug, setNewCategorySlug] = useState("");
   const [showNewCategoryDialog, setShowNewCategoryDialog] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<SupplierProduct | null>(null);
-  const [editProductPrice, setEditProductPrice] = useState("");
-  const [editProductCategory, setEditProductCategory] = useState<string>("");
-  const [bulkMoveCategory, setBulkMoveCategory] = useState<string>("");
-  const [showBulkMoveDialog, setShowBulkMoveDialog] = useState(false);
 
-  const { data: categoriesData, refetch: refetchCategories } = useQuery<CategoriesResponse>({
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(addSearchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [addSearchQuery]);
+
+  const { data: categoriesData } = useQuery<CategoriesResponse>({
     queryKey: ["/api/catalog/categories"],
   });
 
   const { data: productsData, isLoading: isLoadingProducts } = useQuery<CatalogResponse>({
-    queryKey: ["/api/admin/catalog/products", selectedCategory, approvalFilter],
+    queryKey: ["/api/admin/catalog/products", selectedCategory],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (selectedCategory && selectedCategory !== "all") {
         params.set("categoryId", selectedCategory);
-      }
-      if (approvalFilter !== "all") {
-        params.set("approved", approvalFilter);
       }
       const response = await fetch(`/api/admin/catalog/products?${params.toString()}`, {
         credentials: "include",
@@ -79,111 +79,39 @@ export default function AdminCatalog() {
     },
   });
 
-  const testConnectionMutation = useMutation({
-    mutationFn: async (): Promise<ConnectionTestResult> => {
-      const response = await fetch("/api/admin/catalog/test-connection", {
+  const { data: searchData, isLoading: isSearching } = useQuery<SearchResponse>({
+    queryKey: ["/api/admin/catalog/search", debouncedSearch],
+    queryFn: async () => {
+      if (!debouncedSearch || debouncedSearch.length < 2) {
+        return { success: true, products: [] };
+      }
+      const response = await fetch(`/api/admin/catalog/search?q=${encodeURIComponent(debouncedSearch)}`, {
         credentials: "include",
       });
       return response.json();
     },
-    onSuccess: (data) => {
-      toast({
-        title: data.success ? "Connection Successful" : "Connection Failed",
-        description: data.message,
-        variant: data.success ? "default" : "destructive",
-      });
-    },
+    enabled: debouncedSearch.length >= 2,
   });
 
-  const syncCatalogMutation = useMutation({
-    mutationFn: async (): Promise<SyncResult> => {
-      const response = await apiRequest("POST", "/api/admin/catalog/sync", {
-        limit: 50,
-      });
+  const addProductMutation = useMutation({
+    mutationFn: async (product: SearchResult & { categoryId: string }) => {
+      const response = await apiRequest("POST", "/api/admin/catalog/add-product", product);
       return response.json();
     },
     onSuccess: (data) => {
       if (data.success) {
-        toast({
-          title: "Sync Complete",
-          description: `Added ${data.productsAdded} products and ${data.variantsAdded} variants`,
-        });
+        toast({ title: "Product Added", description: `${selectedProduct?.styleName} has been added to your catalog` });
         queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
+        setShowAddDialog(false);
+        setSelectedProduct(null);
+        setSelectedAddCategory("");
+        setAddSearchQuery("");
       } else {
-        toast({
-          title: "Sync Issues",
-          description: `Completed with ${data.errors?.length || 0} errors`,
-          variant: "destructive",
-        });
+        toast({ title: "Error", description: data.error || "Failed to add product", variant: "destructive" });
       }
     },
     onError: (error: Error) => {
-      toast({
-        title: "Sync Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-
-  const recategorizeMutation = useMutation({
-    mutationFn: async (): Promise<RecategorizeResult> => {
-      const response = await apiRequest("POST", "/api/admin/catalog/recategorize", {});
-      return response.json();
-    },
-    onSuccess: (data) => {
-      if (data.success) {
-        toast({
-          title: "Recategorization Complete",
-          description: `Updated ${data.updated} products`,
-        });
-        queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
-      } else {
-        toast({
-          title: "Recategorization Issues",
-          description: `Completed with ${data.errors?.length || 0} errors`,
-          variant: "destructive",
-        });
-      }
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Recategorization Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-
-  const recategorizeAllMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/admin/catalog/recategorize", {});
-      return response.json();
-    },
-    onSuccess: (data) => {
-      if (data.success) {
-        toast({
-          title: "Recategorization Complete",
-          description: `Updated product categories`,
-        });
-        queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
-      } else {
-        toast({
-          title: "Recategorization Issues",
-          description: data.error || "Completed with issues",
-          variant: "destructive",
-        });
-      }
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Recategorization Failed",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -195,7 +123,6 @@ export default function AdminCatalog() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
       toast({ title: "Product updated" });
-      setEditingProduct(null);
     },
     onError: (error: Error) => {
       toast({ title: "Update failed", description: error.message, variant: "destructive" });
@@ -209,59 +136,10 @@ export default function AdminCatalog() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
-      toast({ title: "Product deleted" });
+      toast({ title: "Product removed from catalog" });
     },
     onError: (error: Error) => {
       toast({ title: "Delete failed", description: error.message, variant: "destructive" });
-    },
-  });
-
-  const bulkUpdateMutation = useMutation({
-    mutationFn: async ({ ids, updates }: { ids: string[]; updates: Partial<SupplierProduct> }) => {
-      const response = await apiRequest("POST", "/api/admin/catalog/products/bulk-update", { ids, updates });
-      return response.json();
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
-      toast({ title: `Updated ${data.updatedCount} products` });
-      setSelectedProducts(new Set());
-    },
-    onError: (error: Error) => {
-      toast({ title: "Bulk update failed", description: error.message, variant: "destructive" });
-    },
-  });
-
-  const setCategoryOverrideMutation = useMutation({
-    mutationFn: async ({ productId, categoryId }: { productId: string; categoryId: string }) => {
-      const response = await apiRequest("PATCH", `/api/admin/catalog/products/${productId}/category`, { categoryId });
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
-      toast({ title: "Category updated" });
-      setEditingProduct(null);
-    },
-    onError: (error: Error) => {
-      toast({ title: "Failed to update category", description: error.message, variant: "destructive" });
-    },
-  });
-
-  const bulkSetCategoryMutation = useMutation({
-    mutationFn: async ({ productIds, categoryId }: { productIds: string[]; categoryId: string }) => {
-      const response = await apiRequest("POST", "/api/admin/catalog/products/bulk-set-category", { productIds, categoryId });
-      return response.json();
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
-      toast({ title: `Moved ${data.updatedCount} products to new category` });
-      setSelectedProducts(new Set());
-      setShowBulkMoveDialog(false);
-      setBulkMoveCategory("");
-    },
-    onError: (error: Error) => {
-      toast({ title: "Failed to move products", description: error.message, variant: "destructive" });
     },
   });
 
@@ -279,21 +157,6 @@ export default function AdminCatalog() {
     },
     onError: (error: Error) => {
       toast({ title: "Failed to create category", description: error.message, variant: "destructive" });
-    },
-  });
-
-  const updateCategoryMutation = useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: Partial<ProductCategory> }) => {
-      const response = await apiRequest("PATCH", `/api/admin/catalog/categories/${id}`, updates);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
-      toast({ title: "Category updated" });
-      setEditingCategory(null);
-    },
-    onError: (error: Error) => {
-      toast({ title: "Update failed", description: error.message, variant: "destructive" });
     },
   });
 
@@ -317,6 +180,7 @@ export default function AdminCatalog() {
 
   const categories = categoriesData?.categories || [];
   const products = productsData?.products || [];
+  const searchResults = searchData?.products || [];
 
   const filteredProducts = products.filter((product) => {
     if (!searchQuery) return true;
@@ -335,32 +199,12 @@ export default function AdminCatalog() {
     updateProductMutation.mutate({ id: product.id, updates });
   };
 
-  const toggleProductSelection = (id: string) => {
-    setSelectedProducts(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return newSet;
+  const handleAddProduct = () => {
+    if (!selectedProduct || !selectedAddCategory) return;
+    addProductMutation.mutate({
+      ...selectedProduct,
+      categoryId: selectedAddCategory,
     });
-  };
-
-  const toggleAllProducts = () => {
-    if (selectedProducts.size === filteredProducts.length) {
-      setSelectedProducts(new Set());
-    } else {
-      setSelectedProducts(new Set(filteredProducts.map(p => p.id)));
-    }
-  };
-
-  const handleBulkApprove = (type: "wholesale" | "retail", approve: boolean) => {
-    const ids = Array.from(selectedProducts);
-    const updates = type === "wholesale"
-      ? { isApprovedForWholesale: approve }
-      : { isApprovedForRetail: approve };
-    bulkUpdateMutation.mutate({ ids, updates });
   };
 
   return (
@@ -369,72 +213,39 @@ export default function AdminCatalog() {
         <div>
           <h2 className="text-2xl font-semibold text-foreground">Product Catalog</h2>
           <p className="text-muted-foreground">
-            Manage supplier products and approve items for your storefront
+            Manage your curated product selection
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => testConnectionMutation.mutate()}
-            disabled={testConnectionMutation.isPending}
-            data-testid="button-test-connection"
-          >
-            {testConnectionMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Check className="h-4 w-4" />
-            )}
-            Test Connection
-          </Button>
-          <Button
-            onClick={() => syncCatalogMutation.mutate()}
-            disabled={syncCatalogMutation.isPending}
-            data-testid="button-sync-catalog"
-          >
-            {syncCatalogMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
-            Sync from S&S
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => recategorizeMutation.mutate()}
-            disabled={recategorizeMutation.isPending}
-            data-testid="button-recategorize"
-          >
-            {recategorizeMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
-            Fix Categories
-          </Button>
-        </div>
+        <Button onClick={() => setShowAddDialog(true)} data-testid="button-add-product">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Product
+        </Button>
       </div>
 
       <Tabs defaultValue="products">
         <TabsList>
-          <TabsTrigger value="products" data-testid="tab-products">Products</TabsTrigger>
-          <TabsTrigger value="categories" data-testid="tab-categories">Categories</TabsTrigger>
+          <TabsTrigger value="products" data-testid="tab-products">Products ({products.length})</TabsTrigger>
+          <TabsTrigger value="categories" data-testid="tab-categories">Categories ({categories.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="products" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Filter className="h-5 w-5" />
-                Filters
+                <Package className="h-5 w-5" />
+                Your Products
               </CardTitle>
+              <CardDescription>
+                Products available for wholesale ordering
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-wrap items-center gap-4 mb-6">
                 <div className="flex-1 min-w-64">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
-                      placeholder="Search by name, style number, or brand..."
+                      placeholder="Search your products..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="pl-10"
@@ -443,7 +254,7 @@ export default function AdminCatalog() {
                   </div>
                 </div>
                 <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                  <SelectTrigger className="w-48" data-testid="select-category">
+                  <SelectTrigger className="w-48" data-testid="select-category-filter">
                     <SelectValue placeholder="All Categories" />
                   </SelectTrigger>
                   <SelectContent>
@@ -455,155 +266,35 @@ export default function AdminCatalog() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Select value={approvalFilter} onValueChange={setApprovalFilter}>
-                  <SelectTrigger className="w-48" data-testid="select-approval">
-                    <SelectValue placeholder="All Products" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Products</SelectItem>
-                    <SelectItem value="true">Approved Only</SelectItem>
-                    <SelectItem value="false">Not Approved</SelectItem>
-                  </SelectContent>
-                </Select>
               </div>
-            </CardContent>
-          </Card>
 
-          {selectedProducts.size > 0 && (
-            <Card>
-              <CardContent className="py-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-sm font-medium">{selectedProducts.size} selected</span>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => handleBulkApprove("wholesale", true)} data-testid="button-bulk-approve-wholesale">
-                      <ToggleRight className="h-4 w-4 mr-1" />
-                      Approve Wholesale
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => handleBulkApprove("wholesale", false)} data-testid="button-bulk-reject-wholesale">
-                      <ToggleLeft className="h-4 w-4 mr-1" />
-                      Reject Wholesale
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => handleBulkApprove("retail", true)} data-testid="button-bulk-approve-retail">
-                      <ToggleRight className="h-4 w-4 mr-1" />
-                      Approve Retail
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => handleBulkApprove("retail", false)} data-testid="button-bulk-reject-retail">
-                      <ToggleLeft className="h-4 w-4 mr-1" />
-                      Reject Retail
-                    </Button>
-                    <Dialog open={showBulkMoveDialog} onOpenChange={setShowBulkMoveDialog}>
-                      <DialogTrigger asChild>
-                        <Button size="sm" variant="outline" data-testid="button-bulk-move-category">
-                          <FolderInput className="h-4 w-4 mr-1" />
-                          Move to Category
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>Move Products to Category</DialogTitle>
-                          <DialogDescription>
-                            Move {selectedProducts.size} selected products to a different category. This sets a manual override that takes priority over automatic categorization.
-                          </DialogDescription>
-                        </DialogHeader>
-                        <div className="space-y-4 py-4">
-                          <div className="space-y-2">
-                            <Label>Target Category</Label>
-                            <Select value={bulkMoveCategory} onValueChange={setBulkMoveCategory}>
-                              <SelectTrigger data-testid="select-bulk-move-category">
-                                <SelectValue placeholder="Select a category" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {categories.map((cat) => (
-                                  <SelectItem key={cat.id} value={cat.id}>
-                                    {cat.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        <DialogFooter>
-                          <Button
-                            variant="outline"
-                            onClick={() => {
-                              setShowBulkMoveDialog(false);
-                              setBulkMoveCategory("");
-                            }}
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            onClick={() => {
-                              if (bulkMoveCategory) {
-                                bulkSetCategoryMutation.mutate({
-                                  productIds: Array.from(selectedProducts),
-                                  categoryId: bulkMoveCategory,
-                                });
-                              }
-                            }}
-                            disabled={!bulkMoveCategory || bulkSetCategoryMutation.isPending}
-                            data-testid="button-confirm-bulk-move"
-                          >
-                            {bulkSetCategoryMutation.isPending ? (
-                              <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                            ) : null}
-                            Move Products
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                    <Button size="sm" variant="ghost" onClick={() => setSelectedProducts(new Set())} data-testid="button-clear-selection">
-                      <X className="h-4 w-4" />
-                      Clear
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <CardTitle>Products ({filteredProducts.length})</CardTitle>
-                  <CardDescription>
-                    Toggle approvals to make products available in wholesale ordering or retail shop
-                  </CardDescription>
-                </div>
-                {filteredProducts.length > 0 && (
-                  <Button variant="outline" size="sm" onClick={toggleAllProducts} data-testid="button-select-all">
-                    {selectedProducts.size === filteredProducts.length ? "Deselect All" : "Select All"}
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
               {isLoadingProducts ? (
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                 </div>
               ) : filteredProducts.length === 0 ? (
                 <div className="text-center py-12">
-                  <p className="text-muted-foreground">
+                  <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <p className="text-muted-foreground mb-4">
                     {products.length === 0
-                      ? "No products in catalog. Click 'Sync from S&S' to import products."
-                      : "No products match your filters."}
+                      ? "No products in your catalog yet"
+                      : "No products match your search"}
                   </p>
+                  {products.length === 0 && (
+                    <Button onClick={() => setShowAddDialog(true)} data-testid="button-add-first-product">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Your First Product
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3">
                   {filteredProducts.map((product) => (
                     <div
                       key={product.id}
-                      className={`flex flex-wrap items-center gap-4 p-4 border rounded-md ${selectedProducts.has(product.id) ? 'bg-muted/50 border-primary/50' : ''}`}
+                      className="flex flex-wrap items-center gap-4 p-4 border rounded-md"
                       data-testid={`product-row-${product.id}`}
                     >
-                      <Checkbox
-                        checked={selectedProducts.has(product.id)}
-                        onCheckedChange={() => toggleProductSelection(product.id)}
-                        data-testid={`checkbox-select-${product.id}`}
-                      />
                       <div className="w-16 h-16 bg-muted rounded-md overflow-hidden flex-shrink-0">
                         {product.imageUrl ? (
                           <img
@@ -628,11 +319,7 @@ export default function AdminCatalog() {
                           {(() => {
                             const cat = categories.find(c => c.id === product.categoryId);
                             return cat ? (
-                              <Badge 
-                                variant={product.manualCategoryId ? "default" : "secondary"} 
-                                className="text-xs"
-                                title={product.manualCategoryId ? "Manual override" : "Auto-categorized"}
-                              >
+                              <Badge variant="secondary" className="text-xs">
                                 {cat.name}
                               </Badge>
                             ) : null;
@@ -660,92 +347,6 @@ export default function AdminCatalog() {
                           />
                           <span className="text-sm">Retail</span>
                         </label>
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => {
-                                setEditingProduct(product);
-                                setEditProductPrice(product.basePrice || "");
-                                setEditProductCategory(product.categoryId || "");
-                              }}
-                              data-testid={`button-edit-${product.id}`}
-                            >
-                              <Edit2 className="h-4 w-4" />
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Edit Product</DialogTitle>
-                              <DialogDescription>Update product details for {product.styleName}</DialogDescription>
-                            </DialogHeader>
-                            <div className="space-y-4">
-                              <div className="space-y-2">
-                                <Label>Category</Label>
-                                <Select value={editProductCategory} onValueChange={setEditProductCategory}>
-                                  <SelectTrigger data-testid="select-edit-category">
-                                    <SelectValue placeholder="Select a category" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {categories.map((cat) => (
-                                      <SelectItem key={cat.id} value={cat.id}>
-                                        {cat.name}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                {product.manualCategoryId && (
-                                  <p className="text-xs text-muted-foreground">
-                                    Manual override is active. This overrides automatic categorization.
-                                  </p>
-                                )}
-                              </div>
-                              <div className="space-y-2">
-                                <Label>Base Price</Label>
-                                <Input
-                                  type="number"
-                                  step="0.01"
-                                  value={editProductPrice}
-                                  onChange={(e) => setEditProductPrice(e.target.value)}
-                                  data-testid="input-edit-price"
-                                />
-                              </div>
-                            </div>
-                            <DialogFooter className="gap-2">
-                              <Button
-                                variant="outline"
-                                onClick={() => {
-                                  if (editingProduct && editProductCategory) {
-                                    setCategoryOverrideMutation.mutate({
-                                      productId: editingProduct.id,
-                                      categoryId: editProductCategory,
-                                    });
-                                  }
-                                }}
-                                disabled={!editProductCategory || editProductCategory === product.categoryId || setCategoryOverrideMutation.isPending}
-                                data-testid="button-save-category"
-                              >
-                                {setCategoryOverrideMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                                Move to Category
-                              </Button>
-                              <Button
-                                onClick={() => {
-                                  if (editingProduct) {
-                                    updateProductMutation.mutate({
-                                      id: editingProduct.id,
-                                      updates: { basePrice: editProductPrice },
-                                    });
-                                  }
-                                }}
-                                disabled={updateProductMutation.isPending}
-                                data-testid="button-save-product"
-                              >
-                                {updateProductMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Price"}
-                              </Button>
-                            </DialogFooter>
-                          </DialogContent>
-                        </Dialog>
                         <Button
                           size="icon"
                           variant="ghost"
@@ -772,66 +373,17 @@ export default function AdminCatalog() {
                   <CardTitle>Categories</CardTitle>
                   <CardDescription>Organize products into clothing types</CardDescription>
                 </div>
-                <Dialog open={showNewCategoryDialog} onOpenChange={setShowNewCategoryDialog}>
-                  <DialogTrigger asChild>
-                    <Button data-testid="button-add-category">
-                      <Plus className="h-4 w-4 mr-1" />
-                      Add Category
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>New Category</DialogTitle>
-                      <DialogDescription>Create a new product category</DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                      <div>
-                        <Label>Name</Label>
-                        <Input
-                          value={newCategoryName}
-                          onChange={(e) => {
-                            setNewCategoryName(e.target.value);
-                            setNewCategorySlug(e.target.value.toLowerCase().replace(/\s+/g, "-"));
-                          }}
-                          placeholder="T-Shirts"
-                          data-testid="input-category-name"
-                        />
-                      </div>
-                      <div>
-                        <Label>Slug</Label>
-                        <Input
-                          value={newCategorySlug}
-                          onChange={(e) => setNewCategorySlug(e.target.value)}
-                          placeholder="t-shirts"
-                          data-testid="input-category-slug"
-                        />
-                      </div>
-                    </div>
-                    <DialogFooter>
-                      <Button
-                        onClick={() => {
-                          createCategoryMutation.mutate({
-                            name: newCategoryName,
-                            slug: newCategorySlug,
-                            isActive: true,
-                            displayOrder: categories.length,
-                          });
-                        }}
-                        disabled={createCategoryMutation.isPending || !newCategoryName || !newCategorySlug}
-                        data-testid="button-create-category"
-                      >
-                        {createCategoryMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create"}
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
+                <Button onClick={() => setShowNewCategoryDialog(true)} data-testid="button-add-category">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add Category
+                </Button>
               </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
                 {categories.length === 0 ? (
                   <p className="text-muted-foreground text-center py-8">
-                    No categories yet. Sync from S&S to create categories automatically, or add them manually.
+                    No categories yet. Add a category to organize your products.
                   </p>
                 ) : (
                   categories.map((category) => (
@@ -840,7 +392,6 @@ export default function AdminCatalog() {
                       className="flex items-center gap-4 p-3 border rounded-md"
                       data-testid={`category-row-${category.id}`}
                     >
-                      <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab" />
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{category.name}</span>
@@ -850,17 +401,6 @@ export default function AdminCatalog() {
                           )}
                         </div>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => updateCategoryMutation.mutate({
-                          id: category.id,
-                          updates: { isActive: !category.isActive }
-                        })}
-                        data-testid={`button-toggle-category-${category.id}`}
-                      >
-                        {category.isActive ? "Deactivate" : "Activate"}
-                      </Button>
                       <Button
                         size="icon"
                         variant="ghost"
@@ -878,6 +418,197 @@ export default function AdminCatalog() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Add Product Dialog */}
+      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Add Product</DialogTitle>
+            <DialogDescription>
+              Search for a product by style number or brand name
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search by style number (e.g., G500) or brand (e.g., Gildan)..."
+                value={addSearchQuery}
+                onChange={(e) => {
+                  setAddSearchQuery(e.target.value);
+                  setSelectedProduct(null);
+                }}
+                className="pl-10"
+                autoFocus
+                data-testid="input-search-ss"
+              />
+            </div>
+
+            {isSearching && (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            )}
+
+            {!isSearching && searchResults.length > 0 && !selectedProduct && (
+              <div className="max-h-64 overflow-y-auto border rounded-md">
+                {searchResults.map((product) => (
+                  <div
+                    key={product.styleId}
+                    className="flex items-center gap-3 p-3 border-b last:border-b-0 cursor-pointer hover-elevate"
+                    onClick={() => setSelectedProduct(product)}
+                    data-testid={`search-result-${product.styleNumber}`}
+                  >
+                    <div className="w-12 h-12 bg-muted rounded overflow-hidden flex-shrink-0">
+                      {product.imageUrl ? (
+                        <img src={product.imageUrl} alt={product.styleName} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
+                          No img
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium truncate">{product.styleName}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {product.brandName} - {product.styleNumber}
+                      </div>
+                    </div>
+                    {product.basePrice && (
+                      <div className="text-sm font-medium">${product.basePrice}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!isSearching && addSearchQuery.length >= 2 && searchResults.length === 0 && (
+              <div className="text-center py-8 text-muted-foreground">
+                No products found matching "{addSearchQuery}"
+              </div>
+            )}
+
+            {selectedProduct && (
+              <div className="border rounded-md p-4 bg-muted/30">
+                <div className="flex items-start gap-4">
+                  <div className="w-20 h-20 bg-muted rounded overflow-hidden flex-shrink-0">
+                    {selectedProduct.imageUrl ? (
+                      <img src={selectedProduct.imageUrl} alt={selectedProduct.styleName} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
+                        No image
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium">{selectedProduct.styleName}</h4>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => setSelectedProduct(null)}
+                        data-testid="button-clear-selection"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {selectedProduct.brandName} - {selectedProduct.styleNumber}
+                    </p>
+                    {selectedProduct.basePrice && (
+                      <p className="text-sm font-medium mt-1">${selectedProduct.basePrice}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-2">
+                  <Label>Choose a category for this product</Label>
+                  <Select value={selectedAddCategory} onValueChange={setSelectedAddCategory}>
+                    <SelectTrigger data-testid="select-add-category">
+                      <SelectValue placeholder="Select a category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleAddProduct}
+              disabled={!selectedProduct || !selectedAddCategory || addProductMutation.isPending}
+              data-testid="button-confirm-add"
+            >
+              {addProductMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Plus className="h-4 w-4 mr-2" />
+              )}
+              Add to Catalog
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* New Category Dialog */}
+      <Dialog open={showNewCategoryDialog} onOpenChange={setShowNewCategoryDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New Category</DialogTitle>
+            <DialogDescription>Create a new product category</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Name</Label>
+              <Input
+                value={newCategoryName}
+                onChange={(e) => {
+                  setNewCategoryName(e.target.value);
+                  setNewCategorySlug(e.target.value.toLowerCase().replace(/\s+/g, "-"));
+                }}
+                placeholder="T-Shirts"
+                data-testid="input-category-name"
+              />
+            </div>
+            <div>
+              <Label>Slug</Label>
+              <Input
+                value={newCategorySlug}
+                onChange={(e) => setNewCategorySlug(e.target.value)}
+                placeholder="t-shirts"
+                data-testid="input-category-slug"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                createCategoryMutation.mutate({
+                  name: newCategoryName,
+                  slug: newCategorySlug,
+                  isActive: true,
+                  displayOrder: categories.length,
+                });
+              }}
+              disabled={createCategoryMutation.isPending || !newCategoryName || !newCategorySlug}
+              data-testid="button-create-category"
+            >
+              {createCategoryMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
