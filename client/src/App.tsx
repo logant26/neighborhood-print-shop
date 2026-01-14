@@ -41,6 +41,7 @@ interface CartItem {
   quantity: number;
   size: string;
   color: string;
+  imageUrl?: string;
 }
 
 function getStoredCart(): CartItem[] {

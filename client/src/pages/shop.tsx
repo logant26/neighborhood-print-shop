@@ -17,7 +17,7 @@ interface RetailProductsResponse {
 }
 
 interface CartItem {
-  productId: string;
+  id: number;
   name: string;
   price: number;
   size: string;
@@ -121,8 +121,9 @@ export default function Shop({ onAddToCart }: ShopProps) {
       return;
     }
 
+    const productIdNum = parseInt(selectedProduct.id, 10) || Date.now();
     const existingIndex = cart.findIndex(
-      item => item.productId === selectedProduct.id && item.size === selectedSize && item.color === selectedColor
+      item => item.id === productIdNum && item.size === selectedSize && item.color === selectedColor
     );
 
     if (existingIndex >= 0) {
@@ -132,7 +133,7 @@ export default function Shop({ onAddToCart }: ShopProps) {
     } else {
       const hasColors = selectedProduct.colors && selectedProduct.colors.length > 0;
       setCart([...cart, {
-        productId: selectedProduct.id,
+        id: productIdNum,
         name: selectedProduct.name,
         price: Number(selectedProduct.price),
         size: selectedSize,
@@ -430,7 +431,7 @@ export default function Shop({ onAddToCart }: ShopProps) {
             <div className="space-y-4">
               <div className="space-y-3 max-h-64 overflow-y-auto">
                 {cart.map((item, index) => (
-                  <div key={`${item.productId}-${item.size}-${item.color}`} className="flex items-center gap-3 p-3 border rounded-md">
+                  <div key={`${item.id}-${item.size}-${item.color}`} className="flex items-center gap-3 p-3 border rounded-md">
                     <div className="w-12 h-12 bg-muted rounded overflow-hidden flex-shrink-0">
                       {item.imageUrl ? (
                         <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />

@@ -11,6 +11,7 @@ interface CartItem {
   quantity: number;
   size: string;
   color: string;
+  imageUrl?: string;
 }
 
 interface CartSidebarProps {
@@ -49,8 +50,12 @@ export default function CartSidebar({ isOpen, onClose, items, onUpdateQuantity, 
             <div className="space-y-4">
               {items.map((item) => (
                 <div key={item.id} className="flex gap-4" data-testid={`cart-item-${item.id}`}>
-                  <div className="h-20 w-20 bg-muted rounded-md flex items-center justify-center flex-shrink-0">
-                    <span className="text-xs text-muted-foreground">Image</span>
+                  <div className="h-20 w-20 bg-muted rounded-md flex items-center justify-center flex-shrink-0 overflow-hidden">
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <ShoppingBag className="h-8 w-8 text-muted-foreground/50" />
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <h4 className="font-medium text-sm line-clamp-1">{item.name}</h4>
