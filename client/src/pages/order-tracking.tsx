@@ -135,8 +135,12 @@ function OrderProgress({ currentStatus }: { currentStatus: string }) {
 }
 
 export default function OrderTracking() {
-  const [searchNumber, setSearchNumber] = useState("");
-  const [orderNumber, setOrderNumber] = useState<string | null>(null);
+  // Read order number from URL query parameter on initial load
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialOrderNumber = urlParams.get('order')?.toUpperCase() || null;
+  
+  const [searchNumber, setSearchNumber] = useState(initialOrderNumber || "");
+  const [orderNumber, setOrderNumber] = useState<string | null>(initialOrderNumber);
 
   const { data: orderData, isLoading, error } = useQuery<{ success: boolean; order: WholesaleOrder }>({
     queryKey: ["/api/wholesale/orders/lookup", orderNumber],
