@@ -845,14 +845,15 @@ export async function registerRoutes(
         nickname, customerNotes, productionNotes,
         items, fees, 
         totalQuantity, itemTotal, feesTotal, totalPrice, 
-        sendEmail 
+        sendEmail, isRush
       } = req.body;
       
       // Generate order number
       const orderNumber = `QT-${Date.now().toString(36).toUpperCase()}`;
       
-      // Build comprehensive quote data for storage
+      // Build comprehensive quote data for storage in notes field as JSON
       const quoteData = {
+        type: "admin_quote",
         nickname: nickname || null,
         customerNotes: customerNotes || null,
         productionNotes: productionNotes || null,
@@ -863,21 +864,45 @@ export async function registerRoutes(
         feesTotal: feesTotal || 0,
       };
       
-      // Create the order/quote record
+      // Build print locations summary from items
+      const printLocations = (items || []).flatMap((item: any) => 
+        (item.imprints || []).map((imp: any) => ({
+          location: imp.location,
+          colorCount: imp.colors || 1,
+        }))
+      );
+      
+      // Calculate total print colors
+      const totalPrintColors = printLocations.reduce((sum: number, loc: any) => sum + (loc.colorCount || 1), 0) || 1;
+      
+      // Get first item details for garment fields (or use defaults)
+      const firstItem = items?.[0] || {};
+      const garmentStyle = firstItem.productName || firstItem.description || "Custom Quote";
+      const garmentColor = firstItem.color || "Various";
+      
+      // Create the order/quote record with all required fields
       const order = await storage.createWholesaleOrder({
         orderNumber,
         contactName,
         contactEmail,
         contactPhone: contactPhone || null,
-        organization: organization || null,
+        organizationName: organization || null,
         status: "quote",
-        items: JSON.stringify(quoteData),
-        subtotal: (itemTotal || 0).toString(),
-        rushFee: "0",
-        totalPrice: (totalPrice || 0).toString(),
-        isRush: false,
-        notes: productionNotes || null,
-        createdByAdmin: true,
+        garmentStyle,
+        garmentColor,
+        garmentCost: "0",
+        quantity: totalQuantity || 1,
+        sizeBreakdown: items?.[0]?.sizeQuantities || {},
+        printLocations: printLocations.length > 0 ? printLocations : [{ location: "Front", colorCount: 1 }],
+        totalPrintColors,
+        laborCost: "0",
+        subtotal: (itemTotal || 0).toFixed(2),
+        profitMargin: "35.00",
+        totalPrice: (totalPrice || 0).toFixed(2),
+        pricePerItem: totalQuantity > 0 ? ((totalPrice || 0) / totalQuantity).toFixed(2) : "0",
+        isRushOrder: isRush || false,
+        rushFee: isRush ? ((totalPrice || 0) * 0.25).toFixed(2) : "0",
+        notes: JSON.stringify(quoteData),
       });
       
       // Add status history entry
