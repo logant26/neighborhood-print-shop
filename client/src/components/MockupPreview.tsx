@@ -101,8 +101,8 @@ export const LOCATION_POSITIONS: Record<string, { x: number; y: number; view: 'f
   'back-center': { x: 50, y: 48, view: 'back' },
   'left-chest': { x: 62, y: 32, view: 'front' },
   'right-chest': { x: 38, y: 32, view: 'front' },
-  'left-sleeve': { x: 50, y: 38, view: 'left' },
-  'right-sleeve': { x: 50, y: 38, view: 'right' },
+  'left-sleeve': { x: 78, y: 32, view: 'left' },
+  'right-sleeve': { x: 22, y: 32, view: 'right' },
 };
 
 // Fixed print zone specifications - defines the visible print area boxes
@@ -119,8 +119,8 @@ export const PRINT_ZONE_SPECS: Record<string, {
   'back-center': { widthPercent: 38, heightPercent: 42, widthInches: 14, heightInches: 19, label: 'Back' },
   'left-chest': { widthPercent: 14, heightPercent: 12, widthInches: 5, heightInches: 5, label: 'Left Chest' },
   'right-chest': { widthPercent: 14, heightPercent: 12, widthInches: 5, heightInches: 5, label: 'Right Chest' },
-  'left-sleeve': { widthPercent: 16, heightPercent: 20, widthInches: 5, heightInches: 12, label: 'Left Sleeve' },
-  'right-sleeve': { widthPercent: 16, heightPercent: 20, widthInches: 5, heightInches: 12, label: 'Right Sleeve' },
+  'left-sleeve': { widthPercent: 12, heightPercent: 18, widthInches: 5, heightInches: 5, label: 'Left Sleeve' },
+  'right-sleeve': { widthPercent: 12, heightPercent: 18, widthInches: 5, heightInches: 5, label: 'Right Sleeve' },
 };
 
 // Garment dimensions in inches (approximate for scaling)
