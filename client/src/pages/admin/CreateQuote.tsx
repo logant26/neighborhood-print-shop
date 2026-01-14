@@ -2,7 +2,16 @@ import { useState, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign } from "lucide-react";
-import { SCREEN_PRINT_FACILITY_COSTS, OVERHEAD_CONFIG } from "@shared/pricing";
+import { 
+  SCREEN_PRINT_FACILITY_COSTS, 
+  EMBROIDERY_FACILITY_COSTS,
+  DTF_CONFIG,
+  DTF_GANG_SHEET_COSTS,
+  OVERHEAD_CONFIG,
+  calculateScreenPrintCostPerPiece,
+  calculateEmbroideryCostPerPiece,
+  calculateDTFCost,
+} from "@shared/pricing";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,10 +82,16 @@ interface LineItem {
   imprints: Imprint[];
 }
 
+type DecorationMethod = 'screen' | 'dtf' | 'embroidery';
+
 interface Imprint {
   id: string;
   location: string;
-  colors: number;
+  method: DecorationMethod;
+  colors: number;           // For screen print
+  stitchCount: number;      // For embroidery (in thousands, e.g., 7 = 7000 stitches)
+  artworkWidth: number;     // For DTF (inches)
+  artworkHeight: number;    // For DTF (inches)
   description: string;
 }
 
@@ -239,8 +254,12 @@ export default function CreateQuote() {
         ...item,
         imprints: [...item.imprints, { 
           id: crypto.randomUUID(), 
-          location: "Front", 
-          colors: 1, 
+          location: "Front",
+          method: 'screen' as DecorationMethod,
+          colors: 1,
+          stitchCount: 7,  // Default 7k stitches
+          artworkWidth: 10, // Default 10" width
+          artworkHeight: 10, // Default 10" height
           description: "" 
         }]
       };
@@ -293,33 +312,36 @@ export default function CreateQuote() {
     setFees(fees.map(f => f.id === id ? { ...f, [field]: value } : f));
   };
 
-  // Get quantity tier for screen print pricing
-  const getQuantityTier = (qty: number): string => {
-    if (qty <= 5) return '1-5';
-    if (qty <= 23) return '6-23';
-    if (qty <= 47) return '24-47';
-    if (qty <= 95) return '48-95';
-    if (qty <= 143) return '96-143';
-    if (qty <= 287) return '144-287';
-    if (qty <= 499) return '288-499';
-    if (qty <= 999) return '500-999';
-    return '1000+';
-  };
-
-  // Calculate imprint cost for a single imprint
-  const getImprintCost = (colors: number, quantity: number): number => {
-    if (quantity === 0 || colors === 0) return 0;
-    const colorCount = Math.min(colors, 6); // Max 6 colors in pricing table
-    const tier = getQuantityTier(quantity);
-    const facilityCost = SCREEN_PRINT_FACILITY_COSTS[colorCount]?.[tier] || 0;
-    // Apply markup (2x for decoration)
-    return facilityCost * OVERHEAD_CONFIG.decorationMarkup * quantity;
+  // Calculate imprint cost for a single imprint based on decoration method
+  const getImprintCost = (imprint: Imprint, quantity: number): number => {
+    if (quantity === 0) return 0;
+    
+    switch (imprint.method) {
+      case 'screen': {
+        // Screen print: cost per piece based on colors × quantity
+        const costPerPiece = calculateScreenPrintCostPerPiece(imprint.colors, quantity);
+        return costPerPiece * quantity;
+      }
+      case 'dtf': {
+        // DTF: gang sheet pricing based on artwork size × quantity
+        const { customerCost } = calculateDTFCost(imprint.artworkWidth, imprint.artworkHeight, quantity);
+        return customerCost;
+      }
+      case 'embroidery': {
+        // Embroidery: cost per piece based on stitch count × quantity
+        const stitchCount = imprint.stitchCount * 1000; // Convert from thousands
+        const costPerPiece = calculateEmbroideryCostPerPiece(stitchCount, quantity);
+        return costPerPiece * quantity;
+      }
+      default:
+        return 0;
+    }
   };
 
   // Calculate total imprint costs for a line item
   const getLineItemImprintCost = (item: LineItem): number => {
     const qty = Object.values(item.sizeQuantities).reduce((sum, q) => sum + q, 0);
-    return item.imprints.reduce((sum, imprint) => sum + getImprintCost(imprint.colors, qty), 0);
+    return item.imprints.reduce((sum, imprint) => sum + getImprintCost(imprint, qty), 0);
   };
 
   // Calculate totals
@@ -683,15 +705,16 @@ export default function CreateQuote() {
                 <div className="space-y-2 pl-4 border-l-2 border-primary/20">
                   {item.imprints.map((imprint) => {
                     const qty = getTotalQuantity(item);
-                    const impCost = getImprintCost(imprint.colors, qty);
+                    const impCost = getImprintCost(imprint, qty);
                     return (
-                    <div key={imprint.id} className="flex items-center gap-3 p-2 bg-background rounded">
+                    <div key={imprint.id} className="flex flex-wrap items-center gap-2 p-2 bg-background rounded">
                       <Palette className="h-4 w-4 text-muted-foreground" />
+                      {/* Location */}
                       <Select
                         value={imprint.location}
                         onValueChange={(val) => updateImprint(item.id, imprint.id, "location", val)}
                       >
-                        <SelectTrigger className="w-32 h-8" data-testid={`select-location-${imprint.id}`}>
+                        <SelectTrigger className="w-28 h-8" data-testid={`select-location-${imprint.id}`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -700,21 +723,80 @@ export default function CreateQuote() {
                           ))}
                         </SelectContent>
                       </Select>
-                      <Input
-                        type="number"
-                        min="1"
-                        max="12"
-                        value={imprint.colors}
-                        onChange={(e) => updateImprint(item.id, imprint.id, "colors", parseInt(e.target.value) || 1)}
-                        className="w-16 h-8"
-                        data-testid={`input-colors-${imprint.id}`}
-                      />
-                      <span className="text-xs text-muted-foreground">colors</span>
+                      {/* Decoration Method */}
+                      <Select
+                        value={imprint.method}
+                        onValueChange={(val) => updateImprint(item.id, imprint.id, "method", val as DecorationMethod)}
+                      >
+                        <SelectTrigger className="w-32 h-8" data-testid={`select-method-${imprint.id}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="screen">Screen Print</SelectItem>
+                          <SelectItem value="dtf">Digital (DTF)</SelectItem>
+                          <SelectItem value="embroidery">Embroidery</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {/* Method-specific inputs */}
+                      {imprint.method === 'screen' && (
+                        <>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="6"
+                            value={imprint.colors}
+                            onChange={(e) => updateImprint(item.id, imprint.id, "colors", parseInt(e.target.value) || 1)}
+                            className="w-14 h-8"
+                            data-testid={`input-colors-${imprint.id}`}
+                          />
+                          <span className="text-xs text-muted-foreground">colors</span>
+                        </>
+                      )}
+                      {imprint.method === 'dtf' && (
+                        <>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="22"
+                            step="0.5"
+                            value={imprint.artworkWidth}
+                            onChange={(e) => updateImprint(item.id, imprint.id, "artworkWidth", parseFloat(e.target.value) || 1)}
+                            className="w-14 h-8"
+                            data-testid={`input-width-${imprint.id}`}
+                          />
+                          <span className="text-xs text-muted-foreground">×</span>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="22"
+                            step="0.5"
+                            value={imprint.artworkHeight}
+                            onChange={(e) => updateImprint(item.id, imprint.id, "artworkHeight", parseFloat(e.target.value) || 1)}
+                            className="w-14 h-8"
+                            data-testid={`input-height-${imprint.id}`}
+                          />
+                          <span className="text-xs text-muted-foreground">inches</span>
+                        </>
+                      )}
+                      {imprint.method === 'embroidery' && (
+                        <>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="20"
+                            value={imprint.stitchCount}
+                            onChange={(e) => updateImprint(item.id, imprint.id, "stitchCount", parseInt(e.target.value) || 1)}
+                            className="w-14 h-8"
+                            data-testid={`input-stitches-${imprint.id}`}
+                          />
+                          <span className="text-xs text-muted-foreground">k stitches</span>
+                        </>
+                      )}
                       <Input
                         value={imprint.description}
                         onChange={(e) => updateImprint(item.id, imprint.id, "description", e.target.value)}
-                        placeholder="Imprint description"
-                        className="flex-1 h-8"
+                        placeholder="Description"
+                        className="flex-1 min-w-32 h-8"
                         data-testid={`input-imprint-desc-${imprint.id}`}
                       />
                       <span className="text-sm font-medium text-primary min-w-20 text-right">
