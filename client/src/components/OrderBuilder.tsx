@@ -239,6 +239,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const prevQuoteRef = useRef<string>("");
   const containerRef = useRef<HTMLDivElement>(null);
   const colorSectionRef = useRef<HTMLDivElement>(null);
+  const productDetailsSectionRef = useRef<HTMLDivElement>(null);
   const navButtonsRef = useRef<HTMLDivElement>(null);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const [, navigate] = useLocation();
@@ -324,6 +325,35 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       }, 100);
     }
   }, [selectedProduct]);
+  
+  // Scroll to product details when color is selected (after render completes)
+  useEffect(() => {
+    if (selectedColor && selectedProduct) {
+      // Use requestAnimationFrame to ensure the DOM has updated with the new color selection
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          if (productDetailsSectionRef.current) {
+            productDetailsSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else {
+            navButtonsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+          }
+        }, 50);
+      });
+    }
+  }, [selectedColor, selectedProduct]);
+  
+  // Scroll to product details section (shows description after color pick)
+  const scrollToProductDetails = () => {
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (productDetailsSectionRef.current) {
+          productDetailsSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          navButtonsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+      }, 50);
+    });
+  };
   
   // Scroll to navigation buttons (show Next button)
   const scrollToNavButtons = () => {
@@ -1275,7 +1305,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                           onClick={() => {
                             if (!isOutOfStock) {
                               setSelectedColor(color.colorName);
-                              scrollToNavButtons();
+                              scrollToProductDetails();
                             }
                           }}
                           data-testid={`color-swatch-${color.colorName.replace(/\s+/g, '-').toLowerCase()}`}
@@ -1312,16 +1342,22 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   </div>
                 </div>
                 
-                {selectedColorOption && selectedColorOption.imageUrl && (
-                  <div className="flex flex-col gap-4 p-4 bg-muted/30 rounded-lg">
+                {selectedColor && (
+                  <div ref={productDetailsSectionRef} className="flex flex-col gap-4 p-4 bg-muted/30 rounded-lg">
                     <div className="flex items-start gap-4">
-                      <div className="w-32 h-32 rounded-lg overflow-hidden bg-white flex-shrink-0">
-                        <img 
-                          src={selectedColorOption.imageUrl}
-                          alt={`${selectedProduct.brandName} ${selectedProduct.styleName} in ${selectedColor}`}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
+                      {selectedColorOption?.imageUrl ? (
+                        <div className="w-32 h-32 rounded-lg overflow-hidden bg-white flex-shrink-0">
+                          <img 
+                            src={selectedColorOption.imageUrl}
+                            alt={`${selectedProduct.brandName} ${selectedProduct.styleName} in ${selectedColor}`}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      ) : (
+                        <div className="w-32 h-32 rounded-lg overflow-hidden bg-muted flex-shrink-0 flex items-center justify-center">
+                          <Shirt className="h-12 w-12 text-muted-foreground" />
+                        </div>
+                      )}
                       <div className="flex-1">
                         <div className="font-medium">{selectedProduct.brandName} {selectedProduct.styleName}</div>
                         <div className="text-sm text-muted-foreground mb-2">Color: {selectedColor}</div>
@@ -1329,17 +1365,25 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                           ${garmentCost.toFixed(2)}
                           <span className="text-sm text-muted-foreground font-normal ml-1">per unit</span>
                         </div>
+                        {selectedProduct.styleNumber && (
+                          <div className="text-xs text-muted-foreground mt-1">Style #{selectedProduct.styleNumber}</div>
+                        )}
                       </div>
                     </div>
-                    {selectedProduct.description && (
-                      <div className="border-t pt-3">
-                        <div className="text-xs font-medium text-muted-foreground uppercase mb-2">Product Details</div>
+                    <div className="border-t pt-3">
+                      <div className="text-xs font-medium text-muted-foreground uppercase mb-2">Product Details</div>
+                      {selectedProduct.description ? (
                         <div 
                           className="text-sm text-muted-foreground prose prose-sm max-w-none [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-sm"
                           dangerouslySetInnerHTML={{ __html: selectedProduct.description }}
                         />
-                      </div>
-                    )}
+                      ) : (
+                        <div className="text-sm text-muted-foreground">
+                          <p>{selectedProduct.brandName} {selectedProduct.styleName} in {selectedColor}.</p>
+                          <p className="mt-2">Available in {availableSizes.length > 0 ? availableSizes.join(', ') : 'various sizes'}. Ready for custom screen printing, DTF, or embroidery.</p>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
