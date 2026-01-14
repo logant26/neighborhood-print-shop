@@ -713,13 +713,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUnsentAbandonedCarts(): Promise<AbandonedCart[]> {
-    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     return db.select()
       .from(abandonedCarts)
       .where(and(
         eq(abandonedCarts.emailSent, false),
         eq(abandonedCarts.recovered, false),
-        lte(abandonedCarts.createdAt, oneHourAgo)
+        lte(abandonedCarts.createdAt, twentyFourHoursAgo)
       ));
   }
 }

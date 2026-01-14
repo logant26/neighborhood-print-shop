@@ -340,7 +340,7 @@ export async function registerRoutes(
         } catch (err) {
           console.error('[AbandonedCart] Failed to send email:', err);
         }
-      }, 5 * 60 * 1000); // 5 minutes for testing (would be 1 hour in production)
+      }, 24 * 60 * 60 * 1000); // 24 hours
 
       res.json({ success: true, message: "Cart saved" });
     } catch (error) {

@@ -78,7 +78,7 @@ Preferred communication style: Simple, everyday language.
 - Implemented abandoned cart recovery system:
   - Database table `abandoned_carts` for storing incomplete orders (customerName, customerEmail, cartData JSON)
   - Automatic cart saving when user uploads artwork but doesn't complete checkout
-  - Recovery email sent 5 minutes after abandonment (production would be 1 hour)
+  - Recovery email sent 24 hours after abandonment
   - Cart marked as recovered when order/quote successfully submitted
   - Email template with link to resume order at `/wholesale`
 - Modified Quote PDF generation:
