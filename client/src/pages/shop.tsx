@@ -131,6 +131,7 @@ export default function Shop({ onAddToCart }: ShopProps) {
 
     toast({ title: "Added to cart", description: `${selectedProduct.name} (${selectedSize}) x${quantity}` });
     closeProductModal();
+    setShowCart(true);
     onAddToCart?.();
   };
 

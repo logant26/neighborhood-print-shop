@@ -17,7 +17,6 @@ export default function Footer() {
       { label: "About Us", href: "/about" },
       { label: "Contact", href: "/contact" },
       { label: "Blog", href: "/blog" },
-      { label: "Careers", href: "/careers" },
     ],
     support: [
       { label: "FAQ", href: "/faq" },
