@@ -522,7 +522,7 @@ export async function registerRoutes(
       const colorMinPrice = new Map<string, number>();
       
       for (const product of data) {
-        const price = product.piecePrice || product.customerPrice || 0;
+        const price = product.customerPrice || product.salePrice || product.piecePrice || 0;
         const existingMinPrice = colorMinPrice.get(product.colorName) || Infinity;
         
         // Always track the minimum price for this color
