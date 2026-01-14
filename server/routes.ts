@@ -807,6 +807,103 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Create quote manually
+  app.post("/api/admin/quotes", requireAdmin, async (req, res) => {
+    try {
+      const { contactName, contactEmail, contactPhone, organization, items, subtotal, rushFee, totalPrice, isRush, notes, sendEmail } = req.body;
+      
+      // Generate order number
+      const orderNumber = `QT-${Date.now().toString(36).toUpperCase()}`;
+      
+      // Create the order/quote record
+      const order = await storage.createWholesaleOrder({
+        orderNumber,
+        contactName,
+        contactEmail,
+        contactPhone: contactPhone || null,
+        organization: organization || null,
+        status: "quote",
+        items: JSON.stringify(items),
+        subtotal: subtotal.toString(),
+        rushFee: rushFee?.toString() || "0",
+        totalPrice: totalPrice.toString(),
+        isRush: isRush || false,
+        notes: notes || null,
+        createdByAdmin: true,
+      });
+      
+      // Add status history entry
+      await storage.addOrderStatusHistoryEntry(order.id, "quote", "Quote created by admin");
+      
+      // Send email to customer if requested
+      if (sendEmail && contactEmail) {
+        const { sendQuoteConfirmation } = await import("./emailService");
+        sendQuoteConfirmation(contactEmail, orderNumber, contactName, totalPrice)
+          .catch(err => console.error("Quote email error:", err));
+      }
+      
+      res.json({ success: true, order });
+    } catch (error: any) {
+      console.error("Create quote error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to create quote" });
+    }
+  });
+
+  // Admin: Delete order/quote
+  app.delete("/api/admin/orders/:id", requireAdmin, async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+      await storage.deleteWholesaleOrder(req.params.id);
+      res.json({ success: true, message: "Order deleted successfully" });
+    } catch (error) {
+      console.error("Delete order error:", error);
+      res.status(500).json({ success: false, error: "Failed to delete order" });
+    }
+  });
+
+  // Admin: Refund order via Stripe
+  app.post("/api/admin/orders/:id/refund", requireAdmin, async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+      
+      // Check if order has a Stripe payment intent
+      if (!order.stripePaymentIntentId) {
+        // No Stripe payment - just mark as cancelled/refunded
+        await storage.updateWholesaleOrder(req.params.id, { status: "cancelled" });
+        await storage.addOrderStatusHistoryEntry(order.id, "cancelled", "Refund processed (no payment record)");
+        return res.json({ success: true, message: "Order marked as cancelled (no payment to refund)" });
+      }
+      
+      // Process Stripe refund
+      const Stripe = (await import("stripe")).default;
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", { apiVersion: "2025-04-30.basil" });
+      
+      const refund = await stripe.refunds.create({
+        payment_intent: order.stripePaymentIntentId,
+      });
+      
+      // Update order status
+      await storage.updateWholesaleOrder(req.params.id, { status: "cancelled" });
+      await storage.addOrderStatusHistoryEntry(order.id, "cancelled", `Refund processed: ${refund.id}`);
+      
+      // Send refund notification email
+      const { sendStatusUpdate } = await import("./emailService");
+      sendStatusUpdate(order.contactEmail, order.orderNumber, "refunded", order.contactName)
+        .catch(err => console.error("Refund email error:", err));
+      
+      res.json({ success: true, message: `Refund of $${(refund.amount / 100).toFixed(2)} processed successfully`, refundId: refund.id });
+    } catch (error: any) {
+      console.error("Refund error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to process refund" });
+    }
+  });
+
   // Admin: Get order design files
   app.get("/api/admin/orders/:id/files", requireAdmin, async (req, res) => {
     try {

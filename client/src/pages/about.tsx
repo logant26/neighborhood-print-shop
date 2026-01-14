@@ -30,8 +30,12 @@ export default function About() {
                 </p>
               </div>
             </div>
-            <div className="bg-muted/50 rounded-xl aspect-video flex items-center justify-center">
-              <span className="text-muted-foreground">Team Photo</span>
+            <div className="bg-muted/50 rounded-xl aspect-video flex items-center justify-center overflow-hidden">
+              <img 
+                src="/attached_assets/Screenshot_2026-01-14_at_12.11.04_PM_1768410672358.png" 
+                alt="Home Front Ministry" 
+                className="w-full h-full object-contain p-8"
+              />
             </div>
           </div>
         </div>

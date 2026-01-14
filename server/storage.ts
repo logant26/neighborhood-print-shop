@@ -65,6 +65,7 @@ export interface IStorage {
   updateWholesaleOrderStatus(id: string, status: string): Promise<WholesaleOrder | undefined>;
   updateOrderStatus(id: string, status: string, note?: string): Promise<WholesaleOrder | undefined>;
   updateWholesaleOrder(id: string, updates: Partial<WholesaleOrder>): Promise<WholesaleOrder | undefined>;
+  deleteWholesaleOrder(id: string): Promise<boolean>;
   getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]>;
   addOrderStatusHistoryEntry(orderId: string, status: string, note?: string): Promise<void>;
   getOrderDesignFiles(orderId: string): Promise<any[]>;
@@ -274,6 +275,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(wholesaleOrders.id, id))
       .returning();
     return updated;
+  }
+
+  async deleteWholesaleOrder(id: string): Promise<boolean> {
+    // First delete related records
+    await db.delete(orderStatusHistory).where(eq(orderStatusHistory.orderId, id));
+    await db.delete(orderDesignFiles).where(eq(orderDesignFiles.orderId, id));
+    // Then delete the order
+    const result = await db.delete(wholesaleOrders).where(eq(wholesaleOrders.id, id));
+    return true;
   }
 
   async getOrderDesignFiles(orderId: string): Promise<any[]> {

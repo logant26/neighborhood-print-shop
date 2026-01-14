@@ -41,6 +41,7 @@ import AdminCatalog from "./AdminCatalog";
 import AdminRetailProducts from "./AdminRetailProducts";
 import AdminPricing from "./AdminPricing";
 import AdminCoupons from "./AdminCoupons";
+import CreateQuote from "./CreateQuote";
 
 interface AdminUser {
   id: string;
@@ -232,6 +233,7 @@ export default function AdminLayout() {
             <Switch>
               <Route path="/admin" component={AdminDashboard} />
               <Route path="/admin/orders" component={AdminOrders} />
+              <Route path="/admin/create-quote" component={CreateQuote} />
               <Route path="/admin/catalog" component={AdminCatalog} />
               <Route path="/admin/retail" component={AdminRetailProducts} />
               <Route path="/admin/pricing" component={AdminPricing} />
