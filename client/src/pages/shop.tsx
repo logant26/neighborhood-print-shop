@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, ShoppingCart, Shirt, X, Minus, Plus, Trash2, CreditCard, ChevronRight, Info, Palette, Check } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { trackAddToCart, trackInitiateCheckout } from "@/lib/pixel";
 import type { RetailProduct } from "@shared/schema";
 
 interface RetailProductsResponse {
@@ -143,6 +144,12 @@ export default function Shop({ onAddToCart }: ShopProps) {
       }]);
     }
 
+    trackAddToCart({
+      content_name: selectedProduct.name,
+      content_ids: [selectedProduct.id],
+      value: Number(selectedProduct.price) * quantity,
+    });
+
     toast({ title: "Added to cart", description: `${selectedProduct.name} (${selectedSize}) x${quantity}` });
     closeProductModal();
     setShowCart(true);
@@ -169,6 +176,13 @@ export default function Shop({ onAddToCart }: ShopProps) {
 
   const handleCheckout = () => {
     if (cart.length === 0) return;
+    
+    trackInitiateCheckout({
+      content_ids: cart.map(item => String(item.id)),
+      value: cartTotal,
+      num_items: cartCount,
+    });
+    
     setIsCheckingOut(true);
     checkoutMutation.mutate(cart);
   };
