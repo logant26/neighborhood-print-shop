@@ -357,6 +357,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       return response.json();
     },
     enabled: !!selectedCategory,
+    staleTime: 0, // Always fetch fresh data to avoid stale prices
   });
 
   const { data: productDetail } = useQuery<ProductDetailResponse>({
@@ -1207,6 +1208,10 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                       onClick={() => {
                         setSelectedProduct(product);
                         setSelectedColor("");
+                        // Scroll to color section after product selection
+                        setTimeout(() => {
+                          colorSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 150);
                       }}
                       data-testid={`product-${product.id}`}
                     >
