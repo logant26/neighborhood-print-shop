@@ -23,6 +23,13 @@ import Dashboard from "@/pages/dashboard";
 import NotFound from "@/pages/not-found";
 import AdminLayout from "@/pages/admin/AdminLayout";
 import SupportBubble from "@/components/SupportBubble";
+import Services from "@/pages/services";
+import FAQ from "@/pages/faq";
+import Shipping from "@/pages/shipping";
+import Returns from "@/pages/returns";
+import SizeGuide from "@/pages/size-guide";
+import Privacy from "@/pages/privacy";
+import Terms from "@/pages/terms";
 
 // Cart storage key - must match shop.tsx
 const CART_STORAGE_KEY = "nps_cart";
@@ -67,6 +74,19 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
       <Route path="/blog/:slug" component={BlogPost} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/dashboard" component={Dashboard} />
+      <Route path="/services/:type" component={Services} />
+      <Route path="/services">
+        {() => {
+          window.location.href = "/services/screen-printing";
+          return null;
+        }}
+      </Route>
+      <Route path="/faq" component={FAQ} />
+      <Route path="/shipping" component={Shipping} />
+      <Route path="/returns" component={Returns} />
+      <Route path="/size-guide" component={SizeGuide} />
+      <Route path="/privacy" component={Privacy} />
+      <Route path="/terms" component={Terms} />
       <Route component={NotFound} />
     </Switch>
   );
