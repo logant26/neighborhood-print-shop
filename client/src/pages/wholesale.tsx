@@ -27,6 +27,7 @@ interface OrderData {
   quantity: number;
   locations: { location: string; colors: number }[];
   colors: number;
+  stitchCount?: number;
   rushOrder?: boolean;
   printMethod: PrintMethod;
   artworkWidth?: number;
@@ -67,6 +68,7 @@ export default function Wholesale() {
     quantity: 0,
     locations: [],
     colors: 1,
+    stitchCount: 7000,
     rushOrder: false,
     printMethod: 'screen',
     artworkWidth: 10,
@@ -309,6 +311,7 @@ export default function Wholesale() {
                   quantity: data.quantity,
                   locations: data.locations,
                   colors: data.colors,
+                  stitchCount: data.stitchCount,
                   rushOrder: data.rushOrder,
                   printMethod: data.printMethod,
                   artworkWidth: data.artworkWidth,
@@ -330,6 +333,7 @@ export default function Wholesale() {
                 printMethod={quoteData.printMethod}
                 artworkWidth={quoteData.artworkWidth}
                 artworkHeight={quoteData.artworkHeight}
+                stitchCount={quoteData.stitchCount}
                 rushOrder={quoteData.rushOrder}
                 shippingMethod={quoteData.shippingMethod}
                 onRequestQuote={handleRequestQuote}

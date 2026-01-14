@@ -75,6 +75,14 @@ Preferred communication style: Simple, everyday language.
 ## Recent Changes
 
 ### January 14, 2026
+- Added embroidery as third decoration method:
+  - New `calculateEmbroideryCostPerPiece` function with stitch count tiers (up-to-7k, 7k-12k, 12k-20k)
+  - Quantity-based pricing tiers (1-11, 12-24, 25-49, etc.)
+  - Decoration method selector in OrderBuilder step 4 (Screen Print, Digital DTF, Embroidery)
+  - stitchCount field in design uploads for per-design stitch specification
+  - Auto-selection only applies between screen/DTF - embroidery never auto-overridden
+  - Order summary shows stitch count when embroidery selected, color count otherwise
+  - QuoteCalculator badge differentiates all three methods clearly
 - Implemented abandoned cart recovery system:
   - Database table `abandoned_carts` for storing incomplete orders (customerName, customerEmail, cartData JSON)
   - Automatic cart saving when user uploads artwork but doesn't complete checkout

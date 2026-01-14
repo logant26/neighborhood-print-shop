@@ -197,6 +197,37 @@ export function calculateDTFCost(artworkWidth: number, artworkHeight: number, qu
 }
 
 /**
+ * Get the quantity tier key for embroidery pricing
+ */
+function getEmbroideryQuantityTier(quantity: number): string {
+  if (quantity <= 4) return '1-4';
+  if (quantity <= 18) return '5-18';
+  if (quantity <= 72) return '19-72';
+  if (quantity <= 99) return '73-99';
+  return '100+';
+}
+
+/**
+ * Get the stitch count tier key for embroidery pricing
+ */
+function getEmbroideryStitchTier(stitchCount: number): string {
+  if (stitchCount <= 7000) return 'up-to-7k';
+  if (stitchCount <= 12000) return '7k-12k';
+  return '12k-20k';
+}
+
+/**
+ * Calculate embroidery cost per piece (customer price = facility cost × 2)
+ * Uses stitch count tiers: up to 7k, 7k-12k, 12k-20k
+ */
+export function calculateEmbroideryCostPerPiece(stitchCount: number, quantity: number): number {
+  const stitchTier = getEmbroideryStitchTier(stitchCount);
+  const quantityTier = getEmbroideryQuantityTier(quantity);
+  const facilityCost = EMBROIDERY_FACILITY_COSTS[stitchTier][quantityTier];
+  return facilityCost * OVERHEAD_CONFIG.decorationMarkup;
+}
+
+/**
  * Automatically choose the cheapest print method by comparing actual costs
  * Returns the method that gives the customer the best price
  */
@@ -258,7 +289,7 @@ export function getRecommendedPrintMethod(quantity: number, colorCount: number):
   return 'screen';
 }
 
-export type PrintMethod = 'screen' | 'dtf';
+export type PrintMethod = 'screen' | 'dtf' | 'embroidery';
 
 export interface DecorationPricing {
   printMethod: PrintMethod;
@@ -291,6 +322,7 @@ export function calculateDecorationPricing(params: {
   colorCount?: number;           // For screen printing
   artworkWidth?: number;         // For DTF
   artworkHeight?: number;        // For DTF
+  stitchCount?: number;          // For embroidery
   printLocations: number;
   rushOrder: boolean;
 }): DecorationPricing {
@@ -301,6 +333,7 @@ export function calculateDecorationPricing(params: {
     colorCount = 1,
     artworkWidth = 10,
     artworkHeight = 12,
+    stitchCount = 7000,
     printLocations,
     rushOrder,
   } = params;
@@ -312,6 +345,11 @@ export function calculateDecorationPricing(params: {
   if (printMethod === 'screen') {
     // Screen print: cost per piece × locations × quantity
     const costPerPiecePerLocation = calculateScreenPrintCostPerPiece(colorCount, quantity);
+    decorationCostPerPiece = costPerPiecePerLocation * printLocations;
+    decorationTotal = decorationCostPerPiece * quantity;
+  } else if (printMethod === 'embroidery') {
+    // Embroidery: cost per piece based on stitch count × locations × quantity
+    const costPerPiecePerLocation = calculateEmbroideryCostPerPiece(stitchCount, quantity);
     decorationCostPerPiece = costPerPiecePerLocation * printLocations;
     decorationTotal = decorationCostPerPiece * quantity;
   } else {

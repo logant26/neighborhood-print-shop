@@ -25,6 +25,7 @@ interface QuoteCalculatorProps {
   printMethod: PrintMethod;
   artworkWidth?: number;
   artworkHeight?: number;
+  stitchCount?: number;
   rushOrder?: boolean;
   shippingMethod?: ShippingMethod;
   onRequestQuote?: () => void;
@@ -44,6 +45,7 @@ export default function QuoteCalculator({
   printMethod,
   artworkWidth = 10,
   artworkHeight = 12,
+  stitchCount = 7000,
   rushOrder = false,
   shippingMethod = 'standard',
   onRequestQuote,
@@ -69,6 +71,7 @@ export default function QuoteCalculator({
     colorCount,
     artworkWidth,
     artworkHeight,
+    stitchCount,
     printLocations: Math.max(printLocations, 1),
     rushOrder,
   }) : { breakdown: { garmentTotal: 0, decorationTotal: 0, handlingTotal: 0, overheadAmount: 0, rushFee: 0 }, total: 0, pricePerPiece: 0 };
@@ -152,7 +155,11 @@ export default function QuoteCalculator({
           <div className="flex items-center gap-2 mt-1">
             <Badge variant="secondary" className="text-xs">
               <Printer className="h-3 w-3 mr-1" />
-              {printMethod === 'screen' ? `Screen Print (${colorCount} color${colorCount > 1 ? 's' : ''})` : 'Digital Print (full-color)'}
+              {printMethod === 'screen' 
+                ? `Screen Print (${colorCount} color${colorCount > 1 ? 's' : ''})` 
+                : printMethod === 'embroidery' 
+                  ? `Embroidery (${stitchCount.toLocaleString()} stitches)`
+                  : 'Digital Print (full-color)'}
             </Badge>
           </div>
         </div>

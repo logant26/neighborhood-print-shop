@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Upload, ArrowLeft, ArrowRight, Check, Shirt, Palette, MapPin, Hash, X, Image as ImageIcon, Ruler, TrendingDown, Zap, Loader2, Search, ShoppingBag, Printer, FileText, CreditCard, Truck, Plus, Mail, Save, LogOut } from "lucide-react";
@@ -154,6 +155,7 @@ interface DesignUpload {
   artworkWidth: number;
   artworkHeight: number;
   colorCount: number;
+  stitchCount: number; // For embroidery
 }
 
 interface LocationSetting {
@@ -170,6 +172,7 @@ interface OrderBuilderProps {
     quantity: number;
     locations: { location: string; colors: number }[];
     colors: number;
+    stitchCount?: number;
     rushOrder?: boolean;
     printMethod: PrintMethod;
     artworkWidth?: number;
@@ -582,6 +585,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           artworkWidth: 10,
           artworkHeight: 12,
           colorCount: 1,
+          stitchCount: 7000,
         };
         setDesigns(prev => [...prev, placeholderDesign]);
         
@@ -617,6 +621,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           artworkWidth: 10,
           artworkHeight: 12,
           colorCount: 1,
+          stitchCount: 7000,
         }]);
       } else {
         setDesigns(prev => [...prev, {
@@ -629,6 +634,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           artworkWidth: 10,
           artworkHeight: 12,
           colorCount: 1,
+          stitchCount: 7000,
         }]);
       }
     }
@@ -679,8 +685,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const garmentCost = effectiveBasePrice * 1.35;
 
   // Auto-select cheapest print method based on actual cost comparison
+  // Only auto-select between screen and dtf - don't override if user explicitly chose embroidery
   useEffect(() => {
-    if (totalQuantity > 0 && garmentCost > 0 && selectedLocations.length > 0) {
+    if (totalQuantity > 0 && garmentCost > 0 && selectedLocations.length > 0 && printMethod !== 'embroidery') {
       const dims = getArtworkDimensionsForPricing();
       const effectiveColorCount = getMaxColorCount();
       const result = chooseBestPrintMethod({
@@ -758,6 +765,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     if (onQuoteUpdate) {
       const dims = getArtworkDimensionsForPricing();
       const effectiveColorCount = getMaxColorCount();
+      const effectiveStitchCount = getMaxStitchCount();
       const quoteData = {
         garment: selectedProduct ? `${selectedProduct.brandName} ${selectedProduct.styleName}${selectedColor ? ` - ${selectedColor}` : ''}` : '',
         garmentCost,
@@ -774,6 +782,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           };
         }),
         colors: effectiveColorCount,
+        stitchCount: effectiveStitchCount,
         rushOrder,
         printMethod,
         artworkWidth: dims.width,
@@ -879,6 +888,14 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     }
     // Fallback to the colorCount state
     return colorCount;
+  };
+
+  // Get max stitch count from designs (for embroidery)
+  const getMaxStitchCount = () => {
+    if (designs.length > 0) {
+      return Math.max(...designs.map(d => d.stitchCount || 7000), 7000);
+    }
+    return 7000;
   };
 
   const canProceed = () => {
@@ -1247,6 +1264,64 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       case 4:
         return (
           <div className="space-y-6">
+            {/* Decoration Method Selection */}
+            <div>
+              <Label className="text-base font-medium">Decoration Method</Label>
+              <p className="text-sm text-muted-foreground mb-3">Choose how you'd like your design applied</p>
+              <div className="grid grid-cols-3 gap-3">
+                <button
+                  type="button"
+                  className={`p-4 rounded-lg border-2 transition-all text-left ${
+                    printMethod === 'screen' 
+                      ? 'border-primary bg-primary/5' 
+                      : 'border-border hover:border-primary/50'
+                  }`}
+                  onClick={() => setPrintMethod('screen')}
+                  data-testid="button-method-screen"
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    <Printer className="h-5 w-5 text-primary" />
+                    <span className="font-medium">Screen Print</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Best for simple designs with 1-6 colors. Great for bulk orders.</p>
+                </button>
+                <button
+                  type="button"
+                  className={`p-4 rounded-lg border-2 transition-all text-left ${
+                    printMethod === 'dtf' 
+                      ? 'border-primary bg-primary/5' 
+                      : 'border-border hover:border-primary/50'
+                  }`}
+                  onClick={() => setPrintMethod('dtf')}
+                  data-testid="button-method-dtf"
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    <Palette className="h-5 w-5 text-primary" />
+                    <span className="font-medium">Digital (DTF)</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Full color prints with gradients. Ideal for complex designs.</p>
+                </button>
+                <button
+                  type="button"
+                  className={`p-4 rounded-lg border-2 transition-all text-left ${
+                    printMethod === 'embroidery' 
+                      ? 'border-primary bg-primary/5' 
+                      : 'border-border hover:border-primary/50'
+                  }`}
+                  onClick={() => setPrintMethod('embroidery')}
+                  data-testid="button-method-embroidery"
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    <Shirt className="h-5 w-5 text-primary" />
+                    <span className="font-medium">Embroidery</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Premium stitched designs. Professional look for logos.</p>
+                </button>
+              </div>
+            </div>
+
+            <Separator />
+
             <div>
               <Label className="text-base font-medium">Upload Your Designs</Label>
               <p className="text-sm text-muted-foreground mb-4">Upload your logo or artwork files (PNG, JPG, AI, EPS, PDF)</p>
@@ -1330,24 +1405,45 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                               </SelectContent>
                             </Select>
                           </div>
-                          <div>
-                            <Label className="text-xs text-muted-foreground">Colors in Design</Label>
-                            <Select 
-                              value={design.colorCount.toString()} 
-                              onValueChange={(v) => updateDesignSettings(design.id, { colorCount: parseInt(v) })}
-                            >
-                              <SelectTrigger className="w-full mt-1" data-testid={`select-colors-design-${index}`}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                                  <SelectItem key={n} value={n.toString()}>
-                                    {n} {n === 1 ? 'color' : 'colors'}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
+                          {printMethod === 'embroidery' ? (
+                            <div>
+                              <Label className="text-xs text-muted-foreground">Stitch Count</Label>
+                              <Select 
+                                value={design.stitchCount.toString()} 
+                                onValueChange={(v) => updateDesignSettings(design.id, { stitchCount: parseInt(v) })}
+                              >
+                                <SelectTrigger className="w-full mt-1" data-testid={`select-stitch-design-${index}`}>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="5000">Up to 5,000 (Small logo)</SelectItem>
+                                  <SelectItem value="7000">Up to 7,000 (Standard)</SelectItem>
+                                  <SelectItem value="10000">Up to 10,000 (Medium)</SelectItem>
+                                  <SelectItem value="15000">Up to 15,000 (Large)</SelectItem>
+                                  <SelectItem value="20000">Up to 20,000 (Extra Large)</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          ) : (
+                            <div>
+                              <Label className="text-xs text-muted-foreground">Colors in Design</Label>
+                              <Select 
+                                value={design.colorCount.toString()} 
+                                onValueChange={(v) => updateDesignSettings(design.id, { colorCount: parseInt(v) })}
+                              >
+                                <SelectTrigger className="w-full mt-1" data-testid={`select-colors-design-${index}`}>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                                    <SelectItem key={n} value={n.toString()}>
+                                      {n} {n === 1 ? 'color' : 'colors'}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )}
                         </div>
                         
                         {design.artworkPreset === 'custom' && (
@@ -1391,7 +1487,12 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                         
                         <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
                           <Ruler className="h-3 w-3" />
-                          <span>{design.artworkWidth}" × {design.artworkHeight}" • {design.colorCount} {design.colorCount === 1 ? 'color' : 'colors'}</span>
+                          <span>
+                            {design.artworkWidth}" × {design.artworkHeight}" • 
+                            {printMethod === 'embroidery' 
+                              ? ` ${design.stitchCount.toLocaleString()} stitches` 
+                              : ` ${design.colorCount} ${design.colorCount === 1 ? 'color' : 'colors'}`}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -1656,11 +1757,30 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               </div>
               <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                 <div className="flex items-center gap-2">
-                  <Palette className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">Design Colors</span>
+                  <Printer className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">Decoration Method</span>
                 </div>
-                <span className="font-medium">{getMaxColorCount()}</span>
+                <span className="font-medium">
+                  {printMethod === 'screen' ? 'Screen Print' : printMethod === 'dtf' ? 'Digital (DTF)' : 'Embroidery'}
+                </span>
               </div>
+              {printMethod === 'embroidery' ? (
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Shirt className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm">Stitch Count</span>
+                  </div>
+                  <span className="font-medium">{getMaxStitchCount().toLocaleString()}</span>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Palette className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm">Design Colors</span>
+                  </div>
+                  <span className="font-medium">{getMaxColorCount()}</span>
+                </div>
+              )}
               {designs.length > 0 && (
                 <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-2">
@@ -1776,6 +1896,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               
               const dims = getArtworkDimensionsForPricing();
               const effectiveColorCount = getMaxColorCount();
+              const effectiveStitchCount = getMaxStitchCount();
               const pricingResult = calculateDecorationPricing({
                 garmentCostPerPiece: garmentCost,
                 quantity: totalQuantity,
@@ -1783,6 +1904,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                 colorCount: effectiveColorCount,
                 artworkWidth: dims.width,
                 artworkHeight: dims.height,
+                stitchCount: effectiveStitchCount,
                 printLocations: selectedLocations.length,
                 rushOrder,
               });
