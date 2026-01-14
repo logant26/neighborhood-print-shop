@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -21,6 +22,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -304,6 +316,51 @@ function OrderRow({
     },
   });
 
+  const deleteOrder = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", `/api/admin/orders/${order.id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/analytics/stats"] });
+      toast({
+        title: "Deleted",
+        description: `${order.status === 'quote' ? 'Quote' : 'Order'} has been deleted.`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const refundOrder = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/admin/orders/${order.id}/refund`);
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+      toast({
+        title: "Refund Initiated",
+        description: data.message || "Refund has been processed.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to process refund. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const isPaid = order.status !== 'quote' && order.status !== 'pending_payment' && order.status !== 'cancelled';
+
   return (
     <>
       <TableRow
@@ -342,22 +399,88 @@ function OrderRow({
           {formatDate(order.createdAt)}
         </TableCell>
         <TableCell onClick={(e) => e.stopPropagation()}>
-          <Select
-            value={order.status}
-            onValueChange={(value) => updateStatus.mutate(value)}
-            disabled={updateStatus.isPending}
-          >
-            <SelectTrigger className="w-36" data-testid={`select-status-${order.id}`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {orderStatuses.map((status) => (
-                <SelectItem key={status} value={status} data-testid={`option-status-${status}`}>
-                  {formatStatus(status)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+            <Select
+              value={order.status}
+              onValueChange={(value) => updateStatus.mutate(value)}
+              disabled={updateStatus.isPending}
+            >
+              <SelectTrigger className="w-32" data-testid={`select-status-${order.id}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {orderStatuses.map((status) => (
+                  <SelectItem key={status} value={status} data-testid={`option-status-${status}`}>
+                    {formatStatus(status)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {isPaid && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button 
+                    size="icon" 
+                    variant="ghost" 
+                    className="text-amber-600 hover:text-amber-700"
+                    data-testid={`button-refund-${order.id}`}
+                  >
+                    <RefreshCcw className="h-4 w-4" />
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Process Refund?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This will refund {formatCurrency(order.totalPrice)} to the customer. This action cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => refundOrder.mutate()}
+                      disabled={refundOrder.isPending}
+                    >
+                      Process Refund
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button 
+                  size="icon" 
+                  variant="ghost" 
+                  className="text-destructive hover:text-destructive"
+                  data-testid={`button-delete-${order.id}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete {order.status === 'quote' ? 'Quote' : 'Order'}?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will permanently delete {order.orderNumber}. This action cannot be undone.
+                    {isPaid && " Warning: This order has been paid. Consider processing a refund first."}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => deleteOrder.mutate()}
+                    disabled={deleteOrder.isPending}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         </TableCell>
       </TableRow>
       {isExpanded && (
@@ -371,63 +494,203 @@ function OrderRow({
   );
 }
 
+function OrdersTable({ orders, expandedOrderId, onToggle, emptyMessage }: {
+  orders: WholesaleOrder[];
+  expandedOrderId: string | null;
+  onToggle: (id: string) => void;
+  emptyMessage: string;
+}) {
+  if (orders.length === 0) {
+    return (
+      <div className="py-12 text-center text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-12"></TableHead>
+          <TableHead>Order #</TableHead>
+          <TableHead>Customer</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead className="text-right">Total</TableHead>
+          <TableHead>Date</TableHead>
+          <TableHead>Actions</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {orders.map((order) => (
+          <OrderRow
+            key={order.id}
+            order={order}
+            isExpanded={expandedOrderId === order.id}
+            onToggle={() => onToggle(order.id)}
+          />
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
 export default function AdminOrders() {
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("quotes");
 
   const { data, isLoading } = useQuery<OrdersResponse>({
     queryKey: ["/api/admin/orders"],
   });
 
-  const orders = data?.orders || [];
+  const allOrders = data?.orders || [];
+  
+  // Separate quotes from actual orders
+  const quotes = allOrders.filter(o => o.status === 'quote' || o.status === 'pending_payment');
+  const activeOrders = allOrders.filter(o => 
+    o.status !== 'quote' && 
+    o.status !== 'pending_payment' && 
+    o.status !== 'delivered' && 
+    o.status !== 'cancelled'
+  );
+  const completedOrders = allOrders.filter(o => o.status === 'delivered');
+  const cancelledOrders = allOrders.filter(o => o.status === 'cancelled');
 
   const handleToggle = (orderId: string) => {
     setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
   };
 
   return (
-    <div className="p-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>All Orders</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <Skeleton key={i} className="h-14 w-full" />
-              ))}
-            </div>
-          ) : orders.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground">
-              No orders found
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12"></TableHead>
-                  <TableHead>Order</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Update Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orders.map((order) => (
-                  <OrderRow
-                    key={order.id}
-                    order={order}
-                    isExpanded={expandedOrderId === order.id}
-                    onToggle={() => handleToggle(order.id)}
-                  />
+    <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Orders & Quotes</h1>
+        <Button asChild data-testid="button-create-quote">
+          <a href="/admin/create-quote">
+            <Plus className="h-4 w-4 mr-2" />
+            Create Quote
+          </a>
+        </Button>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="quotes" data-testid="tab-quotes">
+            <FileText className="h-4 w-4 mr-2" />
+            Quotes ({quotes.length})
+          </TabsTrigger>
+          <TabsTrigger value="active" data-testid="tab-active">
+            <Package className="h-4 w-4 mr-2" />
+            Active ({activeOrders.length})
+          </TabsTrigger>
+          <TabsTrigger value="completed" data-testid="tab-completed">
+            <CheckCircle2 className="h-4 w-4 mr-2" />
+            Completed ({completedOrders.length})
+          </TabsTrigger>
+          <TabsTrigger value="cancelled" data-testid="tab-cancelled">
+            <XCircle className="h-4 w-4 mr-2" />
+            Cancelled ({cancelledOrders.length})
+          </TabsTrigger>
+        </TabsList>
+
+        {isLoading ? (
+          <Card className="mt-4">
+            <CardContent className="pt-6">
+              <div className="space-y-3">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <Skeleton key={i} className="h-14 w-full" />
                 ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <TabsContent value="quotes" className="mt-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <FileText className="h-5 w-5" />
+                    Quote Requests
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    Pending quotes awaiting follow-up or payment
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <OrdersTable 
+                    orders={quotes} 
+                    expandedOrderId={expandedOrderId}
+                    onToggle={handleToggle}
+                    emptyMessage="No pending quotes"
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="active" className="mt-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Package className="h-5 w-5" />
+                    Active Orders
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    Paid orders in progress
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <OrdersTable 
+                    orders={activeOrders} 
+                    expandedOrderId={expandedOrderId}
+                    onToggle={handleToggle}
+                    emptyMessage="No active orders"
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="completed" className="mt-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5" />
+                    Completed Orders
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    Successfully delivered orders
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <OrdersTable 
+                    orders={completedOrders} 
+                    expandedOrderId={expandedOrderId}
+                    onToggle={handleToggle}
+                    emptyMessage="No completed orders"
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="cancelled" className="mt-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <XCircle className="h-5 w-5" />
+                    Cancelled Orders
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <OrdersTable 
+                    orders={cancelledOrders} 
+                    expandedOrderId={expandedOrderId}
+                    onToggle={handleToggle}
+                    emptyMessage="No cancelled orders"
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </>
+        )}
+      </Tabs>
     </div>
   );
 }
