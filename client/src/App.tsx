@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -24,8 +24,30 @@ import NotFound from "@/pages/not-found";
 import AdminLayout from "@/pages/admin/AdminLayout";
 import SupportBubble from "@/components/SupportBubble";
 
-// Cart starts empty - items added from shop
-const initialCartItems: { id: number; name: string; price: number; quantity: number; size: string; color: string }[] = [];
+// Cart storage key - must match shop.tsx
+const CART_STORAGE_KEY = "nps_cart";
+
+interface CartItem {
+  id: number;
+  name: string;
+  price: number;
+  quantity: number;
+  size: string;
+  color: string;
+}
+
+function getStoredCart(): CartItem[] {
+  try {
+    const stored = localStorage.getItem(CART_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCart(cart: CartItem[]) {
+  localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+}
 
 function Router({ onAddToCart }: { onAddToCart: () => void }) {
   return (
