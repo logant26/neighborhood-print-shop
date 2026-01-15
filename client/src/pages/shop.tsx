@@ -236,7 +236,9 @@ export default function Shop({ onAddToCart }: ShopProps) {
                       <img
                         src={product.imageUrl}
                         alt={product.name}
-                        className="w-full h-full object-cover"
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover transition-opacity duration-300"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
