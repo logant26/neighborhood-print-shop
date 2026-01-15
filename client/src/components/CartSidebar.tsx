@@ -1,8 +1,11 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
-import { Link } from "wouter";
+import { Minus, Plus, Trash2, ShoppingBag, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+
 
 interface CartItem {
   id: number;
@@ -23,6 +26,26 @@ interface CartSidebarProps {
 }
 
 export default function CartSidebar({ isOpen, onClose, items, onUpdateQuantity, onRemoveItem }: CartSidebarProps) {
+  const { toast } = useToast();
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+
+  const handleCheckout = async () => {
+    if (items.length === 0) return;
+    setIsCheckingOut(true);
+    try {
+      const response = await apiRequest("POST", "/api/retail/checkout", { items });
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else if (data.error) {
+        toast({ title: "Checkout Error", description: data.error, variant: "destructive" });
+        setIsCheckingOut(false);
+      }
+    } catch (error: any) {
+      toast({ title: "Checkout Failed", description: error.message || "Please try again", variant: "destructive" });
+      setIsCheckingOut(false);
+    }
+  };
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const shipping = subtotal > 50 ? 0 : 7.99;
   const total = subtotal + shipping;
@@ -125,11 +148,22 @@ export default function CartSidebar({ isOpen, onClose, items, onUpdateQuantity, 
                 <span data-testid="text-cart-total">${total.toFixed(2)}</span>
               </div>
             </div>
-            <Link href="/checkout" className="w-full">
-              <Button className="w-full" size="lg" data-testid="button-checkout">
-                Proceed to Checkout
-              </Button>
-            </Link>
+            <Button 
+              className="w-full" 
+              size="lg" 
+              onClick={handleCheckout}
+              disabled={isCheckingOut}
+              data-testid="button-checkout"
+            >
+              {isCheckingOut ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                "Proceed to Checkout"
+              )}
+            </Button>
           </SheetFooter>
         )}
       </SheetContent>
