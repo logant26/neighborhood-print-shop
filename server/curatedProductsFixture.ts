@@ -177,7 +177,7 @@ export const curatedProductsFixture: CuratedProductData[] = [
   { styleName: "6210", brandName: "Next Level", basePrice: "4.01", imageUrl: "Images/Style/3227_fm.jpg", supplierStyleId: "3227", categorySlug: "t-shirts" },
   { styleName: "6010", brandName: "Next Level", basePrice: "5.65", imageUrl: "Images/Style/3221_fm.jpg", supplierStyleId: "3221", categorySlug: "t-shirts" },
   { styleName: "64000", brandName: "Gildan", basePrice: "3.04", imageUrl: "Images/Style/32_fm.jpg", supplierStyleId: "32", categorySlug: "t-shirts" },
-  { styleName: "2000", brandName: "BELLA + CANVAS", basePrice: "3.86", imageUrl: "Images/Style/904_fm.jpg", supplierStyleId: "904", categorySlug: "t-shirts" },
+  { styleName: "2000", brandName: "Gildan", basePrice: "2.45", imageUrl: "Images/Style/904_fm.jpg", supplierStyleId: "760", categorySlug: "t-shirts" },
   { styleName: "6030", brandName: "Comfort Colors", basePrice: "6.82", imageUrl: "Images/Style/1963_fm.jpg", supplierStyleId: "1963", categorySlug: "t-shirts" },
   { styleName: "4980", brandName: "Hanes", basePrice: "5.00", imageUrl: "Images/Style/28_fm.jpg", supplierStyleId: "28", categorySlug: "t-shirts" },
   { styleName: "2300", brandName: "Gildan", basePrice: "5.04", imageUrl: "Images/Style/155_fm.jpg", supplierStyleId: "155", categorySlug: "t-shirts" },
