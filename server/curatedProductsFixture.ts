@@ -180,7 +180,7 @@ export const curatedProductsFixture: CuratedProductData[] = [
   { styleName: "2000", brandName: "Gildan", basePrice: "2.45", imageUrl: "Images/Style/904_fm.jpg", supplierStyleId: "760", categorySlug: "t-shirts" },
   { styleName: "6030", brandName: "Comfort Colors", basePrice: "6.82", imageUrl: "Images/Style/1963_fm.jpg", supplierStyleId: "1963", categorySlug: "t-shirts" },
   { styleName: "4980", brandName: "Hanes", basePrice: "5.00", imageUrl: "Images/Style/28_fm.jpg", supplierStyleId: "28", categorySlug: "t-shirts" },
-  { styleName: "2300", brandName: "Gildan", basePrice: "5.04", imageUrl: "Images/Style/155_fm.jpg", supplierStyleId: "155", categorySlug: "t-shirts" },
+  { styleName: "Pocket T-Shirt", brandName: "Gildan", basePrice: "5.04", imageUrl: "Images/Style/155_fm.jpg", supplierStyleId: "155", categorySlug: "t-shirts" },
   { styleName: "GDH100", brandName: "ComfortWash by Hanes", basePrice: "5.66", imageUrl: "Images/Style/6255_fm.jpg", supplierStyleId: "6255", categorySlug: "t-shirts" },
   { styleName: "6008", brandName: "BELLA + CANVAS", basePrice: "3.30", imageUrl: "Images/Style/6536_fm.jpg", supplierStyleId: "6536", categorySlug: "tank-tops" },
   { styleName: "3480", brandName: "BELLA + CANVAS", basePrice: "4.89", imageUrl: "Images/Style/2766_fm.jpg", supplierStyleId: "2766", categorySlug: "tank-tops" },
