@@ -521,6 +521,18 @@ export async function registerRoutes(
       const colorMap = new Map<string, SSProductImage>();
       const colorMinPrice = new Map<string, number>();
       
+      // Build full variants list (all color+size combinations) for size selection
+      const allVariants: Array<{
+        colorName: string;
+        colorCode: string;
+        sizeName: string;
+        piecePrice: number;
+        colorFrontImage: string;
+        colorBackImage: string;
+        colorSideImage: string;
+        colorDirectSideImage: string;
+      }> = [];
+      
       for (const product of data) {
         const price = product.customerPrice || product.salePrice || product.piecePrice || 0;
         const existingMinPrice = colorMinPrice.get(product.colorName) || Infinity;
@@ -529,6 +541,18 @@ export async function registerRoutes(
         if (price > 0 && price < existingMinPrice) {
           colorMinPrice.set(product.colorName, price);
         }
+        
+        // Add to full variants list (for size availability)
+        allVariants.push({
+          colorName: product.colorName || '',
+          colorCode: product.colorCode || '',
+          sizeName: product.sizeName || '',
+          piecePrice: price,
+          colorFrontImage: product.colorFrontImage ? `${SS_IMAGE_BASE_URL}${product.colorFrontImage}` : '',
+          colorBackImage: product.colorBackImage ? `${SS_IMAGE_BASE_URL}${product.colorBackImage}` : '',
+          colorSideImage: product.colorSideImage ? `${SS_IMAGE_BASE_URL}${product.colorSideImage}` : '',
+          colorDirectSideImage: product.colorDirectSideImage ? `${SS_IMAGE_BASE_URL}${product.colorDirectSideImage}` : '',
+        });
         
         // Store the first occurrence of each color (for images)
         if (!colorMap.has(product.colorName)) {
@@ -557,9 +581,11 @@ export async function registerRoutes(
       });
 
       const products = Array.from(colorMap.values());
+      
+      // Cache both products (color-deduplicated) and allVariants (all sizes)
       ssProductCache.set(cacheKey, { data: products, timestamp: Date.now() });
       
-      res.json({ success: true, products });
+      res.json({ success: true, products, allVariants });
     } catch (error) {
       console.error('S&S Activewear API error:', error);
       res.status(500).json({ success: false, error: "Failed to fetch products from S&S Activewear" });

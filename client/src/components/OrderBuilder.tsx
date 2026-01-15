@@ -404,7 +404,18 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     sizeName: string;
   }
   
-  const { data: ssProductImages } = useQuery<{ success: boolean; products: SSProductData[] }>({
+  interface SSVariantData {
+    colorName: string;
+    colorCode: string;
+    sizeName: string;
+    piecePrice: number;
+    colorFrontImage: string;
+    colorBackImage: string;
+    colorSideImage: string;
+    colorDirectSideImage: string;
+  }
+  
+  const { data: ssProductImages } = useQuery<{ success: boolean; products: SSProductData[]; allVariants?: SSVariantData[] }>({
     queryKey: ["/api/ss-activewear/products", selectedProduct?.supplierStyleId],
     queryFn: async () => {
       const response = await fetch(`/api/ss-activewear/products/${selectedProduct?.supplierStyleId}`);
@@ -414,6 +425,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   });
   
   const ssProducts = ssProductImages?.products || [];
+  // allVariants contains ALL color+size combinations for proper size availability
+  const ssAllVariants = ssProductImages?.allVariants || [];
 
   // Category popularity ranking (most popular first)
   // Row 1: T-Shirts, Hoodies, Long Sleeves, Sweatshirts, Youth, Activewear
@@ -612,10 +625,26 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     'OSFA': 50, 'OS': 51, 'One Size': 52, 'Adjustable': 53,
   };
 
-  // Get available sizes from database variants for the selected color
-  // Database variants have complete size/inventory data from full sync
+  // Get available sizes from S&S API variants for the selected color
+  // Use ssAllVariants which contains ALL color+size combinations
   const availableSizes = useMemo(() => {
-    // Use database variants (more complete than live API which may return partial data)
+    // Priority 1: Use S&S API allVariants (complete size data from live API)
+    if (ssAllVariants.length > 0) {
+      const relevantSSVariants = selectedColor 
+        ? ssAllVariants.filter(v => v.colorName === selectedColor)
+        : ssAllVariants;
+      
+      if (relevantSSVariants.length > 0) {
+        const uniqueSizes = [...new Set(relevantSSVariants.map(v => v.sizeName))];
+        return uniqueSizes.sort((a, b) => {
+          const orderA = sizeOrder[a] ?? 100;
+          const orderB = sizeOrder[b] ?? 100;
+          return orderA - orderB;
+        });
+      }
+    }
+    
+    // Priority 2: Use database variants if S&S API variants not available
     const relevantVariants = selectedColor
       ? variants.filter(v => v.colorName === selectedColor)
       : variants;
@@ -629,22 +658,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       });
     }
     
-    // Fallback to S&S API data if no database variants
-    const relevantSSProducts = selectedColor 
-      ? ssProducts.filter(p => p.colorName === selectedColor)
-      : ssProducts;
-    
-    if (relevantSSProducts.length > 0) {
-      const uniqueSizes = [...new Set(relevantSSProducts.map(p => p.sizeName))];
-      return uniqueSizes.sort((a, b) => {
-        const orderA = sizeOrder[a] ?? 100;
-        const orderB = sizeOrder[b] ?? 100;
-        return orderA - orderB;
-      });
-    }
-    
     return [];
-  }, [ssProducts, variants, selectedColor]);
+  }, [ssAllVariants, variants, selectedColor]);
 
   // Determine size category for display labels
   const sizeCategory = useMemo(() => {
