@@ -126,13 +126,13 @@ export default function Shop({ onAddToCart }: ShopProps) {
       item => item.id === productIdNum && item.size === selectedSize && item.color === selectedColor
     );
 
+    let newCart: CartItem[];
     if (existingIndex >= 0) {
-      const newCart = [...cart];
+      newCart = [...cart];
       newCart[existingIndex].quantity += quantity;
-      setCart(newCart);
     } else {
       const hasColors = selectedProduct.colors && selectedProduct.colors.length > 0;
-      setCart([...cart, {
+      newCart = [...cart, {
         id: productIdNum,
         name: selectedProduct.name,
         price: Number(selectedProduct.price),
@@ -140,8 +140,12 @@ export default function Shop({ onAddToCart }: ShopProps) {
         color: hasColors ? selectedColor : "",
         quantity,
         imageUrl: selectedProduct.imageUrl || undefined,
-      }]);
+      }];
     }
+    
+    // Save to localStorage immediately before updating state and notifying parent
+    saveCart(newCart);
+    setCart(newCart);
 
     toast({ title: "Added to cart", description: `${selectedProduct.name} (${selectedSize}) x${quantity}` });
     closeProductModal();
@@ -155,12 +159,14 @@ export default function Shop({ onAddToCart }: ShopProps) {
     if (newCart[index].quantity <= 0) {
       newCart.splice(index, 1);
     }
+    saveCart(newCart);
     setCart(newCart);
   };
 
   const removeFromCart = (index: number) => {
     const newCart = [...cart];
     newCart.splice(index, 1);
+    saveCart(newCart);
     setCart(newCart);
   };
 
