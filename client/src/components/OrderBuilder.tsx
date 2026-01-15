@@ -316,15 +316,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     }
   }, [step]);
   
-  // Scroll to color options when a product is selected
-  useEffect(() => {
-    if (selectedProduct && colorSectionRef.current) {
-      // Small delay to let the color options render
-      setTimeout(() => {
-        colorSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 100);
-    }
-  }, [selectedProduct]);
+  // Ref to track previous colorOptions length for scroll trigger
+  const prevColorOptionsLength = useRef(0);
   
   // Scroll to product details when color is selected (after render completes)
   useEffect(() => {
@@ -555,6 +548,18 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const availableColors = colorOptions.map(c => c.colorName);
   const selectedVariant = variants.find(v => v.colorName === selectedColor);
   const selectedColorOption = colorOptions.find(c => c.colorName === selectedColor);
+  
+  // Scroll to color options when they become available after product selection
+  useEffect(() => {
+    // Only scroll when colorOptions goes from 0 to >0 (just loaded)
+    if (selectedProduct && colorOptions.length > 0 && prevColorOptionsLength.current === 0) {
+      // Give the DOM time to render the color section
+      setTimeout(() => {
+        colorSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    }
+    prevColorOptionsLength.current = colorOptions.length;
+  }, [selectedProduct, colorOptions.length]);
   
   // Calculate minimum variant price as fallback when basePrice is missing
   const minVariantPrice = variants.length > 0 
@@ -1238,10 +1243,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                       onClick={() => {
                         setSelectedProduct(product);
                         setSelectedColor("");
-                        // Scroll to color section after product selection
-                        setTimeout(() => {
-                          colorSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 150);
+                        // Reset ref so scroll triggers when colors load
+                        prevColorOptionsLength.current = 0;
                       }}
                       data-testid={`product-${product.id}`}
                     >
