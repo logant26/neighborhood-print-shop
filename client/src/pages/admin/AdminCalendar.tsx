@@ -273,22 +273,22 @@ export default function AdminCalendar() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
         <div className="flex items-center gap-3">
-          <CalendarIcon className="h-6 w-6" />
-          <div>
-            <h2 className="text-2xl font-semibold">Production Calendar</h2>
-            <p className="text-sm text-muted-foreground">Drag orders to schedule production dates</p>
+          <CalendarIcon className="h-5 w-5 sm:h-6 sm:w-6 shrink-0" />
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-2xl font-semibold truncate">Production Calendar</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Drag orders to schedule production dates</p>
           </div>
         </div>
-        <Button onClick={() => handleAddEvent(new Date())} data-testid="button-add-event">
+        <Button onClick={() => handleAddEvent(new Date())} data-testid="button-add-event" className="w-full sm:w-auto">
           <Plus className="h-4 w-4 mr-2" />
           Add Event
         </Button>
       </div>
 
-      <div className="grid lg:grid-cols-4 gap-6">
+      <div className="grid lg:grid-cols-4 gap-4 sm:gap-6">
         <div className="lg:col-span-3">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
@@ -315,10 +315,11 @@ export default function AdminCalendar() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-7 gap-1">
-                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-                  <div key={day} className="text-center text-sm font-medium text-muted-foreground py-2">
-                    {day}
+              <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
+                {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day, i) => (
+                  <div key={day} className="text-center text-[10px] sm:text-sm font-medium text-muted-foreground py-1 sm:py-2">
+                    <span className="sm:hidden">{day}</span>
+                    <span className="hidden sm:inline">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][i]}</span>
                   </div>
                 ))}
                 {calendarDays.map((day) => {

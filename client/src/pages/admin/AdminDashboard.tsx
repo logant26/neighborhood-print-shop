@@ -79,17 +79,17 @@ function StatsCard({
 }) {
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+        <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
           {title}
         </CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
+        <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <Skeleton className="h-8 w-24" />
+          <Skeleton className="h-7 sm:h-8 w-20 sm:w-24" />
         ) : (
-          <div className="text-2xl font-bold" data-testid={`stat-${title.toLowerCase().replace(/\s+/g, "-")}`}>
+          <div className="text-xl sm:text-2xl font-bold truncate" data-testid={`stat-${title.toLowerCase().replace(/\s+/g, "-")}`}>
             {value}
           </div>
         )}
@@ -111,12 +111,12 @@ export default function AdminDashboard() {
   const recentOrders = ordersData?.orders?.slice(0, 5) || [];
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold">Overview</h2>
+        <h2 className="text-xl sm:text-2xl font-semibold">Overview</h2>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         <StatsCard
           title="Total Orders"
           value={stats?.totalOrders?.toString() || "0"}
@@ -159,44 +159,46 @@ export default function AdminDashboard() {
               No orders yet
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Order</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead>Date</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentOrders.map((order) => (
-                  <TableRow key={order.id} data-testid={`row-order-${order.id}`}>
-                    <TableCell className="font-medium" data-testid={`text-order-number-${order.id}`}>
-                      {order.orderNumber}
-                    </TableCell>
-                    <TableCell data-testid={`text-customer-${order.id}`}>
-                      {order.contactName}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="secondary"
-                        className={statusColors[order.status] || ""}
-                        data-testid={`badge-status-${order.id}`}
-                      >
-                        {formatStatus(order.status)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right" data-testid={`text-total-${order.id}`}>
-                      {formatCurrency(order.totalPrice)}
-                    </TableCell>
-                    <TableCell data-testid={`text-date-${order.id}`}>
-                      {formatDate(order.createdAt)}
-                    </TableCell>
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="whitespace-nowrap">Order</TableHead>
+                    <TableHead className="whitespace-nowrap">Customer</TableHead>
+                    <TableHead className="whitespace-nowrap">Status</TableHead>
+                    <TableHead className="text-right whitespace-nowrap">Total</TableHead>
+                    <TableHead className="whitespace-nowrap">Date</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {recentOrders.map((order) => (
+                    <TableRow key={order.id} data-testid={`row-order-${order.id}`}>
+                      <TableCell className="font-medium whitespace-nowrap" data-testid={`text-order-number-${order.id}`}>
+                        {order.orderNumber}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap max-w-[120px] truncate" data-testid={`text-customer-${order.id}`}>
+                        {order.contactName}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="secondary"
+                          className={statusColors[order.status] || ""}
+                          data-testid={`badge-status-${order.id}`}
+                        >
+                          {formatStatus(order.status)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap" data-testid={`text-total-${order.id}`}>
+                        {formatCurrency(order.totalPrice)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap" data-testid={`text-date-${order.id}`}>
+                        {formatDate(order.createdAt)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>

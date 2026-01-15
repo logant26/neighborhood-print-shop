@@ -225,9 +225,9 @@ export default function AdminLayout() {
       <div className="flex h-screen w-full">
         <AdminSidebar user={data.user} />
         <div className="flex flex-1 flex-col overflow-hidden">
-          <header className="flex h-14 items-center gap-4 border-b bg-background px-4">
+          <header className="flex h-12 sm:h-14 items-center gap-2 sm:gap-4 border-b bg-background px-3 sm:px-4">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
-            <h1 className="text-lg font-semibold">Admin Dashboard</h1>
+            <h1 className="text-base sm:text-lg font-semibold truncate">Admin Dashboard</h1>
           </header>
           <main className="flex-1 overflow-auto bg-muted/30">
             <Switch>

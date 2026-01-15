@@ -214,16 +214,16 @@ export default function AdminCoupons() {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Tag className="h-6 w-6" />
-            Coupon Management
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-lg sm:text-2xl font-bold tracking-tight flex items-center gap-2">
+            <Tag className="h-5 w-5 sm:h-6 sm:w-6 shrink-0" />
+            <span className="truncate">Coupon Management</span>
           </h2>
-          <p className="text-muted-foreground">Create and manage discount codes for your customers</p>
+          <p className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Create and manage discount codes for your customers</p>
         </div>
-        <Button onClick={handleOpenCreate} data-testid="button-create-coupon">
+        <Button onClick={handleOpenCreate} data-testid="button-create-coupon" className="w-full sm:w-auto">
           <Plus className="h-4 w-4 mr-2" />
           Create Coupon
         </Button>
@@ -244,15 +244,16 @@ export default function AdminCoupons() {
               <p className="text-sm">Click "Create Coupon" to add your first discount code</p>
             </div>
           ) : (
-            <Table>
+            <div className="overflow-x-auto -mx-3 sm:mx-0">
+            <Table className="min-w-[600px]">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Code</TableHead>
-                  <TableHead>Discount</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Usage</TableHead>
-                  <TableHead>Valid Period</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="whitespace-nowrap">Code</TableHead>
+                  <TableHead className="whitespace-nowrap">Discount</TableHead>
+                  <TableHead className="whitespace-nowrap">Status</TableHead>
+                  <TableHead className="whitespace-nowrap">Usage</TableHead>
+                  <TableHead className="whitespace-nowrap">Valid Period</TableHead>
+                  <TableHead className="text-right whitespace-nowrap">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -362,6 +363,7 @@ export default function AdminCoupons() {
                 })}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>

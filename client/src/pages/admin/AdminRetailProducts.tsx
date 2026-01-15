@@ -214,15 +214,15 @@ export default function AdminRetailProducts() {
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold">Retail Shop Products</h2>
-          <p className="text-muted-foreground">Manage the products displayed in your retail shop.</p>
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-lg sm:text-2xl font-semibold truncate">Retail Shop Products</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Manage the products displayed in your retail shop.</p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={(open) => open ? null : closeDialog()}>
           <DialogTrigger asChild>
-            <Button onClick={openCreateDialog} data-testid="button-add-retail-product">
+            <Button onClick={openCreateDialog} data-testid="button-add-retail-product" className="w-full sm:w-auto">
               <Plus className="h-4 w-4 mr-2" />
               Add Product
             </Button>
@@ -236,7 +236,7 @@ export default function AdminRetailProducts() {
             </DialogHeader>
 
             <div className="space-y-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Product Name</Label>
                   <Input

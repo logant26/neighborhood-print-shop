@@ -138,11 +138,11 @@ export default function AdminPricing() {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold" data-testid="text-pricing-title">Pricing Settings</h1>
-          <p className="text-muted-foreground">Manage markups, fees, and quantity discounts</p>
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-2xl font-bold truncate" data-testid="text-pricing-title">Pricing Settings</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Manage markups, fees, and quantity discounts</p>
         </div>
         <div className="flex gap-2">
           {configs.length === 0 && (

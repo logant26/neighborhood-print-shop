@@ -74,6 +74,21 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### January 15, 2026
+- Added Progressive Web App (PWA) support:
+  - manifest.json with app icons (72-512px) for installability
+  - Service worker (sw.js) for app shell caching
+  - Apple touch icon and mobile web app meta tags
+  - Theme color and standalone display mode
+- Mobile optimization for admin dashboard:
+  - Responsive headers with smaller text/padding on mobile
+  - StatusTimeline horizontal scroll with min-width constraint
+  - Tables wrapped in overflow-x containers for horizontal scroll
+  - Stats cards with single column on mobile, responsive grid
+  - TabsList with 2-column mobile / 4-column desktop layout
+  - Buttons full-width on mobile, inline on desktop
+  - All admin pages updated: Dashboard, Orders, Calendar, Retail, Pricing, Coupons
+
 ### January 14, 2026
 - Added embroidery as third decoration method:
   - New `calculateEmbroideryCostPerPiece` function with stitch count tiers (up-to-7k, 7k-12k, 12k-20k)

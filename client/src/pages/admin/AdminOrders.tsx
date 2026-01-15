@@ -103,39 +103,41 @@ function StatusTimeline({ currentStatus }: { currentStatus: string }) {
   return (
     <div className="mb-6">
       <h4 className="text-sm font-semibold text-muted-foreground mb-4">Order Progress</h4>
-      <div className="flex items-center justify-between">
-        {statusSteps.map((step, index) => {
-          const isCompleted = index < currentIndex;
-          const isCurrent = index === currentIndex;
-          const Icon = step.icon;
-          
-          return (
-            <div key={step.status} className="flex flex-col items-center flex-1">
-              <div className="flex items-center w-full">
-                {index > 0 && (
-                  <div className={`flex-1 h-0.5 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
-                )}
-                <div
-                  className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-colors ${
-                    isCompleted
-                      ? 'bg-primary border-primary text-primary-foreground'
-                      : isCurrent
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-muted bg-background text-muted-foreground'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
+      <div className="overflow-x-auto -mx-4 px-4 pb-2">
+        <div className="flex items-center min-w-[600px]">
+          {statusSteps.map((step, index) => {
+            const isCompleted = index < currentIndex;
+            const isCurrent = index === currentIndex;
+            const Icon = step.icon;
+            
+            return (
+              <div key={step.status} className="flex flex-col items-center flex-1">
+                <div className="flex items-center w-full">
+                  {index > 0 && (
+                    <div className={`flex-1 h-0.5 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
+                  )}
+                  <div
+                    className={`flex items-center justify-center w-6 h-6 sm:w-8 sm:h-8 rounded-full border-2 transition-colors shrink-0 ${
+                      isCompleted
+                        ? 'bg-primary border-primary text-primary-foreground'
+                        : isCurrent
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-muted bg-background text-muted-foreground'
+                    }`}
+                  >
+                    <Icon className="h-3 w-3 sm:h-4 sm:w-4" />
+                  </div>
+                  {index < statusSteps.length - 1 && (
+                    <div className={`flex-1 h-0.5 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
+                  )}
                 </div>
-                {index < statusSteps.length - 1 && (
-                  <div className={`flex-1 h-0.5 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
-                )}
+                <span className={`text-[10px] sm:text-xs mt-1 text-center whitespace-nowrap ${isCurrent ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
+                  {step.label}
+                </span>
               </div>
-              <span className={`text-xs mt-1 text-center ${isCurrent ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
-                {step.label}
-              </span>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </div>
   );
@@ -380,7 +382,7 @@ function OrderRow({
         <TableCell className="font-medium" data-testid={`text-order-number-${order.id}`}>
           {order.orderNumber}
         </TableCell>
-        <TableCell data-testid={`text-customer-${order.id}`}>
+        <TableCell className="max-w-[100px] sm:max-w-none truncate" data-testid={`text-customer-${order.id}`}>
           {order.contactName}
         </TableCell>
         <TableCell>
@@ -405,7 +407,7 @@ function OrderRow({
               onValueChange={(value) => updateStatus.mutate(value)}
               disabled={updateStatus.isPending}
             >
-              <SelectTrigger className="w-32" data-testid={`select-status-${order.id}`}>
+              <SelectTrigger className="w-24 sm:w-32 text-xs sm:text-sm" data-testid={`select-status-${order.id}`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -509,29 +511,31 @@ function OrdersTable({ orders, expandedOrderId, onToggle, emptyMessage }: {
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-12"></TableHead>
-          <TableHead>Order #</TableHead>
-          <TableHead>Customer</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead className="text-right">Total</TableHead>
-          <TableHead>Date</TableHead>
-          <TableHead>Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {orders.map((order) => (
-          <OrderRow
-            key={order.id}
-            order={order}
-            isExpanded={expandedOrderId === order.id}
-            onToggle={() => onToggle(order.id)}
-          />
-        ))}
-      </TableBody>
-    </Table>
+    <div className="overflow-x-auto -mx-3 sm:mx-0">
+      <Table className="min-w-[700px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-10 sm:w-12"></TableHead>
+            <TableHead className="whitespace-nowrap">Order #</TableHead>
+            <TableHead className="whitespace-nowrap">Customer</TableHead>
+            <TableHead className="whitespace-nowrap">Status</TableHead>
+            <TableHead className="text-right whitespace-nowrap">Total</TableHead>
+            <TableHead className="whitespace-nowrap">Date</TableHead>
+            <TableHead className="whitespace-nowrap">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {orders.map((order) => (
+            <OrderRow
+              key={order.id}
+              order={order}
+              isExpanded={expandedOrderId === order.id}
+              onToggle={() => onToggle(order.id)}
+            />
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -561,10 +565,10 @@ export default function AdminOrders() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Orders & Quotes</h1>
-        <Button asChild data-testid="button-create-quote">
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
+        <h1 className="text-xl sm:text-2xl font-bold">Orders & Quotes</h1>
+        <Button asChild data-testid="button-create-quote" className="w-full sm:w-auto">
           <a href="/admin/create-quote">
             <Plus className="h-4 w-4 mr-2" />
             Create Quote
@@ -573,22 +577,22 @@ export default function AdminOrders() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="quotes" data-testid="tab-quotes">
-            <FileText className="h-4 w-4 mr-2" />
-            Quotes ({quotes.length})
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto gap-1">
+          <TabsTrigger value="quotes" data-testid="tab-quotes" className="text-xs sm:text-sm py-2">
+            <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
+            <span className="truncate">Quotes ({quotes.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="active" data-testid="tab-active">
-            <Package className="h-4 w-4 mr-2" />
-            Active ({activeOrders.length})
+          <TabsTrigger value="active" data-testid="tab-active" className="text-xs sm:text-sm py-2">
+            <Package className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
+            <span className="truncate">Active ({activeOrders.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="completed" data-testid="tab-completed">
-            <CheckCircle2 className="h-4 w-4 mr-2" />
-            Completed ({completedOrders.length})
+          <TabsTrigger value="completed" data-testid="tab-completed" className="text-xs sm:text-sm py-2">
+            <CheckCircle2 className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
+            <span className="truncate">Done ({completedOrders.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="cancelled" data-testid="tab-cancelled">
-            <XCircle className="h-4 w-4 mr-2" />
-            Cancelled ({cancelledOrders.length})
+          <TabsTrigger value="cancelled" data-testid="tab-cancelled" className="text-xs sm:text-sm py-2">
+            <XCircle className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
+            <span className="truncate">Cancel ({cancelledOrders.length})</span>
           </TabsTrigger>
         </TabsList>
 
