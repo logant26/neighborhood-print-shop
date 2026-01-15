@@ -612,15 +612,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     'OSFA': 50, 'OS': 51, 'One Size': 52, 'Adjustable': 53,
   };
 
-  // Get available sizes from S&S API data or database variants for the selected color
+  // Get available sizes from database variants for the selected color
+  // Database variants have complete size/inventory data from full sync
   const availableSizes = useMemo(() => {
-    // Try S&S API data first (most accurate, real-time)
-    const relevantSSProducts = selectedColor 
-      ? ssProducts.filter(p => p.colorName === selectedColor)
-      : ssProducts;
+    // Use database variants (more complete than live API which may return partial data)
+    const relevantVariants = selectedColor
+      ? variants.filter(v => v.colorName === selectedColor)
+      : variants;
     
-    if (relevantSSProducts.length > 0) {
-      const uniqueSizes = [...new Set(relevantSSProducts.map(p => p.sizeName))];
+    if (relevantVariants.length > 0) {
+      const uniqueSizes = [...new Set(relevantVariants.map(v => v.sizeName))];
       return uniqueSizes.sort((a, b) => {
         const orderA = sizeOrder[a] ?? 100;
         const orderB = sizeOrder[b] ?? 100;
@@ -628,13 +629,13 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       });
     }
     
-    // Fallback to database variants
-    const relevantVariants = selectedColor
-      ? variants.filter(v => v.colorName === selectedColor)
-      : variants;
+    // Fallback to S&S API data if no database variants
+    const relevantSSProducts = selectedColor 
+      ? ssProducts.filter(p => p.colorName === selectedColor)
+      : ssProducts;
     
-    if (relevantVariants.length > 0) {
-      const uniqueSizes = [...new Set(relevantVariants.map(v => v.sizeName))];
+    if (relevantSSProducts.length > 0) {
+      const uniqueSizes = [...new Set(relevantSSProducts.map(p => p.sizeName))];
       return uniqueSizes.sort((a, b) => {
         const orderA = sizeOrder[a] ?? 100;
         const orderB = sizeOrder[b] ?? 100;
