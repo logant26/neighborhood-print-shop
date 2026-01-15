@@ -1797,6 +1797,17 @@ Neighborhood Print Shop Team`,
     }
   });
 
+  // Admin: Update product descriptions from S&S API
+  app.post("/api/admin/catalog/update-descriptions", requireAdmin, async (req, res) => {
+    try {
+      const { updateProductDescriptions } = await import("./ssActivewear");
+      const result = await updateProductDescriptions();
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Admin: Manually set a product's category (creates override)
   app.post("/api/admin/catalog/products/:id/set-category", requireAdmin, async (req, res) => {
     try {

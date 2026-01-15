@@ -672,3 +672,72 @@ export async function updateProductsWithSSCategories(): Promise<{ updated: numbe
   
   return { updated, errors };
 }
+
+// Function to update product descriptions from S&S API
+export async function updateProductDescriptions(): Promise<{ updated: number; errors: string[] }> {
+  const errors: string[] = [];
+  let updated = 0;
+  
+  try {
+    console.log("Fetching styles from S&S Activewear to update descriptions...");
+    const styles = await getSSStyles();
+    console.log(`Got ${styles.length} styles from S&S`);
+    
+    // Create a map of styleID to description
+    const styleDescMap = new Map<string, string>();
+    for (const style of styles) {
+      if (style.description) {
+        // Clean up HTML tags and format as plain text bullet points
+        let cleanDesc = style.description
+          .replace(/<ul[^>]*>/gi, '')
+          .replace(/<\/ul>/gi, '')
+          .replace(/<li[^>]*>/gi, '')
+          .replace(/<\/li>/gi, '\n')
+          .replace(/<div[^>]*>/gi, '')
+          .replace(/<\/div>/gi, '\n')
+          .replace(/<br\s*\/?>/gi, '\n')
+          .replace(/<span[^>]*>/gi, '')
+          .replace(/<\/span>/gi, '')
+          .replace(/<strong>/gi, '')
+          .replace(/<\/strong>/gi, '')
+          .replace(/<[^>]+>/g, '')
+          .replace(/&nbsp;/g, ' ')
+          .replace(/&amp;/g, '&')
+          .replace(/\n\s*\n/g, '\n')
+          .trim();
+        
+        styleDescMap.set(style.styleID.toString(), cleanDesc);
+      }
+    }
+    console.log(`${styleDescMap.size} styles have descriptions`);
+    
+    const products = await storage.getSupplierProducts();
+    console.log(`Processing ${products.length} products...`);
+    
+    for (const product of products) {
+      try {
+        const ssDescription = styleDescMap.get(product.supplierStyleId);
+        if (!ssDescription) {
+          continue;
+        }
+        
+        // Update the product with S&S description
+        if (product.description !== ssDescription) {
+          await storage.updateSupplierProduct(product.id, { 
+            description: ssDescription
+          });
+          updated++;
+        }
+      } catch (error: any) {
+        errors.push(`Product ${product.id}: ${error.message}`);
+      }
+    }
+    
+    console.log(`Updated ${updated} products with S&S descriptions`);
+    
+  } catch (error: any) {
+    errors.push(`Update error: ${error.message}`);
+  }
+  
+  return { updated, errors };
+}
