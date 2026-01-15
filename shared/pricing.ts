@@ -81,7 +81,7 @@ export const EMBROIDERY_FACILITY_COSTS: Record<string, Record<string, number>> =
 // ADDITIONAL COSTS & OVERHEAD
 // ============================================
 export const OVERHEAD_CONFIG = {
-  handlingFeePerPiece: 1.00,   // Folding, QC, packing per piece
+  handlingFeePerPiece: 0.50,   // Folding, QC, packing per piece
   overheadPercentage: 0.12,   // 12% shop overhead on subtotal
   rushOrderPremium: 0.25,     // 25% premium for rush orders
   decorationMarkup: 2.0,      // Double facility costs (2x markup)

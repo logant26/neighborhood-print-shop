@@ -797,9 +797,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
-  // garmentCost includes 35% profit margin - use effective base price (from product or min variant)
+  // garmentCost includes 30% profit margin - use effective base price (from product or min variant)
   const effectiveBasePrice = getEffectiveBasePrice(selectedProduct);
-  const garmentCost = effectiveBasePrice * 1.35;
+  const garmentCost = effectiveBasePrice * 1.30;
 
   // Auto-select cheapest print method based on actual cost comparison
   // Only auto-select between screen and dtf - don't override if user explicitly chose embroidery
@@ -1268,7 +1268,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                         <div className="mt-1">
                           {parseFloat(product.basePrice || "0") > 0 ? (
                             <div className="text-sm font-semibold text-primary">
-                              ${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)}
+                              ${(parseFloat(product.basePrice || "0") * 1.30).toFixed(2)}
                               <span className="text-xs text-muted-foreground font-normal">/ea</span>
                             </div>
                           ) : (
