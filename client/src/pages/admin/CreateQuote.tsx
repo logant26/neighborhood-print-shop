@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight } from "lucide-react";
 import { 
   SCREEN_PRINT_FACILITY_COSTS, 
   EMBROIDERY_FACILITY_COSTS,
@@ -41,6 +41,17 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+// Size categories for organization
+const INFANT_SIZES = ['6M', '12M', '18M', '24M'];
+const TODDLER_SIZES = ['2T', '3T', '4T', '5T'];
+const YOUTH_SIZES = ['Youth-XS', 'Youth-S', 'Youth-M', 'Youth-L', 'Youth-XL'];
+const ADULT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
+const OTHER_SIZES = ['OSFA', 'Other'];
+
+const ALL_SIZES = [...INFANT_SIZES, ...TODDLER_SIZES, ...YOUTH_SIZES, ...ADULT_SIZES, ...OTHER_SIZES];
 
 interface SupplierProduct {
   id: string;
@@ -71,6 +82,7 @@ interface SizeQuantities {
 
 interface LineItem {
   id: string;
+  categoryId: string;
   productId: string | null;
   supplierStyleId: string | null;
   productName: string;
@@ -104,8 +116,16 @@ interface Fee {
   isTaxed: boolean;
 }
 
-const STANDARD_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', 'Other'];
 const IMPRINT_LOCATIONS = ['Front', 'Back', 'Left Chest', 'Right Chest', 'Left Sleeve', 'Right Sleeve'];
+
+// Default visible sizes (adult sizes by default)
+const DEFAULT_VISIBLE_SIZES = new Set(['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL']);
+
+interface Category {
+  id: string;
+  name: string;
+  isExpanded: boolean;
+}
 
 export default function CreateQuote() {
   const [, setLocation] = useLocation();
@@ -120,10 +140,21 @@ export default function CreateQuote() {
   const [customerNotes, setCustomerNotes] = useState("");
   const [productionNotes, setProductionNotes] = useState("");
   
+  // Categories for grouping line items (for bulk pricing)
+  const defaultCategoryId = crypto.randomUUID();
+  const [categories, setCategories] = useState<Category[]>([
+    { id: defaultCategoryId, name: "Category 1", isExpanded: true }
+  ]);
+  
+  // Visible sizes (for manage columns feature)
+  const [visibleSizes, setVisibleSizes] = useState<Set<string>>(DEFAULT_VISIBLE_SIZES);
+  const [sizeSettingsOpen, setSizeSettingsOpen] = useState(false);
+  
   // Line items
   const [lineItems, setLineItems] = useState<LineItem[]>([
     { 
-      id: crypto.randomUUID(), 
+      id: crypto.randomUUID(),
+      categoryId: defaultCategoryId,
       productId: null,
       supplierStyleId: null,
       productName: "",
@@ -161,10 +192,18 @@ export default function CreateQuote() {
     ).slice(0, 20);
   }, [products, searchQuery]);
 
-  // Add line item
-  const addLineItem = () => {
+  // Add category
+  const addCategory = () => {
+    const newCategoryId = crypto.randomUUID();
+    setCategories([...categories, { 
+      id: newCategoryId, 
+      name: `Category ${categories.length + 1}`,
+      isExpanded: true 
+    }]);
+    // Add first line item to new category
     setLineItems([...lineItems, { 
-      id: crypto.randomUUID(), 
+      id: crypto.randomUUID(),
+      categoryId: newCategoryId,
       productId: null,
       supplierStyleId: null,
       productName: "",
@@ -175,6 +214,64 @@ export default function CreateQuote() {
       unitPrice: 0,
       imprints: []
     }]);
+  };
+
+  // Remove category
+  const removeCategory = (categoryId: string) => {
+    if (categories.length === 1) return;
+    setCategories(categories.filter(c => c.id !== categoryId));
+    setLineItems(lineItems.filter(item => item.categoryId !== categoryId));
+  };
+
+  // Update category name
+  const updateCategoryName = (categoryId: string, name: string) => {
+    setCategories(categories.map(c => c.id === categoryId ? { ...c, name } : c));
+  };
+
+  // Toggle category expanded state
+  const toggleCategoryExpanded = (categoryId: string) => {
+    setCategories(categories.map(c => c.id === categoryId ? { ...c, isExpanded: !c.isExpanded } : c));
+  };
+
+  // Add line item to specific category
+  const addLineItem = (categoryId?: string) => {
+    const targetCategoryId = categoryId || categories[0]?.id;
+    if (!targetCategoryId) return;
+    
+    setLineItems([...lineItems, { 
+      id: crypto.randomUUID(),
+      categoryId: targetCategoryId,
+      productId: null,
+      supplierStyleId: null,
+      productName: "",
+      color: "",
+      availableColors: [],
+      description: "",
+      sizeQuantities: {},
+      unitPrice: 0,
+      imprints: []
+    }]);
+  };
+  
+  // Toggle size visibility
+  const toggleSizeVisibility = (size: string) => {
+    const newVisibleSizes = new Set(visibleSizes);
+    if (newVisibleSizes.has(size)) {
+      newVisibleSizes.delete(size);
+    } else {
+      newVisibleSizes.add(size);
+    }
+    setVisibleSizes(newVisibleSizes);
+  };
+  
+  // Get line items for a category
+  const getItemsForCategory = (categoryId: string) => {
+    return lineItems.filter(item => item.categoryId === categoryId);
+  };
+  
+  // Get total quantity for a category (for bulk pricing)
+  const getCategoryTotalQuantity = (categoryId: string) => {
+    return getItemsForCategory(categoryId).reduce((sum, item) => sum + getTotalQuantity(item), 0);
   };
 
   // Remove line item
@@ -313,35 +410,41 @@ export default function CreateQuote() {
   };
 
   // Calculate imprint cost for a single imprint based on decoration method
-  const getImprintCost = (imprint: Imprint, quantity: number): number => {
-    if (quantity === 0) return 0;
+  // Uses categoryQuantity for bulk pricing when items share artwork
+  const getImprintCost = (imprint: Imprint, itemQuantity: number, categoryQuantity: number): number => {
+    if (itemQuantity === 0) return 0;
+    
+    // Use category quantity for pricing tier (bulk discount), but item quantity for final cost
+    const pricingQty = categoryQuantity || itemQuantity;
     
     switch (imprint.method) {
       case 'screen': {
-        // Screen print: cost per piece based on colors × quantity
-        const costPerPiece = calculateScreenPrintCostPerPiece(imprint.colors, quantity);
-        return costPerPiece * quantity;
+        // Screen print: use category qty for pricing tier, item qty for total
+        const costPerPiece = calculateScreenPrintCostPerPiece(imprint.colors, pricingQty);
+        return costPerPiece * itemQuantity;
       }
       case 'dtf': {
-        // DTF: gang sheet pricing based on artwork size × quantity
-        const { customerCost } = calculateDTFCost(imprint.artworkWidth, imprint.artworkHeight, quantity);
-        return customerCost;
+        // DTF: gang sheet pricing - use category qty for efficiency
+        const { customerCost } = calculateDTFCost(imprint.artworkWidth, imprint.artworkHeight, pricingQty);
+        // Prorate cost to this item's portion
+        return (customerCost / pricingQty) * itemQuantity;
       }
       case 'embroidery': {
-        // Embroidery: cost per piece based on stitch count × quantity
-        const stitchCount = imprint.stitchCount * 1000; // Convert from thousands
-        const costPerPiece = calculateEmbroideryCostPerPiece(stitchCount, quantity);
-        return costPerPiece * quantity;
+        // Embroidery: use category qty for pricing tier
+        const stitchCount = imprint.stitchCount * 1000;
+        const costPerPiece = calculateEmbroideryCostPerPiece(stitchCount, pricingQty);
+        return costPerPiece * itemQuantity;
       }
       default:
         return 0;
     }
   };
 
-  // Calculate total imprint costs for a line item
+  // Calculate total imprint costs for a line item (with category bulk pricing)
   const getLineItemImprintCost = (item: LineItem): number => {
     const qty = Object.values(item.sizeQuantities).reduce((sum, q) => sum + q, 0);
-    return item.imprints.reduce((sum, imprint) => sum + getImprintCost(imprint, qty), 0);
+    const categoryQty = getCategoryTotalQuantity(item.categoryId);
+    return item.imprints.reduce((sum, imprint) => sum + getImprintCost(imprint, qty, categoryQty), 0);
   };
 
   // Calculate totals
@@ -527,12 +630,168 @@ export default function CreateQuote() {
 
       {/* Line Items Section */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4 pb-4">
+        <CardHeader className="flex flex-row items-center justify-between gap-4 pb-4 flex-wrap">
           <CardTitle className="text-lg">Line Items</CardTitle>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => addLineItem()}
+              data-testid="button-add-line-item-header"
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              Line Item
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={addCategory}
+              data-testid="button-add-category"
+            >
+              <FolderPlus className="h-4 w-4 mr-1" />
+              New Category
+            </Button>
+            <Popover open={sizeSettingsOpen} onOpenChange={setSizeSettingsOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" data-testid="button-manage-sizes">
+                  <Settings2 className="h-4 w-4 mr-1" />
+                  Manage Sizes
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-64" align="end">
+                <div className="space-y-3">
+                  <h4 className="font-medium text-sm">Visible Size Columns</h4>
+                  <ScrollArea className="h-64">
+                    <div className="space-y-3">
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Infant</p>
+                        {INFANT_SIZES.map(size => (
+                          <label key={size} className="flex items-center gap-2 text-sm cursor-pointer">
+                            <Checkbox 
+                              checked={visibleSizes.has(size)}
+                              onCheckedChange={() => toggleSizeVisibility(size)}
+                            />
+                            {size}
+                          </label>
+                        ))}
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Toddler</p>
+                        {TODDLER_SIZES.map(size => (
+                          <label key={size} className="flex items-center gap-2 text-sm cursor-pointer">
+                            <Checkbox 
+                              checked={visibleSizes.has(size)}
+                              onCheckedChange={() => toggleSizeVisibility(size)}
+                            />
+                            {size}
+                          </label>
+                        ))}
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Youth</p>
+                        {YOUTH_SIZES.map(size => (
+                          <label key={size} className="flex items-center gap-2 text-sm cursor-pointer">
+                            <Checkbox 
+                              checked={visibleSizes.has(size)}
+                              onCheckedChange={() => toggleSizeVisibility(size)}
+                            />
+                            {size}
+                          </label>
+                        ))}
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Adult</p>
+                        {ADULT_SIZES.map(size => (
+                          <label key={size} className="flex items-center gap-2 text-sm cursor-pointer">
+                            <Checkbox 
+                              checked={visibleSizes.has(size)}
+                              onCheckedChange={() => toggleSizeVisibility(size)}
+                            />
+                            {size}
+                          </label>
+                        ))}
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Other</p>
+                        {OTHER_SIZES.map(size => (
+                          <label key={size} className="flex items-center gap-2 text-sm cursor-pointer">
+                            <Checkbox 
+                              checked={visibleSizes.has(size)}
+                              onCheckedChange={() => toggleSizeVisibility(size)}
+                            />
+                            {size}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  </ScrollArea>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          {lineItems.map((item, index) => (
-            <div key={item.id} className="border rounded-lg p-4 space-y-4 bg-muted/20">
+          {categories.map((category) => {
+            const categoryItems = getItemsForCategory(category.id);
+            const categoryQty = getCategoryTotalQuantity(category.id);
+            
+            return (
+              <div key={category.id} className="border rounded-lg overflow-hidden">
+                {/* Category Header */}
+                <div className="flex items-center justify-between gap-2 p-3 bg-muted/50 border-b">
+                  <div className="flex items-center gap-2 flex-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      onClick={() => toggleCategoryExpanded(category.id)}
+                      data-testid={`button-toggle-category-${category.id}`}
+                    >
+                      {category.isExpanded ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4" />
+                      )}
+                    </Button>
+                    <Input
+                      value={category.name}
+                      onChange={(e) => updateCategoryName(category.id, e.target.value)}
+                      className="h-8 font-medium bg-transparent border-0 focus-visible:ring-1 max-w-48"
+                      data-testid={`input-category-name-${category.id}`}
+                    />
+                    <Badge variant="secondary" className="ml-2">
+                      {categoryItems.length} item{categoryItems.length !== 1 ? 's' : ''} | {categoryQty} pcs
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => addLineItem(category.id)}
+                      data-testid={`button-add-item-${category.id}`}
+                    >
+                      <Plus className="h-3 w-3 mr-1" />
+                      Item
+                    </Button>
+                    {categories.length > 1 && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        onClick={() => removeCategory(category.id)}
+                        data-testid={`button-remove-category-${category.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                
+                {/* Category Items */}
+                {category.isExpanded && (
+                  <div className="p-4 space-y-4">
+                    {categoryItems.map((item) => (
+                      <div key={item.id} className="border rounded-lg p-4 space-y-4 bg-muted/20">
               {/* Product Selection Row */}
               <div className="grid grid-cols-12 gap-3 items-end">
                 <div className="col-span-4">
@@ -657,7 +916,7 @@ export default function CreateQuote() {
               <div className="space-y-2">
                 <Label className="text-xs text-muted-foreground">Size Quantities</Label>
                 <div className="flex flex-wrap gap-2">
-                  {STANDARD_SIZES.map(size => (
+                  {ALL_SIZES.filter(size => visibleSizes.has(size)).map((size: string) => (
                     <div key={size} className="flex flex-col items-center gap-1">
                       <span className="text-xs font-medium text-muted-foreground">{size}</span>
                       <Input
@@ -705,7 +964,8 @@ export default function CreateQuote() {
                 <div className="space-y-2 pl-4 border-l-2 border-primary/20">
                   {item.imprints.map((imprint) => {
                     const qty = getTotalQuantity(item);
-                    const impCost = getImprintCost(imprint, qty);
+                    const categoryQty = getCategoryTotalQuantity(item.categoryId);
+                    const impCost = getImprintCost(imprint, qty, categoryQty);
                     return (
                     <div key={imprint.id} className="flex flex-wrap items-center gap-2 p-2 bg-background rounded">
                       <Palette className="h-4 w-4 text-muted-foreground" />
@@ -818,13 +1078,13 @@ export default function CreateQuote() {
                   })}
                 </div>
               )}
-            </div>
-          ))}
-
-          <Button variant="outline" onClick={addLineItem} className="w-full" data-testid="button-add-line-item">
-            <Plus className="h-4 w-4 mr-2" />
-            Line Item
-          </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </CardContent>
       </Card>
 
