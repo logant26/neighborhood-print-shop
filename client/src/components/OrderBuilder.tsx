@@ -268,11 +268,17 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasOrderProgress]);
 
-  // Save abandoned cart when user has designs but hasn't completed order
+  // Save abandoned cart - capture email immediately when user moves past step 1
   const abandonedCartSaved = useRef(false);
+  const lastSavedStep = useRef(0);
+  
   useEffect(() => {
-    // Only save if user has contact info AND has uploaded designs but hasn't completed
-    if (customerName && customerEmail && designs.length > 0 && step < 7 && !abandonedCartSaved.current) {
+    // Save as soon as user has valid email and moves past step 1
+    const hasValidEmail = customerEmail && customerEmail.includes("@");
+    const shouldSave = hasValidEmail && step >= 2 && step < 7;
+    
+    // Only save if step has changed or it's first save
+    if (shouldSave && (!abandonedCartSaved.current || step > lastSavedStep.current)) {
       const saveAbandonedCart = async () => {
         try {
           const cartData = {
@@ -297,14 +303,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           
           await apiRequest('POST', '/api/abandoned-cart', { customerName, customerEmail, cartData });
           abandonedCartSaved.current = true;
-          console.log('[OrderBuilder] Abandoned cart saved');
+          lastSavedStep.current = step;
+          console.log('[OrderBuilder] Abandoned cart saved at step', step);
         } catch (error) {
           console.error('[OrderBuilder] Failed to save abandoned cart:', error);
         }
       };
       
-      // Debounce the save
-      const timeoutId = setTimeout(saveAbandonedCart, 2000);
+      // Save immediately when moving to step 2, debounce for later updates
+      const delay = step === 2 && !abandonedCartSaved.current ? 0 : 2000;
+      const timeoutId = setTimeout(saveAbandonedCart, delay);
       return () => clearTimeout(timeoutId);
     }
   }, [customerName, customerEmail, designs.length, step, selectedCategory, selectedProduct, selectedColor, printMethod, quantities]);
