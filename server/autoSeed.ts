@@ -400,6 +400,44 @@ export async function seedFromFixture(): Promise<{ success: boolean; productsAdd
   return { ...result, skipped: 0 };
 }
 
+// Sync brand names and descriptions from fixture to existing products
+// This runs even when catalog is complete, to apply corrections
+export async function syncProductBrandNames(): Promise<void> {
+  try {
+    console.log('[BrandSync] Syncing brand names from fixture...');
+    
+    const categories = await storage.getProductCategories();
+    const categoryMap = new Map(categories.map(c => [c.slug, c]));
+    
+    let updated = 0;
+    for (const item of curatedProductsFixture) {
+      const category = categoryMap.get(item.categorySlug);
+      if (!category) continue;
+      
+      // Find existing product by style name and category
+      const products = await storage.getSupplierProducts({
+        categoryId: category.id,
+        approvedForWholesale: true,
+        requireCategory: true,
+        limit: 300,
+      });
+      
+      const existing = products.find(p => p.styleName === item.styleName);
+      if (existing && existing.brandName !== item.brandName) {
+        await storage.updateSupplierProduct(existing.id.toString(), {
+          brandName: item.brandName,
+        });
+        console.log(`[BrandSync] Updated ${item.styleName}: ${existing.brandName} -> ${item.brandName}`);
+        updated++;
+      }
+    }
+    
+    console.log(`[BrandSync] Complete. Updated ${updated} products.`);
+  } catch (error: any) {
+    console.error('[BrandSync] Error:', error.message);
+  }
+}
+
 export async function autoSeedBlogPosts(): Promise<void> {
   try {
     const existing = await db.select({ count: sql<number>`count(*)` }).from(blogPosts);
