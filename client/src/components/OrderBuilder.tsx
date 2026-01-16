@@ -684,9 +684,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       availableSizes.forEach(size => {
         newQuantities[size] = quantities[size] || 0;
       });
-      // Only update if sizes actually changed
-      const currentSizes = Object.keys(quantities).sort().join(',');
-      const newSizes = availableSizes.sort().join(',');
+      // Only update if sizes actually changed (compare sorted copies to avoid mutating)
+      const currentSizes = Object.keys(quantities).slice().sort().join(',');
+      const newSizes = [...availableSizes].sort().join(',');
       if (currentSizes !== newSizes) {
         setQuantities(newQuantities);
       }
@@ -2239,7 +2239,10 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               Save & Login
             </Button>
             <AlertDialogAction 
-              onClick={() => setShowLeaveDialog(false)}
+              onClick={() => {
+                setShowLeaveDialog(false);
+                navigate('/');
+              }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-testid="button-leave-order"
             >
