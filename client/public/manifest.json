@@ -8,6 +8,10 @@
   "theme_color": "#1a1a1a",
   "orientation": "any",
   "scope": "/",
+  "id": "/admin",
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
   "icons": [
     {
       "src": "/icons/icon-72x72.png",
@@ -58,6 +62,36 @@
       "purpose": "maskable any"
     }
   ],
+  "shortcuts": [
+    {
+      "name": "New Quote",
+      "short_name": "Quote",
+      "description": "Create a new wholesale quote",
+      "url": "/admin/orders/create",
+      "icons": [{ "src": "/icons/icon-96x96.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Orders",
+      "short_name": "Orders",
+      "description": "View and manage orders",
+      "url": "/admin/orders",
+      "icons": [{ "src": "/icons/icon-96x96.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Calendar",
+      "short_name": "Calendar",
+      "description": "Production calendar",
+      "url": "/admin/calendar",
+      "icons": [{ "src": "/icons/icon-96x96.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Messages",
+      "short_name": "Messages",
+      "description": "Customer messages",
+      "url": "/admin/messages",
+      "icons": [{ "src": "/icons/icon-96x96.png", "sizes": "96x96" }]
+    }
+  ],
   "categories": ["business", "productivity"],
   "screenshots": [
     {
@@ -67,5 +101,7 @@
       "form_factor": "wide",
       "label": "Admin Dashboard"
     }
-  ]
+  ],
+  "handle_links": "preferred",
+  "prefer_related_applications": false
 }
