@@ -209,7 +209,7 @@ export const curatedProductsFixture: CuratedProductData[] = [
   { styleName: "6101", brandName: "LAT", basePrice: "4.16", imageUrl: "https://www.ssactivewear.com/Images/Color/46297_f_fm.jpg", supplierStyleId: "2565", categorySlug: "youth" },
   { styleName: "3001Y", brandName: "BELLA + CANVAS", basePrice: "4.01", imageUrl: "Images/Style/2209_fm.jpg", supplierStyleId: "2209", categorySlug: "youth" },
   { styleName: "3310", brandName: "Next Level", basePrice: "3.19", imageUrl: "Images/Style/3209_fm.jpg", supplierStyleId: "3209", categorySlug: "youth" },
-  { styleName: "2225", brandName: "Badger", basePrice: "6.14", imageUrl: "Images/Style/11835_fm.jpg", supplierStyleId: "11835", categorySlug: "youth" },
+  { styleName: "2225", brandName: "LAT", basePrice: "6.14", imageUrl: "Images/Style/11835_fm.jpg", supplierStyleId: "11835", categorySlug: "youth" },
   { styleName: "6201", brandName: "LAT", basePrice: "6.88", imageUrl: "https://www.ssactivewear.com/Images/Color/46470_f_fm.jpg", supplierStyleId: "3941", categorySlug: "youth" },
   { styleName: "TT11YL", brandName: "Team 365", basePrice: "5.66", imageUrl: "https://www.ssactivewear.com/Images/Color/122157_f_fm.jpg", supplierStyleId: "13869", categorySlug: "youth" },
   { styleName: "3312", brandName: "Next Level", basePrice: "3.79", imageUrl: "Images/Style/3888_fm.jpg", supplierStyleId: "3888", categorySlug: "youth" },
