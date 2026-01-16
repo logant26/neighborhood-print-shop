@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight, ImageIcon, Upload, X } from "lucide-react";
 import { 
   SCREEN_PRINT_FACILITY_COSTS, 
   EMBROIDERY_FACILITY_COSTS,
@@ -105,6 +105,8 @@ interface Imprint {
   artworkWidth: number;     // For DTF (inches)
   artworkHeight: number;    // For DTF (inches)
   description: string;
+  artworkUrl: string | null;  // Uploaded artwork preview URL
+  artworkFileName: string | null;  // Original file name
 }
 
 interface Fee {
@@ -357,7 +359,9 @@ export default function CreateQuote() {
           stitchCount: 7,  // Default 7k stitches
           artworkWidth: 10, // Default 10" width
           artworkHeight: 10, // Default 10" height
-          description: "" 
+          description: "",
+          artworkUrl: null,
+          artworkFileName: null
         }]
       };
     }));
@@ -382,6 +386,41 @@ export default function CreateQuote() {
         ...item,
         imprints: item.imprints.map(imp => 
           imp.id === imprintId ? { ...imp, [field]: value } : imp
+        )
+      };
+    }));
+  };
+
+  // Handle artwork upload for an imprint
+  const handleArtworkUpload = (lineItemId: string, imprintId: string, file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      setLineItems(lineItems.map(item => {
+        if (item.id !== lineItemId) return item;
+        return {
+          ...item,
+          imprints: item.imprints.map(imp => 
+            imp.id === imprintId 
+              ? { ...imp, artworkUrl: dataUrl, artworkFileName: file.name } 
+              : imp
+          )
+        };
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Remove artwork from imprint
+  const removeArtwork = (lineItemId: string, imprintId: string) => {
+    setLineItems(lineItems.map(item => {
+      if (item.id !== lineItemId) return item;
+      return {
+        ...item,
+        imprints: item.imprints.map(imp => 
+          imp.id === imprintId 
+            ? { ...imp, artworkUrl: null, artworkFileName: null } 
+            : imp
         )
       };
     }));
@@ -967,7 +1006,8 @@ export default function CreateQuote() {
                     const categoryQty = getCategoryTotalQuantity(item.categoryId);
                     const impCost = getImprintCost(imprint, qty, categoryQty);
                     return (
-                    <div key={imprint.id} className="flex flex-wrap items-center gap-2 p-2 bg-background rounded">
+                    <div key={imprint.id} className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2 p-2 bg-background rounded">
                       <Palette className="h-4 w-4 text-muted-foreground" />
                       {/* Location */}
                       <Select
@@ -1073,6 +1113,124 @@ export default function CreateQuote() {
                       >
                         <Trash2 className="h-3 w-3" />
                       </Button>
+                    </div>
+                    {/* Artwork Upload & Mockup Preview below imprint controls */}
+                    <div className="flex gap-4 items-start mt-2 p-3 bg-muted/30 rounded-lg">
+                      {/* Upload Section */}
+                      <div className="flex-shrink-0">
+                        {imprint.artworkUrl ? (
+                          (() => {
+                            const ext = imprint.artworkFileName?.split('.').pop()?.toLowerCase() || '';
+                            const isVector = ['ai', 'eps', 'pdf', 'svg'].includes(ext);
+                            const isImage = imprint.artworkUrl.startsWith('data:image/');
+                            return (
+                              <div className="relative">
+                                <div className="w-24 h-24 border rounded-lg overflow-hidden bg-white flex flex-col items-center justify-center">
+                                  {isImage && !isVector ? (
+                                    <img 
+                                      src={imprint.artworkUrl || undefined} 
+                                      alt="Artwork" 
+                                      className="max-w-full max-h-full object-contain"
+                                    />
+                                  ) : (
+                                    <>
+                                      <Badge className={`${ext === 'ai' ? 'bg-orange-500' : ext === 'eps' ? 'bg-purple-500' : ext === 'pdf' ? 'bg-red-500' : 'bg-green-500'}`}>
+                                        {ext.toUpperCase()}
+                                      </Badge>
+                                      <span className="text-xs text-muted-foreground mt-1">Vector File</span>
+                                    </>
+                                  )}
+                                </div>
+                                <Button
+                                  size="icon"
+                                  variant="destructive"
+                                  className="absolute -top-2 -right-2 h-5 w-5"
+                                  onClick={() => removeArtwork(item.id, imprint.id)}
+                                  data-testid={`button-remove-artwork-${imprint.id}`}
+                                >
+                                  <X className="h-3 w-3" />
+                                </Button>
+                                <p className="text-xs text-muted-foreground mt-1 max-w-24 truncate" title={imprint.artworkFileName || ''}>
+                                  {imprint.artworkFileName}
+                                </p>
+                              </div>
+                            );
+                          })()
+                        ) : (
+                          <label className="cursor-pointer">
+                            <div className="w-24 h-24 border-2 border-dashed rounded-lg flex flex-col items-center justify-center text-muted-foreground hover:border-primary hover:text-primary transition-colors">
+                              <Upload className="h-6 w-6 mb-1" />
+                              <span className="text-xs">Upload Art</span>
+                            </div>
+                            <input
+                              type="file"
+                              accept="image/*,.ai,.eps,.pdf,.svg"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) handleArtworkUpload(item.id, imprint.id, file);
+                              }}
+                              data-testid={`input-artwork-${imprint.id}`}
+                            />
+                          </label>
+                        )}
+                      </div>
+                      
+                      {/* Mockup Preview - shows product with artwork overlay */}
+                      {item.productId && (
+                        <div className="flex-1">
+                          <p className="text-xs text-muted-foreground mb-2">Mockup Preview</p>
+                          <div className="relative w-40 h-48 bg-gray-100 rounded-lg overflow-hidden border">
+                            {/* Product Image */}
+                            {(() => {
+                              const prod = products.find(p => p.id === item.productId);
+                              const imgUrl = prod?.imageUrl;
+                              if (!imgUrl) return null;
+                              // Ensure S&S URLs are fully qualified
+                              const fullUrl = imgUrl.startsWith('http') ? imgUrl : 
+                                (imgUrl.startsWith('Images/') || imgUrl.startsWith('/Images/') || imgUrl.startsWith('dw/')) 
+                                  ? `https://www.ssactivewear.com/${imgUrl.startsWith('/') ? imgUrl.slice(1) : imgUrl}`
+                                  : imgUrl;
+                              return (
+                                <img 
+                                  src={fullUrl}
+                                  alt={item.productName}
+                                  className="w-full h-full object-contain"
+                                />
+                              );
+                            })()}
+                            {/* Artwork Overlay - only for image files, not vector */}
+                            {imprint.artworkUrl && imprint.artworkUrl.startsWith('data:image/') && (
+                              <div 
+                                className="absolute flex items-center justify-center"
+                                style={{
+                                  top: imprint.location.includes('Chest') ? '25%' : 
+                                       imprint.location === 'Back' ? '30%' : '35%',
+                                  left: imprint.location === 'Left Chest' ? '55%' : 
+                                        imprint.location === 'Right Chest' ? '25%' : '50%',
+                                  transform: 'translate(-50%, -50%)',
+                                  width: imprint.location.includes('Chest') || imprint.location.includes('Sleeve') ? '25%' : '50%',
+                                }}
+                              >
+                                <img 
+                                  src={imprint.artworkUrl || undefined} 
+                                  alt="Design" 
+                                  className="max-w-full max-h-full object-contain"
+                                  style={{ opacity: 0.9 }}
+                                />
+                              </div>
+                            )}
+                            {/* Location indicator */}
+                            <Badge 
+                              variant="secondary" 
+                              className="absolute bottom-1 left-1 text-xs py-0 px-1"
+                            >
+                              {imprint.location}
+                            </Badge>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                     </div>
                     );
                   })}
