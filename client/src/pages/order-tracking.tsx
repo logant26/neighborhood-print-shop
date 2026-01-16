@@ -49,7 +49,9 @@ const progressSteps = [
 ];
 
 function OrderProgress({ currentStatus }: { currentStatus: string }) {
-  const currentIndex = progressSteps.findIndex(s => s.status === currentStatus);
+  const foundIndex = progressSteps.findIndex(s => s.status === currentStatus);
+  const isUnknownStatus = foundIndex === -1 && currentStatus !== "cancelled";
+  const currentIndex = isUnknownStatus ? 0 : foundIndex;
   
   if (currentStatus === "cancelled") {
     return (
@@ -63,21 +65,26 @@ function OrderProgress({ currentStatus }: { currentStatus: string }) {
   return (
     <div className="space-y-4">
       <h4 className="font-medium">Order Progress</h4>
-      <div className="relative">
-        <div className="flex justify-between">
-          {progressSteps.slice(0, 6).map((step, index) => {
+      <div className="overflow-x-auto pb-2">
+        <div className="flex min-w-[700px]">
+          {progressSteps.map((step, index) => {
             const isCompleted = index < currentIndex;
-            const isCurrent = progressSteps[currentIndex]?.status === step.status;
+            const isCurrent = index === currentIndex;
             const Icon = step.icon;
             
             return (
-              <div key={step.status} className="flex flex-col items-center flex-1">
-                <div className="relative flex items-center justify-center">
+              <div key={step.status} className="flex flex-col items-center flex-1 min-w-[70px]">
+                <div className="relative flex items-center justify-center w-full">
+                  {/* Connecting line */}
                   {index > 0 && (
-                    <div className={`absolute right-1/2 w-full h-0.5 -translate-x-1/2 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
+                    <div 
+                      className={`absolute right-1/2 w-full h-0.5 ${
+                        index <= currentIndex ? 'bg-primary' : 'bg-muted'
+                      }`} 
+                    />
                   )}
                   <div
-                    className={`relative z-10 flex items-center justify-center w-8 h-8 rounded-full border-2 ${
+                    className={`relative z-10 flex items-center justify-center w-9 h-9 rounded-full border-2 transition-colors ${
                       isCompleted
                         ? 'bg-primary border-primary text-primary-foreground'
                         : isCurrent
@@ -95,40 +102,6 @@ function OrderProgress({ currentStatus }: { currentStatus: string }) {
             );
           })}
         </div>
-        {currentIndex >= 6 && (
-          <div className="flex justify-between mt-4">
-            {progressSteps.slice(6).map((step, index) => {
-              const actualIndex = index + 6;
-              const isCompleted = actualIndex < currentIndex;
-              const isCurrent = progressSteps[currentIndex]?.status === step.status;
-              const Icon = step.icon;
-              
-              return (
-                <div key={step.status} className="flex flex-col items-center flex-1">
-                  <div className="relative flex items-center justify-center">
-                    {index > 0 && (
-                      <div className={`absolute right-1/2 w-full h-0.5 -translate-x-1/2 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
-                    )}
-                    <div
-                      className={`relative z-10 flex items-center justify-center w-8 h-8 rounded-full border-2 ${
-                        isCompleted
-                          ? 'bg-primary border-primary text-primary-foreground'
-                          : isCurrent
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-muted bg-background text-muted-foreground'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                    </div>
-                  </div>
-                  <span className={`text-xs mt-2 text-center ${isCurrent ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
-                    {step.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
   );
@@ -262,64 +235,143 @@ export default function OrderTracking() {
                 
                 <Separator />
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <h4 className="font-medium mb-3">Contact Information</h4>
-                    <div className="space-y-2 text-sm">
-                      <p><span className="text-muted-foreground">Name:</span> {order.contactName}</p>
-                      <p><span className="text-muted-foreground">Email:</span> {order.contactEmail}</p>
-                      {order.contactPhone && (
-                        <p><span className="text-muted-foreground">Phone:</span> {order.contactPhone}</p>
+                {(() => {
+                  // Try to parse notes as admin quote JSON
+                  let quoteData: { type?: string; items?: any[]; fees?: any[]; customerNotes?: string } | null = null;
+                  try {
+                    if (order.notes && order.notes.startsWith('{')) {
+                      quoteData = JSON.parse(order.notes);
+                    }
+                  } catch {}
+                  
+                  const isAdminQuote = quoteData?.type === 'admin_quote';
+                  
+                  return (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <h4 className="font-medium mb-3">Contact Information</h4>
+                          <div className="space-y-2 text-sm">
+                            <p><span className="text-muted-foreground">Name:</span> {order.contactName}</p>
+                            <p><span className="text-muted-foreground">Email:</span> {order.contactEmail}</p>
+                            {order.contactPhone && (
+                              <p><span className="text-muted-foreground">Phone:</span> {order.contactPhone}</p>
+                            )}
+                            {order.organizationName && (
+                              <p><span className="text-muted-foreground">Organization:</span> {order.organizationName}</p>
+                            )}
+                          </div>
+                        </div>
+                        <div>
+                          <h4 className="font-medium mb-3">Order Summary</h4>
+                          <div className="space-y-2 text-sm">
+                            <p><span className="text-muted-foreground">Total Items:</span> {order.quantity}</p>
+                            {!isAdminQuote && (
+                              <>
+                                <p><span className="text-muted-foreground">Product:</span> {order.garmentStyle}</p>
+                                <p><span className="text-muted-foreground">Color:</span> {order.garmentColor}</p>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Admin Quote Items Display */}
+                      {isAdminQuote && quoteData?.items && quoteData.items.length > 0 && (
+                        <>
+                          <Separator />
+                          <div>
+                            <h4 className="font-medium mb-3">Items</h4>
+                            <div className="space-y-3">
+                              {quoteData.items.map((item: any, idx: number) => (
+                                <div key={idx} className="bg-muted/50 rounded-lg p-3">
+                                  <div className="flex justify-between items-start mb-2">
+                                    <div>
+                                      <p className="font-medium">{item.productName || item.description}</p>
+                                      {item.color && <p className="text-sm text-muted-foreground">{item.color}</p>}
+                                    </div>
+                                    <p className="font-medium">${Number(item.total || 0).toFixed(2)}</p>
+                                  </div>
+                                  {item.sizeQuantities && (
+                                    <div className="flex flex-wrap gap-2 text-xs">
+                                      {Object.entries(item.sizeQuantities).filter(([_, qty]) => Number(qty) > 0).map(([size, qty]) => (
+                                        <Badge key={size} variant="secondary" className="text-xs">
+                                          {size}: {String(qty)}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {item.imprints && item.imprints.length > 0 && (
+                                    <div className="mt-2 text-xs text-muted-foreground">
+                                      {item.imprints.map((imp: any, i: number) => (
+                                        <span key={i}>{i > 0 ? ', ' : ''}{imp.location} ({imp.method})</span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </>
                       )}
-                      {order.organizationName && (
-                        <p><span className="text-muted-foreground">Organization:</span> {order.organizationName}</p>
+
+                      <Separator />
+
+                      <div>
+                        <h4 className="font-medium mb-3">Pricing</h4>
+                        <div className="bg-muted/50 rounded-lg p-4">
+                          {isAdminQuote ? (
+                            <>
+                              <div className="flex justify-between font-semibold text-lg">
+                                <p>Total</p>
+                                <p data-testid="text-total-price">${parseFloat(order.totalPrice).toFixed(2)}</p>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="grid grid-cols-2 gap-2 text-sm">
+                                <p className="text-muted-foreground">Garment Cost:</p>
+                                <p className="text-right">${parseFloat(order.garmentCost).toFixed(2)}</p>
+                                <p className="text-muted-foreground">Labor Cost:</p>
+                                <p className="text-right">${parseFloat(order.laborCost).toFixed(2)}</p>
+                                <p className="text-muted-foreground">Subtotal:</p>
+                                <p className="text-right">${parseFloat(order.subtotal).toFixed(2)}</p>
+                              </div>
+                              <Separator className="my-3" />
+                              <div className="flex justify-between font-semibold">
+                                <p>Total</p>
+                                <p data-testid="text-total-price">${parseFloat(order.totalPrice).toFixed(2)}</p>
+                              </div>
+                              <p className="text-sm text-muted-foreground text-right">
+                                ${parseFloat(order.pricePerItem).toFixed(2)} per item
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Show customer notes for admin quotes, or raw notes for regular orders */}
+                      {isAdminQuote && quoteData?.customerNotes && (
+                        <>
+                          <Separator />
+                          <div>
+                            <h4 className="font-medium mb-2">Notes</h4>
+                            <p className="text-sm text-muted-foreground">{quoteData.customerNotes}</p>
+                          </div>
+                        </>
                       )}
-                    </div>
-                  </div>
-                  <div>
-                    <h4 className="font-medium mb-3">Order Details</h4>
-                    <div className="space-y-2 text-sm">
-                      <p><span className="text-muted-foreground">Product:</span> {order.garmentStyle}</p>
-                      <p><span className="text-muted-foreground">Color:</span> {order.garmentColor}</p>
-                      <p><span className="text-muted-foreground">Quantity:</span> {order.quantity} items</p>
-                      <p><span className="text-muted-foreground">Print Colors:</span> {order.totalPrintColors}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <Separator />
-
-                <div>
-                  <h4 className="font-medium mb-3">Pricing</h4>
-                  <div className="bg-muted/50 rounded-lg p-4">
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <p className="text-muted-foreground">Garment Cost:</p>
-                      <p className="text-right">${parseFloat(order.garmentCost).toFixed(2)}</p>
-                      <p className="text-muted-foreground">Labor Cost:</p>
-                      <p className="text-right">${parseFloat(order.laborCost).toFixed(2)}</p>
-                      <p className="text-muted-foreground">Subtotal:</p>
-                      <p className="text-right">${parseFloat(order.subtotal).toFixed(2)}</p>
-                    </div>
-                    <Separator className="my-3" />
-                    <div className="flex justify-between font-semibold">
-                      <p>Total</p>
-                      <p data-testid="text-total-price">${parseFloat(order.totalPrice).toFixed(2)}</p>
-                    </div>
-                    <p className="text-sm text-muted-foreground text-right">
-                      ${parseFloat(order.pricePerItem).toFixed(2)} per item
-                    </p>
-                  </div>
-                </div>
-
-                {order.notes && (
-                  <>
-                    <Separator />
-                    <div>
-                      <h4 className="font-medium mb-2">Notes</h4>
-                      <p className="text-sm text-muted-foreground">{order.notes}</p>
-                    </div>
-                  </>
-                )}
+                      {!isAdminQuote && order.notes && (
+                        <>
+                          <Separator />
+                          <div>
+                            <h4 className="font-medium mb-2">Notes</h4>
+                            <p className="text-sm text-muted-foreground">{order.notes}</p>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
               </CardContent>
             </Card>
 
