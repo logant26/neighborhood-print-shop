@@ -146,7 +146,7 @@ export default function OrderTracking() {
     queryKey: ["/api/wholesale/orders/lookup", orderNumber],
     queryFn: async () => {
       if (!orderNumber) return { success: false, order: null as unknown as WholesaleOrder };
-      const res = await fetch(`/api/wholesale/orders/lookup?orderNumber=${encodeURIComponent(orderNumber)}`);
+      const res = await fetch(`/api/wholesale/orders/lookup/${encodeURIComponent(orderNumber)}`);
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error("Order not found");
