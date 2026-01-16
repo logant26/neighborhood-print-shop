@@ -400,34 +400,50 @@ export async function seedFromFixture(): Promise<{ success: boolean; productsAdd
   return { ...result, skipped: 0 };
 }
 
-// Sync brand names and descriptions from fixture to existing products
+// Sync brand names, descriptions, and categories from fixture to existing products
 // This runs even when catalog is complete, to apply corrections
 export async function syncProductBrandNames(): Promise<void> {
   try {
-    console.log('[BrandSync] Syncing brand names from fixture...');
+    console.log('[BrandSync] Syncing product data from fixture...');
     
     const categories = await storage.getProductCategories();
     const categoryMap = new Map(categories.map(c => [c.slug, c]));
     
+    // Get all products to search across categories
+    const allProducts = await storage.getSupplierProducts({
+      approvedForWholesale: true,
+      requireCategory: true,
+      limit: 500,
+    });
+    
     let updated = 0;
     for (const item of curatedProductsFixture) {
-      const category = categoryMap.get(item.categorySlug);
-      if (!category) continue;
+      const targetCategory = categoryMap.get(item.categorySlug);
+      if (!targetCategory) continue;
       
-      // Find existing product by style name and category
-      const products = await storage.getSupplierProducts({
-        categoryId: category.id,
-        approvedForWholesale: true,
-        requireCategory: true,
-        limit: 300,
-      });
+      // Find existing product by style name (across all categories)
+      const existing = allProducts.find(p => p.styleName === item.styleName);
+      if (!existing) continue;
       
-      const existing = products.find(p => p.styleName === item.styleName);
-      if (existing && existing.brandName !== item.brandName) {
-        await storage.updateSupplierProduct(existing.id.toString(), {
-          brandName: item.brandName,
-        });
-        console.log(`[BrandSync] Updated ${item.styleName}: ${existing.brandName} -> ${item.brandName}`);
+      const needsBrandUpdate = existing.brandName !== item.brandName;
+      const needsCategoryUpdate = existing.categoryId !== targetCategory.id;
+      
+      if (needsBrandUpdate || needsCategoryUpdate) {
+        const updates: any = {};
+        if (needsBrandUpdate) updates.brandName = item.brandName;
+        if (needsCategoryUpdate) {
+          updates.categoryId = targetCategory.id;
+          updates.manualCategoryId = targetCategory.id;
+        }
+        
+        await storage.updateSupplierProduct(existing.id.toString(), updates);
+        
+        if (needsBrandUpdate) {
+          console.log(`[BrandSync] Updated ${item.styleName} brand: ${existing.brandName} -> ${item.brandName}`);
+        }
+        if (needsCategoryUpdate) {
+          console.log(`[BrandSync] Updated ${item.styleName} category -> ${item.categorySlug}`);
+        }
         updated++;
       }
     }
