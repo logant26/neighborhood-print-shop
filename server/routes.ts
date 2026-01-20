@@ -482,6 +482,66 @@ export async function registerRoutes(
     }
   });
 
+  // Debug endpoint to inspect raw S&S API pricing data
+  app.get("/api/ss-activewear/debug/:styleId", async (req, res) => {
+    try {
+      const { styleId } = req.params;
+      const accountNumber = process.env.SS_ACTIVEWEAR_ACCOUNT_NUMBER;
+      const apiKey = process.env.SS_ACTIVEWEAR_API_KEY;
+      
+      if (!accountNumber || !apiKey) {
+        return res.status(500).json({ success: false, error: "S&S Activewear credentials not configured" });
+      }
+
+      const auth = Buffer.from(`${accountNumber}:${apiKey}`).toString('base64');
+      
+      const response = await fetch(`${SS_ACTIVEWEAR_BASE_URL}/products/?styleID=${styleId}`, {
+        headers: {
+          'Authorization': `Basic ${auth}`,
+          'Accept': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        return res.status(response.status).json({ success: false, error: errorText });
+      }
+
+      const data = await response.json();
+      
+      // Extract just the first few products with all pricing fields
+      const pricingSamples = (Array.isArray(data) ? data.slice(0, 5) : []).map((p: any) => ({
+        sku: p.sku,
+        styleName: p.styleName,
+        colorName: p.colorName,
+        sizeName: p.sizeName,
+        // All price fields from S&S API
+        piecePrice: p.piecePrice,
+        dozenPrice: p.dozenPrice,
+        casePrice: p.casePrice,
+        salePrice: p.salePrice,
+        customerPrice: p.customerPrice,
+        customerPiecePrice: p.customerPiecePrice,
+        customerDozenPrice: p.customerDozenPrice,
+        customerCasePrice: p.customerCasePrice,
+        priceText: p.priceText,
+        // Additional metadata
+        caseQty: p.caseQty,
+        dozenQty: p.dozenQty,
+      }));
+
+      res.json({ 
+        success: true, 
+        totalProducts: Array.isArray(data) ? data.length : 0,
+        pricingSamples,
+        rawFirstProduct: Array.isArray(data) && data.length > 0 ? data[0] : null
+      });
+    } catch (error: any) {
+      console.error("S&S debug error:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   app.get("/api/ss-activewear/products/:styleId", async (req, res) => {
     try {
       const { styleId } = req.params;
