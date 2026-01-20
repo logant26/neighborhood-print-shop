@@ -445,7 +445,7 @@ export default function AdminDashboard() {
           <p className="text-sm text-muted-foreground">Welcome back! Here's what's happening.</p>
         </div>
         <div className="flex gap-2">
-          <Link href="/admin/orders/create">
+          <Link href="/admin/create-quote">
             <Button data-testid="button-new-quote">
               <Plus className="h-4 w-4 mr-2" />
               New Quote
@@ -460,7 +460,7 @@ export default function AdminDashboard() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-            <QuickActionTile icon={Plus} label="New Quote" href="/admin/orders/create" isPrimary />
+            <QuickActionTile icon={Plus} label="New Quote" href="/admin/create-quote" isPrimary />
             <QuickActionTile icon={Package} label="Orders" href="/admin/orders" />
             <QuickActionTile icon={Calendar} label="Calendar" href="/admin/calendar" />
             <QuickActionTile icon={ShoppingCart} label="Catalog" href="/admin/catalog" />

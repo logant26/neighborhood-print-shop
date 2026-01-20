@@ -69,6 +69,11 @@ interface SSProductData {
   colorFrontImage?: string;
 }
 
+interface ColorData {
+  colorName: string;
+  colorFrontImage?: string;
+}
+
 interface ProductVariant {
   id: string;
   colorName: string;
@@ -88,6 +93,7 @@ interface LineItem {
   productName: string;
   color: string;
   availableColors: string[];
+  colorData: ColorData[];
   description: string;
   sizeQuantities: SizeQuantities;
   unitPrice: number;
@@ -162,6 +168,7 @@ export default function CreateQuote() {
       productName: "",
       color: "",
       availableColors: [],
+      colorData: [],
       description: "",
       sizeQuantities: {},
       unitPrice: 0,
@@ -211,6 +218,7 @@ export default function CreateQuote() {
       productName: "",
       color: "",
       availableColors: [],
+      colorData: [],
       description: "",
       sizeQuantities: {},
       unitPrice: 0,
@@ -248,6 +256,7 @@ export default function CreateQuote() {
       productName: "",
       color: "",
       availableColors: [],
+      colorData: [],
       description: "",
       sizeQuantities: {},
       unitPrice: 0,
@@ -298,6 +307,7 @@ export default function CreateQuote() {
             unitPrice: price,
             description: `${product.brandName} ${product.styleName}`,
             availableColors: [], // Will be populated below
+            colorData: [], // Will be populated below
           } 
         : item
     ));
@@ -310,11 +320,22 @@ export default function CreateQuote() {
         const response = await fetch(`/api/ss-activewear/products/${product.supplierStyleId}`);
         const data = await response.json();
         if (data.success && data.products) {
-          // Extract unique colors
-          const uniqueColors = Array.from(new Set(data.products.map((p: SSProductData) => p.colorName))) as string[];
+          // Extract unique colors with their front images
+          const colorMap = new Map<string, ColorData>();
+          data.products.forEach((p: SSProductData) => {
+            if (!colorMap.has(p.colorName)) {
+              colorMap.set(p.colorName, {
+                colorName: p.colorName,
+                colorFrontImage: p.colorFrontImage
+              });
+            }
+          });
+          const uniqueColors = Array.from(colorMap.keys());
+          const colorDataArray = Array.from(colorMap.values());
+          
           setLineItems(prev => prev.map(item => 
             item.id === lineItemId 
-              ? { ...item, availableColors: uniqueColors as string[] }
+              ? { ...item, availableColors: uniqueColors, colorData: colorDataArray }
               : item
           ));
         }
@@ -1181,10 +1202,18 @@ export default function CreateQuote() {
                         <div className="flex-1">
                           <p className="text-xs text-muted-foreground mb-2">Mockup Preview</p>
                           <div className="relative w-40 h-48 bg-gray-100 rounded-lg overflow-hidden border">
-                            {/* Product Image */}
+                            {/* Product Image - use selected color's image if available */}
                             {(() => {
-                              const prod = products.find(p => p.id === item.productId);
-                              const imgUrl = prod?.imageUrl;
+                              // Find the color-specific image from colorData
+                              const selectedColorData = item.colorData.find(c => c.colorName === item.color);
+                              let imgUrl = selectedColorData?.colorFrontImage;
+                              
+                              // Fallback to default product image
+                              if (!imgUrl) {
+                                const prod = products.find(p => p.id === item.productId);
+                                imgUrl = prod?.imageUrl;
+                              }
+                              
                               if (!imgUrl) return null;
                               // Ensure S&S URLs are fully qualified
                               const fullUrl = imgUrl.startsWith('http') ? imgUrl : 
@@ -1199,7 +1228,7 @@ export default function CreateQuote() {
                                 />
                               );
                             })()}
-                            {/* Artwork Overlay - only for image files, not vector */}
+                            {/* Artwork Overlay - show for image files */}
                             {imprint.artworkUrl && imprint.artworkUrl.startsWith('data:image/') && (
                               <div 
                                 className="absolute flex items-center justify-center"
@@ -1218,6 +1247,14 @@ export default function CreateQuote() {
                                   className="max-w-full max-h-full object-contain"
                                   style={{ opacity: 0.9 }}
                                 />
+                              </div>
+                            )}
+                            {/* Show indicator for vector files since they can't be overlaid */}
+                            {imprint.artworkUrl && !imprint.artworkUrl.startsWith('data:image/') && (
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <div className="bg-white/80 rounded px-2 py-1 text-xs text-center">
+                                  Vector artwork uploaded
+                                </div>
                               </div>
                             )}
                             {/* Location indicator */}
