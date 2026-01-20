@@ -596,14 +596,17 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     return prices.length > 0 ? Math.min(...prices) : 0;
   }, [ssProducts]);
   
-  // Get the effective base price - priority: stored basePrice (user's actual S&S pricing) > variants > API
+  // Get the effective base price - priority: manual override > stored basePrice > variants > API
+  // Use productDetail when available as it contains manualBasePrice from individual product fetch
   const getEffectiveBasePrice = (product: typeof selectedProduct) => {
     if (!product) return 0;
+    // Use productDetail for pricing as it has manualBasePrice from individual product API
+    const detailedProduct = productDetail?.product;
     // Priority 1: Manual price override (admin-set when S&S pricing is incorrect)
-    const manualPrice = parseFloat((product as any).manualBasePrice || "0");
+    const manualPrice = parseFloat(detailedProduct?.manualBasePrice || (product as any).manualBasePrice || "0");
     if (manualPrice > 0) return manualPrice;
     // Priority 2: Stored base price (from S&S API)
-    const base = parseFloat(product.basePrice || "0");
+    const base = parseFloat(detailedProduct?.basePrice || product.basePrice || "0");
     if (base > 0) return base;
     // Priority 3: Stored variant prices
     if (minVariantPrice > 0) return minVariantPrice;
