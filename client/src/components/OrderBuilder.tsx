@@ -1400,10 +1400,16 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                     <div className="border-t pt-3">
                       <div className="text-xs font-medium text-muted-foreground uppercase mb-2">Product Details</div>
                       {(productDetail?.product?.description || selectedProduct.description) ? (
-                        <div 
-                          className="text-sm text-muted-foreground prose prose-sm max-w-none [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-sm"
-                          dangerouslySetInnerHTML={{ __html: productDetail?.product?.description || selectedProduct.description || '' }}
-                        />
+                        <ul className="text-sm text-muted-foreground list-disc pl-4 space-y-1">
+                          {(productDetail?.product?.description || selectedProduct.description || '')
+                            .split('\n')
+                            .map(line => line.trim())
+                            .filter(line => line.length > 0)
+                            .map((line, index) => (
+                              <li key={index}>{line}</li>
+                            ))
+                          }
+                        </ul>
                       ) : (
                         <div className="text-sm text-muted-foreground">
                           <p>{selectedProduct.brandName} {selectedProduct.styleName} in {selectedColor}.</p>

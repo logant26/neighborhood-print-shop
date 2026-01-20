@@ -335,7 +335,16 @@ export default function Shop({ onAddToCart }: ShopProps) {
                   {selectedProduct.description && (
                     <div>
                       <h4 className="font-medium mb-1">Description</h4>
-                      <p className="text-sm text-muted-foreground">{selectedProduct.description}</p>
+                      <ul className="text-sm text-muted-foreground list-disc pl-4 space-y-1">
+                        {selectedProduct.description
+                          .split('\n')
+                          .map((line: string) => line.trim())
+                          .filter((line: string) => line.length > 0)
+                          .map((line: string, index: number) => (
+                            <li key={index}>{line}</li>
+                          ))
+                        }
+                      </ul>
                     </div>
                   )}
 
