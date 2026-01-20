@@ -6,7 +6,7 @@ import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
-import { autoSeedCuratedProducts, autoSeedRetailProducts, autoSeedBlogPosts, syncProductBrandNames } from "./autoSeed";
+import { autoSeedCuratedProducts, autoSeedRetailProducts, autoSeedBlogPosts, syncProductBrandNames, syncProductDescriptions } from "./autoSeed";
 
 const app = express();
 const httpServer = createServer(app);
@@ -186,6 +186,10 @@ app.use((req, res, next) => {
           console.log('[Startup] Product catalog and blog ready.');
           // Sync brand names from fixture to apply any corrections
           return syncProductBrandNames();
+        })
+        .then(() => {
+          // Sync product descriptions from S&S API for products missing descriptions
+          return syncProductDescriptions();
         })
         .catch(err => console.error('[Startup] Failed to seed:', err));
       

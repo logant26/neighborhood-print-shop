@@ -454,6 +454,41 @@ export async function syncProductBrandNames(): Promise<void> {
   }
 }
 
+// Sync product descriptions from S&S API for products that are missing descriptions
+export async function syncProductDescriptions(): Promise<void> {
+  try {
+    console.log('[DescSync] Checking for products missing descriptions...');
+    
+    // Get all approved products
+    const allProducts = await storage.getSupplierProducts({
+      approvedForWholesale: true,
+      requireCategory: true,
+      limit: 500,
+    });
+    
+    // Check how many are missing descriptions
+    const missingDescriptions = allProducts.filter(p => !p.description || p.description.trim() === '');
+    
+    if (missingDescriptions.length === 0) {
+      console.log('[DescSync] All products have descriptions. Skipping sync.');
+      return;
+    }
+    
+    console.log(`[DescSync] Found ${missingDescriptions.length} products missing descriptions. Fetching from S&S API...`);
+    
+    // Import and call the S&S description updater
+    const { updateProductDescriptions } = await import("./ssActivewear");
+    const result = await updateProductDescriptions();
+    
+    console.log(`[DescSync] Complete. Updated ${result.updated} products with descriptions.`);
+    if (result.errors.length > 0) {
+      console.warn(`[DescSync] Encountered ${result.errors.length} errors during sync.`);
+    }
+  } catch (error: any) {
+    console.error('[DescSync] Error syncing descriptions:', error.message);
+  }
+}
+
 export async function autoSeedBlogPosts(): Promise<void> {
   try {
     const existing = await db.select({ count: sql<number>`count(*)` }).from(blogPosts);

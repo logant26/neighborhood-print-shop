@@ -1399,10 +1399,10 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                     </div>
                     <div className="border-t pt-3">
                       <div className="text-xs font-medium text-muted-foreground uppercase mb-2">Product Details</div>
-                      {selectedProduct.description ? (
+                      {(productDetail?.product?.description || selectedProduct.description) ? (
                         <div 
                           className="text-sm text-muted-foreground prose prose-sm max-w-none [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_li]:text-sm"
-                          dangerouslySetInnerHTML={{ __html: selectedProduct.description }}
+                          dangerouslySetInnerHTML={{ __html: productDetail?.product?.description || selectedProduct.description || '' }}
                         />
                       ) : (
                         <div className="text-sm text-muted-foreground">

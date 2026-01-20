@@ -74,6 +74,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### January 20, 2026
+- Fixed product descriptions not showing in OrderBuilder:
+  - ProductDetail API was returning description correctly but OrderBuilder was using selectedProduct (from list) instead of productDetail.product
+  - Updated description display to use productDetail?.product?.description with fallback to selectedProduct.description
+  - Added syncProductDescriptions() to startup sequence to auto-sync missing descriptions from S&S API
+- Technical note: Product list query includes descriptions, but productDetail query has the freshest data
+
 ### January 15, 2026
 - Added Progressive Web App (PWA) support:
   - manifest.json with app icons (72-512px) for installability
