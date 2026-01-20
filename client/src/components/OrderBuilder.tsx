@@ -582,38 +582,22 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     prevColorOptionsLength.current = colorOptions.length;
   }, [selectedProduct, colorOptions.length]);
   
-  // Calculate minimum variant price as fallback when basePrice is missing
-  const minVariantPrice = variants.length > 0 
-    ? Math.min(...variants.map(v => parseFloat(v.price || "0")))
-    : 0;
-  
-  // Get the live S&S API minimum price (most accurate, updated in real-time)
-  const liveSSPrice = useMemo(() => {
-    if (!ssProducts || ssProducts.length === 0) return 0;
-    const prices = ssProducts
-      .map(p => p.piecePrice || 0)
-      .filter(p => p > 0);
-    return prices.length > 0 ? Math.min(...prices) : 0;
-  }, [ssProducts]);
-  
-  // Get the effective base price - priority: manual override > stored basePrice > variants > API
-  // Use productDetail when available as it contains manualBasePrice from individual product fetch
-  const getEffectiveBasePrice = (product: typeof selectedProduct) => {
-    if (!product) return 0;
-    // Use productDetail for pricing as it has manualBasePrice from individual product API
-    const detailedProduct = productDetail?.product;
-    // Priority 1: Manual price override (admin-set when S&S pricing is incorrect)
-    const manualPrice = parseFloat(detailedProduct?.manualBasePrice || (product as any).manualBasePrice || "0");
+  // Get effective base price - simple: manualBasePrice first, then basePrice from database
+  const effectiveBasePrice = useMemo(() => {
+    if (!selectedProduct) return 0;
+    // Priority 1: Manual price override (admin-set)
+    const manualPrice = parseFloat(selectedProduct.manualBasePrice || "0");
     if (manualPrice > 0) return manualPrice;
-    // Priority 2: Stored base price (from S&S API)
-    const base = parseFloat(detailedProduct?.basePrice || product.basePrice || "0");
-    if (base > 0) return base;
-    // Priority 3: Stored variant prices
-    if (minVariantPrice > 0) return minVariantPrice;
-    // Priority 4: Live S&S API price (fallback)
-    if (liveSSPrice > 0) return liveSSPrice;
+    // Priority 2: Stored base price from database
+    const basePrice = parseFloat(selectedProduct.basePrice || "0");
+    if (basePrice > 0) return basePrice;
+    // Priority 3: Get price from S&S API live data
+    if (ssProducts && ssProducts.length > 0) {
+      const prices = ssProducts.map(p => p.piecePrice || 0).filter(p => p > 0);
+      if (prices.length > 0) return Math.min(...prices);
+    }
     return 0;
-  };
+  }, [selectedProduct, ssProducts]);
   
   // Get size-level inventory for selected color
   const sizeInventory = variants
@@ -826,8 +810,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   };
 
   const totalQuantity = Object.values(quantities).reduce((a, b) => a + b, 0);
-  // garmentCost includes 30% profit margin - use effective base price (from product or min variant)
-  const effectiveBasePrice = getEffectiveBasePrice(selectedProduct);
+  // garmentCost includes 30% profit margin
   const garmentCost = effectiveBasePrice * 1.30;
 
   // Auto-select cheapest print method based on actual cost comparison
