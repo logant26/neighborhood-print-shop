@@ -55,6 +55,9 @@ export default function AdminCatalog() {
   const [showPriceEditDialog, setShowPriceEditDialog] = useState(false);
   const [editingProduct, setEditingProduct] = useState<SupplierProduct | null>(null);
   const [manualPrice, setManualPrice] = useState("");
+  const [showEditCategoryDialog, setShowEditCategoryDialog] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<ProductCategory | null>(null);
+  const [editCategoryName, setEditCategoryName] = useState("");
 
   // Debounce search input
   useEffect(() => {
@@ -178,6 +181,23 @@ export default function AdminCatalog() {
     },
     onError: (error: Error) => {
       toast({ title: "Delete failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: async ({ id, updates }: { id: string; updates: { name?: string; slug?: string } }) => {
+      const response = await apiRequest("PATCH", `/api/admin/catalog/categories/${id}`, updates);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/catalog/categories"] });
+      toast({ title: "Category updated" });
+      setShowEditCategoryDialog(false);
+      setEditingCategory(null);
+      setEditCategoryName("");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Update failed", description: error.message, variant: "destructive" });
     },
   });
 
@@ -319,14 +339,26 @@ export default function AdminCatalog() {
                           <Badge variant="outline" className="text-xs">
                             {product.styleNumber}
                           </Badge>
-                          {(() => {
-                            const cat = categories.find(c => c.id === product.categoryId);
-                            return cat ? (
-                              <Badge variant="secondary" className="text-xs">
-                                {cat.name}
-                              </Badge>
-                            ) : null;
-                          })()}
+                          <Select
+                            value={(product as any).manualCategoryId || product.categoryId || ""}
+                            onValueChange={(value) => {
+                              updateProductMutation.mutate({
+                                id: product.id,
+                                updates: { manualCategoryId: value }
+                              });
+                            }}
+                          >
+                            <SelectTrigger className="h-7 w-auto min-w-28 text-xs" data-testid={`select-category-${product.id}`}>
+                              <SelectValue placeholder="Category" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {categories.map((cat) => (
+                                <SelectItem key={cat.id} value={cat.id}>
+                                  {cat.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
                         <p className="text-sm text-muted-foreground">{product.brandName}</p>
                         {((product as any).manualBasePrice || product.basePrice) && (
@@ -422,6 +454,19 @@ export default function AdminCatalog() {
                           )}
                         </div>
                       </div>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingCategory(category);
+                          setEditCategoryName(category.name);
+                          setShowEditCategoryDialog(true);
+                        }}
+                        title="Edit category name"
+                        data-testid={`button-edit-category-${category.id}`}
+                      >
+                        <Edit2 className="h-4 w-4" />
+                      </Button>
                       <Button
                         size="icon"
                         variant="ghost"
@@ -704,6 +749,58 @@ export default function AdminCatalog() {
               data-testid="button-save-manual-price"
             >
               {updateProductMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Category Dialog */}
+      <Dialog open={showEditCategoryDialog} onOpenChange={setShowEditCategoryDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Category</DialogTitle>
+            <DialogDescription>Rename this category</DialogDescription>
+          </DialogHeader>
+          {editingCategory && (
+            <div className="space-y-4">
+              <div>
+                <Label>Category Name</Label>
+                <Input
+                  value={editCategoryName}
+                  onChange={(e) => setEditCategoryName(e.target.value)}
+                  placeholder="Category name"
+                  data-testid="input-edit-category-name"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowEditCategoryDialog(false);
+                setEditingCategory(null);
+                setEditCategoryName("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (editingCategory && editCategoryName) {
+                  updateCategoryMutation.mutate({
+                    id: editingCategory.id,
+                    updates: { 
+                      name: editCategoryName,
+                      slug: editCategoryName.toLowerCase().replace(/\s+/g, "-")
+                    }
+                  });
+                }
+              }}
+              disabled={updateCategoryMutation.isPending || !editCategoryName}
+              data-testid="button-save-category"
+            >
+              {updateCategoryMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -560,7 +560,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteProductCategory(id: string): Promise<boolean> {
-    const productsInCategory = await db.select().from(supplierProducts).where(eq(supplierProducts.categoryId, id)).limit(1);
+    // Check both categoryId and manualCategoryId
+    const productsInCategory = await db.select().from(supplierProducts)
+      .where(sql`COALESCE(${supplierProducts.manualCategoryId}, ${supplierProducts.categoryId}) = ${id}`)
+      .limit(1);
     if (productsInCategory.length > 0) {
       throw new Error("Cannot delete category with products. Remove or reassign products first.");
     }
@@ -572,7 +575,8 @@ export class DatabaseStorage implements IStorage {
     const conditions = [];
     
     if (options?.categoryId) {
-      conditions.push(eq(supplierProducts.categoryId, options.categoryId));
+      // Use manualCategoryId if set, otherwise fall back to categoryId
+      conditions.push(sql`COALESCE(${supplierProducts.manualCategoryId}, ${supplierProducts.categoryId}) = ${options.categoryId}`);
     }
     if (options?.supplierId) {
       conditions.push(eq(supplierProducts.supplierId, options.supplierId));
