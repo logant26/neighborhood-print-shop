@@ -57,6 +57,23 @@ function generateOrderNumber(): string {
   return `${prefix}-${timestamp}-${random}`;
 }
 
+// Get NC sales tax rate from pricing config (default 7.25% if not configured)
+async function getSalesTaxRate(orderType: 'wholesale' | 'retail' = 'wholesale'): Promise<number> {
+  try {
+    const taxRateConfig = await storage.getPricingConfig('nc_sales_tax_rate');
+    const applyTaxConfig = await storage.getPricingConfig(orderType === 'wholesale' ? 'apply_tax_to_wholesale' : 'apply_tax_to_retail');
+    
+    // Check if tax should be applied to this order type
+    const applyTax = applyTaxConfig ? Number(applyTaxConfig.value) === 1 : true;
+    if (!applyTax) return 0;
+    
+    return taxRateConfig ? Number(taxRateConfig.value) : 0.0725;
+  } catch (error) {
+    console.error('[Tax] Error getting tax rate:', error);
+    return 0.0725; // Default NC sales tax rate
+  }
+}
+
 const SS_ACTIVEWEAR_BASE_URL = "https://api.ssactivewear.com/V2";
 const SS_IMAGE_BASE_URL = "https://www.ssactivewear.com/";
 
@@ -250,21 +267,44 @@ export async function registerRoutes(
       }
 
       const stripe = await getUncachableStripeClient();
-      const totalAmountCents = Math.round(quote.totalPrice * 100);
       
-      const session = await stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
-        line_items: [{
+      // Calculate sales tax (applied to order total including markup)
+      const taxRate = await getSalesTaxRate('wholesale');
+      const taxAmount = quote.totalPrice * taxRate;
+      
+      const orderAmountCents = Math.round(quote.totalPrice * 100);
+      const taxAmountCents = Math.round(taxAmount * 100);
+      
+      const lineItems: any[] = [{
+        price_data: {
+          currency: 'usd',
+          product_data: {
+            name: `Custom Order: ${data.garmentStyle}`,
+            description: `Quantity: ${data.quantity} | Locations: ${data.printLocations.length} | Colors: ${quote.totalPrintColors}`,
+          },
+          unit_amount: orderAmountCents,
+        },
+        quantity: 1,
+      }];
+      
+      // Add tax as separate line item if applicable
+      if (taxAmountCents > 0) {
+        lineItems.push({
           price_data: {
             currency: 'usd',
             product_data: {
-              name: `Custom Order: ${data.garmentStyle}`,
-              description: `Quantity: ${data.quantity} | Locations: ${data.printLocations.length} | Colors: ${quote.totalPrintColors}`,
+              name: 'NC Sales Tax',
+              description: `${(taxRate * 100).toFixed(2)}% North Carolina Sales Tax`,
             },
-            unit_amount: totalAmountCents,
+            unit_amount: taxAmountCents,
           },
           quantity: 1,
-        }],
+        });
+      }
+      
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: lineItems,
         mode: 'payment',
         success_url: `${req.protocol}://${req.get('host')}/order-confirmation/${order.orderNumber}`,
         cancel_url: `${req.protocol}://${req.get('host')}/wholesale`,
@@ -272,6 +312,8 @@ export async function registerRoutes(
         metadata: {
           orderNumber: order.orderNumber,
           orderId: order.id.toString(),
+          taxAmount: taxAmount.toFixed(2),
+          taxRate: (taxRate * 100).toFixed(2),
         },
       });
 
@@ -1433,6 +1475,10 @@ Neighborhood Print Shop Team`,
         { key: "quantity_break_50", value: 0.10, label: "Quantity Discount (50+)", description: "Discount percentage for 50+ pieces", category: "quantity_breaks" },
         { key: "quantity_break_100", value: 0.15, label: "Quantity Discount (100+)", description: "Discount percentage for 100+ pieces", category: "quantity_breaks" },
         { key: "quantity_break_250", value: 0.20, label: "Quantity Discount (250+)", description: "Discount percentage for 250+ pieces", category: "quantity_breaks" },
+        { key: "nc_sales_tax_rate", value: 0.0725, label: "NC Sales Tax Rate", description: "North Carolina sales tax rate (0.0725 = 7.25%)", category: "taxes" },
+        { key: "apply_tax_to_wholesale", value: 1, label: "Apply Tax to Wholesale", description: "Apply sales tax to wholesale orders (1 = yes, 0 = no)", category: "taxes" },
+        { key: "apply_tax_to_retail", value: 1, label: "Apply Tax to Retail", description: "Apply sales tax to retail orders (1 = yes, 0 = no)", category: "taxes" },
+        { key: "custom_pricing_enabled", value: 0, label: "Custom Customer Pricing", description: "Enable custom pricing for specific customers (coming soon)", category: "customer_pricing" },
       ];
       
       for (const config of defaults) {
@@ -2195,8 +2241,16 @@ Neighborhood Print Shop Team`,
       const { getUncachableStripeClient } = await import("./stripeClient");
       const stripe = await getUncachableStripeClient();
 
+      // Calculate subtotal for tax
+      const subtotal = items.reduce((sum: number, item: any) => sum + (item.price * item.quantity), 0);
+      
+      // Get sales tax rate
+      const taxRate = await getSalesTaxRate('retail');
+      const taxAmount = subtotal * taxRate;
+      const taxAmountCents = Math.round(taxAmount * 100);
+
       // Build line items for Stripe checkout
-      const lineItems = items.map((item: any) => {
+      const lineItems: any[] = items.map((item: any) => {
         const descParts = [`Size: ${item.size}`];
         if (item.color) descParts.push(`Color: ${item.color}`);
         return {
@@ -2212,6 +2266,21 @@ Neighborhood Print Shop Team`,
           quantity: item.quantity,
         };
       });
+      
+      // Add tax as separate line item if applicable
+      if (taxAmountCents > 0) {
+        lineItems.push({
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: "NC Sales Tax",
+              description: `${(taxRate * 100).toFixed(2)}% North Carolina Sales Tax`,
+            },
+            unit_amount: taxAmountCents,
+          },
+          quantity: 1,
+        });
+      }
 
       // Get the domain for redirect URLs
       const domain = process.env.REPLIT_DOMAINS?.split(",")[0] || "localhost:5000";
@@ -2229,6 +2298,8 @@ Neighborhood Print Shop Team`,
         },
         metadata: {
           source: "retail_shop",
+          taxAmount: taxAmount.toFixed(2),
+          taxRate: (taxRate * 100).toFixed(2),
           items: JSON.stringify(items.map((i: any) => ({
             productId: i.productId,
             name: i.name,

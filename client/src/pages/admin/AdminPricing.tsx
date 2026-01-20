@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { DollarSign, Percent, RefreshCw, Save, Settings, Scissors, TrendingUp, Package } from "lucide-react";
+import { DollarSign, Percent, RefreshCw, Save, Settings, Scissors, TrendingUp, Package, Receipt, Users } from "lucide-react";
 
 interface PricingConfig {
   id: string;
@@ -27,6 +27,8 @@ const categoryIcons: Record<string, any> = {
   art_fees: Scissors,
   dtf: Package,
   quantity_breaks: Percent,
+  taxes: Receipt,
+  customer_pricing: Users,
 };
 
 const categoryLabels: Record<string, string> = {
@@ -35,6 +37,8 @@ const categoryLabels: Record<string, string> = {
   art_fees: "Art & Design Fees",
   dtf: "DTF Printing",
   quantity_breaks: "Quantity Discounts",
+  taxes: "Sales Tax",
+  customer_pricing: "Customer Pricing",
 };
 
 export default function AdminPricing() {
@@ -99,8 +103,13 @@ export default function AdminPricing() {
 
   const formatValue = (config: PricingConfig): string => {
     const value = editedValues[config.key] ?? config.value;
-    if (config.category === "quantity_breaks" || config.key.includes("percentage") || config.key.includes("premium")) {
-      return (value * 100).toFixed(0);
+    // Tax rate and percentage fields shown as percentage
+    if (config.key.includes("tax_rate") || config.category === "quantity_breaks" || config.key.includes("percentage") || config.key.includes("premium")) {
+      return (value * 100).toFixed(2);
+    }
+    // Boolean toggles for tax application
+    if (config.key.includes("apply_tax_")) {
+      return value.toString();
     }
     if (config.category === "markups" && !config.key.includes("percentage")) {
       return value.toFixed(2);
@@ -109,8 +118,11 @@ export default function AdminPricing() {
   };
 
   const getInputSuffix = (config: PricingConfig): string => {
-    if (config.category === "quantity_breaks" || config.key.includes("percentage") || config.key.includes("premium")) {
+    if (config.key.includes("tax_rate") || config.category === "quantity_breaks" || config.key.includes("percentage") || config.key.includes("premium")) {
       return "%";
+    }
+    if (config.key.includes("apply_tax_")) {
+      return "(1=yes, 0=no)";
     }
     if (config.category === "markups" && !config.key.includes("percentage")) {
       return "x";
@@ -120,7 +132,7 @@ export default function AdminPricing() {
 
   const parseInput = (config: PricingConfig, inputValue: string): number => {
     const num = parseFloat(inputValue) || 0;
-    if (config.category === "quantity_breaks" || config.key.includes("percentage") || config.key.includes("premium")) {
+    if (config.key.includes("tax_rate") || config.category === "quantity_breaks" || config.key.includes("percentage") || config.key.includes("premium")) {
       return num / 100;
     }
     return num;
