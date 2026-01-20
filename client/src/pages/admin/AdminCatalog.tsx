@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Search, Plus, Loader2, Trash2, Edit2, X, Package } from "lucide-react";
+import { Search, Plus, Loader2, Trash2, Edit2, X, Package, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -52,6 +52,9 @@ export default function AdminCatalog() {
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategorySlug, setNewCategorySlug] = useState("");
   const [showNewCategoryDialog, setShowNewCategoryDialog] = useState(false);
+  const [showPriceEditDialog, setShowPriceEditDialog] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<SupplierProduct | null>(null);
+  const [manualPrice, setManualPrice] = useState("");
 
   // Debounce search input
   useEffect(() => {
@@ -326,8 +329,13 @@ export default function AdminCatalog() {
                           })()}
                         </div>
                         <p className="text-sm text-muted-foreground">{product.brandName}</p>
-                        {product.basePrice && (
-                          <p className="text-sm font-medium">${product.basePrice}</p>
+                        {((product as any).manualBasePrice || product.basePrice) && (
+                          <p className="text-sm font-medium">
+                            ${(product as any).manualBasePrice || product.basePrice}
+                            {(product as any).manualBasePrice && (
+                              <Badge variant="outline" className="ml-2 text-xs">Manual</Badge>
+                            )}
+                          </p>
                         )}
                       </div>
                       <div className="flex items-center gap-4">
@@ -347,6 +355,19 @@ export default function AdminCatalog() {
                           />
                           <span className="text-sm">Retail</span>
                         </label>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => {
+                            setEditingProduct(product);
+                            setManualPrice((product as any).manualBasePrice || "");
+                            setShowPriceEditDialog(true);
+                          }}
+                          title="Set manual price override"
+                          data-testid={`button-edit-price-${product.id}`}
+                        >
+                          <DollarSign className="h-4 w-4" />
+                        </Button>
                         <Button
                           size="icon"
                           variant="ghost"
@@ -605,6 +626,84 @@ export default function AdminCatalog() {
               data-testid="button-create-category"
             >
               {createCategoryMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Price Override Dialog */}
+      <Dialog open={showPriceEditDialog} onOpenChange={setShowPriceEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Manual Price Override</DialogTitle>
+            <DialogDescription>
+              Set a manual base price that overrides S&S API pricing.
+              Leave empty to use automatic pricing.
+            </DialogDescription>
+          </DialogHeader>
+          {editingProduct && (
+            <div className="space-y-4">
+              <div className="p-3 bg-muted rounded-md">
+                <p className="font-medium">{editingProduct.brandName} {editingProduct.styleName}</p>
+                <p className="text-sm text-muted-foreground">Style #{editingProduct.styleNumber}</p>
+                {editingProduct.basePrice && (
+                  <p className="text-sm mt-1">Current API price: ${editingProduct.basePrice}</p>
+                )}
+                {(editingProduct as any).manualBasePrice && (
+                  <p className="text-sm text-primary font-medium">Manual override: ${(editingProduct as any).manualBasePrice}</p>
+                )}
+              </div>
+              <div>
+                <Label>Manual Base Price (leave empty to use API price)</Label>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-muted-foreground">$</span>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={manualPrice}
+                    onChange={(e) => setManualPrice(e.target.value)}
+                    placeholder="26.78"
+                    data-testid="input-manual-price"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  This price will be used for wholesale quote calculations instead of the S&S API price.
+                </p>
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setManualPrice("");
+                if (editingProduct) {
+                  updateProductMutation.mutate({
+                    id: editingProduct.id,
+                    updates: { manualBasePrice: null } as any
+                  });
+                }
+                setShowPriceEditDialog(false);
+              }}
+              data-testid="button-clear-manual-price"
+            >
+              Clear Override
+            </Button>
+            <Button
+              onClick={() => {
+                if (editingProduct && manualPrice) {
+                  updateProductMutation.mutate({
+                    id: editingProduct.id,
+                    updates: { manualBasePrice: manualPrice } as any
+                  });
+                }
+                setShowPriceEditDialog(false);
+              }}
+              disabled={updateProductMutation.isPending}
+              data-testid="button-save-manual-price"
+            >
+              {updateProductMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>

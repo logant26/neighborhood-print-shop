@@ -362,6 +362,8 @@ export const supplierProducts = pgTable("supplier_products", {
   styleNumber: text("style_number").notNull(),
   description: text("description"),
   basePrice: decimal("base_price", { precision: 10, scale: 2 }),
+  // Manual price override - takes highest precedence when set (for products where S&S pricing is incorrect)
+  manualBasePrice: decimal("manual_base_price", { precision: 10, scale: 2 }),
   imageUrl: text("image_url"),
   thumbnailUrl: text("thumbnail_url"),
   availableColors: jsonb("available_colors"),
