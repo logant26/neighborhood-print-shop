@@ -79,6 +79,10 @@ Preferred communication style: Simple, everyday language.
   - ProductDetail API was returning description correctly but OrderBuilder was using selectedProduct (from list) instead of productDetail.product
   - Updated description display to use productDetail?.product?.description with fallback to selectedProduct.description
   - Added syncProductDescriptions() to startup sequence to auto-sync missing descriptions from S&S API
+- Fixed size upcharges not calculating for 2XL/3XL+ sizes:
+  - S&S Activewear uses different size formats (XXL, 3X) vs our SIZE_UPCHARGES keys (2XL, 3XL)
+  - Added normalizeSizeForUpcharge() function to handle: XXL->2XL, 3X->3XL, XXXL->3XL, etc.
+  - Size upcharges now correctly apply: 2XL=$2.50, 3XL=$3.50, 4XL=$4.50, 5XL=$5.50, 6XL=$6.50
 - Technical note: Product list query includes descriptions, but productDetail query has the freshest data
 
 ### January 15, 2026

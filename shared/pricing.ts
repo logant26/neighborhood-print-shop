@@ -103,11 +103,31 @@ export const SIZE_UPCHARGES: Record<string, number> = {
   '6XL': 6.50,
 };
 
+// Normalize size names to standard format for upcharge lookup
+// Handles different naming conventions from S&S Activewear
+function normalizeSizeForUpcharge(size: string): string {
+  const s = size.toUpperCase().trim();
+  
+  // Handle XXL -> 2XL
+  if (s === 'XXL' || s === '2X' || s === 'XX-LARGE' || s === '2X-LARGE') return '2XL';
+  // Handle XXXL -> 3XL  
+  if (s === 'XXXL' || s === '3X' || s === 'XXX-LARGE' || s === '3X-LARGE') return '3XL';
+  // Handle XXXXL -> 4XL
+  if (s === 'XXXXL' || s === '4X' || s === 'XXXX-LARGE' || s === '4X-LARGE') return '4XL';
+  // Handle XXXXXL -> 5XL
+  if (s === 'XXXXXL' || s === '5X' || s === 'XXXXX-LARGE' || s === '5X-LARGE') return '5XL';
+  // Handle 6X -> 6XL
+  if (s === '6X' || s === '6X-LARGE') return '6XL';
+  
+  return s;
+}
+
 // Calculate total size upcharge based on quantity breakdown
 export function calculateSizeUpcharges(quantities: Record<string, number>): number {
   let total = 0;
   for (const [size, qty] of Object.entries(quantities)) {
-    const upcharge = SIZE_UPCHARGES[size] || 0;
+    const normalizedSize = normalizeSizeForUpcharge(size);
+    const upcharge = SIZE_UPCHARGES[normalizedSize] || 0;
     total += upcharge * qty;
   }
   return total;
