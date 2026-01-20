@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { Separator } from "@/components/ui/separator";
-import { SiFacebook, SiInstagram, SiX } from "react-icons/si";
+import { SiInstagram } from "react-icons/si";
 import logoImage from "@assets/Untitled-1ss8_1766498450123.png";
 
 export default function Footer() {
@@ -39,14 +39,8 @@ export default function Footer() {
               support Home Front ministries' Gospel education and training programs.
             </p>
             <div className="flex items-center gap-3">
-              <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-facebook">
-                <SiFacebook className="h-5 w-5" />
-              </a>
               <a href="https://instagram.com/neighborhoodprintshopclt" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-instagram">
                 <SiInstagram className="h-5 w-5" />
-              </a>
-              <a href="#" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-twitter">
-                <SiX className="h-5 w-5" />
               </a>
             </div>
           </div>
