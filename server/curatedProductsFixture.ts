@@ -75,7 +75,7 @@ export const curatedProductsFixture: CuratedProductData[] = [
   { styleName: "320", brandName: "Tultex", basePrice: "10.25", imageUrl: "https://www.ssactivewear.com/Images/Color/101407_f_fm.jpg", supplierStyleId: "10726", categorySlug: "hoodies" },
   { styleName: "S700", brandName: "Champion", basePrice: "15.86", imageUrl: "Images/Style/1757_fm.jpg", supplierStyleId: "1757", categorySlug: "hoodies" },
   { styleName: "IND4000", brandName: "Independent Trading Co.", basePrice: "17.35", imageUrl: "https://www.ssactivewear.com/Images/Color/52966_f_fm.jpg", supplierStyleId: "403", categorySlug: "hoodies" },
-  { styleName: "6901", brandName: "Augusta Sportswear", basePrice: "3.08", imageUrl: "Images/Style/24934_fm.jpg", supplierStyleId: "24934", categorySlug: "hoodies" },
+  { styleName: "6901", brandName: "Augusta Sportswear", basePrice: "29.97", imageUrl: "Images/Style/24934_fm.jpg", supplierStyleId: "24934", categorySlug: "hoodies" },
   { styleName: "SS4500Z", brandName: "Independent Trading Co.", basePrice: "14.19", imageUrl: "https://www.ssactivewear.com/Images/Color/64743_f_fm.jpg", supplierStyleId: "1829", categorySlug: "hoodies" },
   { styleName: "OG700", brandName: "Hanes", basePrice: "28.77", imageUrl: "Images/Style/16224_fm.jpg", supplierStyleId: "16224", categorySlug: "hoodies" },
   { styleName: "3719", brandName: "BELLA + CANVAS", basePrice: "13.13", imageUrl: "Images/Style/2768_fm.jpg", supplierStyleId: "2768", categorySlug: "hoodies" },
