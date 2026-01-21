@@ -741,3 +741,116 @@ export async function updateProductDescriptions(): Promise<{ updated: number; er
   
   return { updated, errors };
 }
+
+// Function to sync colors and sizes for existing products from S&S API
+export async function syncProductColors(): Promise<{ updated: number; variantsAdded: number; errors: string[] }> {
+  const errors: string[] = [];
+  let updated = 0;
+  let variantsAdded = 0;
+  
+  try {
+    console.log("[ColorSync] Starting color sync for all products...");
+    
+    const products = await storage.getSupplierProducts();
+    console.log(`[ColorSync] Processing ${products.length} products...`);
+    
+    // Process in batches to avoid overwhelming the API
+    const batchSize = 20;
+    for (let i = 0; i < products.length; i += batchSize) {
+      const batch = products.slice(i, i + batchSize);
+      const styleIds = batch.map(p => parseInt(p.supplierStyleId)).filter(id => !isNaN(id));
+      
+      if (styleIds.length === 0) continue;
+      
+      try {
+        // Fetch variants for this batch
+        const variants = await getSSProducts(styleIds);
+        
+        // Group variants by styleID
+        const variantsByStyle = new Map<string, typeof variants>();
+        for (const variant of variants) {
+          const styleId = variant.styleID.toString();
+          if (!variantsByStyle.has(styleId)) {
+            variantsByStyle.set(styleId, []);
+          }
+          variantsByStyle.get(styleId)!.push(variant);
+        }
+        
+        // Update each product in the batch
+        for (const product of batch) {
+          const productVariants = variantsByStyle.get(product.supplierStyleId) || [];
+          
+          if (productVariants.length === 0) continue;
+          
+          // Collect unique colors and sizes
+          const colorMap = new Map<string, { name: string; code: string; image: string }>();
+          const sizeSet = new Set<string>();
+          
+          for (const v of productVariants) {
+            if (v.colorName && !colorMap.has(v.colorName)) {
+              colorMap.set(v.colorName, {
+                name: v.colorName,
+                code: v.colorCode || '',
+                image: v.colorFrontImage || ''
+              });
+            }
+            if (v.sizeName) {
+              sizeSet.add(v.sizeName);
+            }
+            
+            // Create variant record if it doesn't exist
+            const existingVariant = await storage.getSupplierVariantBySku(v.sku);
+            if (!existingVariant) {
+              try {
+                await storage.createSupplierVariant({
+                  productId: product.id,
+                  supplierSku: v.sku,
+                  colorName: v.colorName,
+                  colorCode: v.colorCode,
+                  sizeName: v.sizeName,
+                  sizeCode: v.sizeCode,
+                  price: v.piecePrice?.toString() || v.customerPrice?.toString() || "0",
+                  casePrice: v.casePrice?.toString(),
+                  caseQty: v.caseQty,
+                  inventory: v.qty || 0,
+                  isAvailable: (v.qty || 0) > 0,
+                  imageUrl: v.colorFrontImage,
+                });
+                variantsAdded++;
+              } catch (variantError: any) {
+                // Skip duplicate key errors
+                if (!variantError.message?.includes('duplicate key')) {
+                  errors.push(`Variant ${v.sku}: ${variantError.message}`);
+                }
+              }
+            }
+          }
+          
+          // Update product with available colors and sizes
+          const availableColors = Array.from(colorMap.values());
+          const availableSizes = Array.from(sizeSet);
+          
+          if (availableColors.length > 0 || availableSizes.length > 0) {
+            await storage.updateSupplierProduct(product.id, {
+              availableColors: availableColors,
+              availableSizes: availableSizes,
+            });
+            updated++;
+          }
+        }
+        
+        console.log(`[ColorSync] Processed ${Math.min(i + batchSize, products.length)}/${products.length} products...`);
+        
+      } catch (batchError: any) {
+        errors.push(`Batch ${i}: ${batchError.message}`);
+      }
+    }
+    
+    console.log(`[ColorSync] Completed: ${updated} products updated, ${variantsAdded} variants added`);
+    
+  } catch (error: any) {
+    errors.push(`Sync error: ${error.message}`);
+  }
+  
+  return { updated, variantsAdded, errors };
+}

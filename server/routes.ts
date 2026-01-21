@@ -1944,6 +1944,17 @@ Neighborhood Print Shop Team`,
     }
   });
 
+  // Admin: Sync product colors and sizes from S&S API
+  app.post("/api/admin/catalog/sync-colors", requireAdmin, async (req, res) => {
+    try {
+      const { syncProductColors } = await import("./ssActivewear");
+      const result = await syncProductColors();
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Admin: Manually set a product's category (creates override)
   app.post("/api/admin/catalog/products/:id/set-category", requireAdmin, async (req, res) => {
     try {

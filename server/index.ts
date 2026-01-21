@@ -7,6 +7,7 @@ import { getStripeSync } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { autoSeedCuratedProducts, autoSeedRetailProducts, autoSeedBlogPosts, syncProductBrandNames, syncProductDescriptions } from "./autoSeed";
+import { syncProductColors } from "./ssActivewear";
 
 const app = express();
 const httpServer = createServer(app);
