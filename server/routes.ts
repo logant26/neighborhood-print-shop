@@ -1769,16 +1769,17 @@ Neighborhood Print Shop Team`,
     }
   });
 
-  // Admin: Update product (approval status, category, etc.)
+  // Admin: Update product (approval status, category, price, etc.)
   app.patch("/api/admin/catalog/products/:id", requireAdmin, async (req, res) => {
     try {
-      const { isApprovedForWholesale, isApprovedForRetail, retailMarkup, manualCategoryId } = req.body;
+      const { isApprovedForWholesale, isApprovedForRetail, retailMarkup, manualCategoryId, manualBasePrice } = req.body;
       const updates: any = {};
       
       if (isApprovedForWholesale !== undefined) updates.isApprovedForWholesale = isApprovedForWholesale;
       if (isApprovedForRetail !== undefined) updates.isApprovedForRetail = isApprovedForRetail;
       if (retailMarkup !== undefined) updates.retailMarkup = retailMarkup;
       if (manualCategoryId !== undefined) updates.manualCategoryId = manualCategoryId;
+      if (manualBasePrice !== undefined) updates.manualBasePrice = manualBasePrice;
       
       const product = await storage.updateSupplierProduct(req.params.id, updates);
       if (!product) {
