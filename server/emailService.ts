@@ -238,6 +238,7 @@ async function sendEmail(to: string, subject: string, body: string): Promise<boo
   try {
     const result = await resend.emails.send({
       from: FROM_EMAIL,
+      replyTo: ADMIN_EMAIL,
       to: [to],
       subject: subject,
       text: body,
@@ -349,6 +350,7 @@ export async function sendCustomEmail(to: string, subject: string, body: string)
 
     const result = await resend.emails.send({
       from: 'Neighborhood Print Shop <onboarding@resend.dev>',
+      replyTo: ADMIN_EMAIL,
       to: [to],
       subject,
       html,
