@@ -400,7 +400,7 @@ export async function seedFromFixture(): Promise<{ success: boolean; productsAdd
   return { ...result, skipped: 0 };
 }
 
-// Sync brand names, descriptions, and categories from fixture to existing products
+// Sync brand names, descriptions, categories, prices, and style IDs from fixture to existing products
 // This runs even when catalog is complete, to apply corrections
 export async function syncProductBrandNames(): Promise<void> {
   try {
@@ -421,19 +421,32 @@ export async function syncProductBrandNames(): Promise<void> {
       const targetCategory = categoryMap.get(item.categorySlug);
       if (!targetCategory) continue;
       
-      // Find existing product by style name (across all categories)
-      const existing = allProducts.find(p => p.styleName === item.styleName);
+      // Find existing product by style name OR by style number in style name
+      const existing = allProducts.find(p => 
+        p.styleName === item.styleName || 
+        p.styleNumber === item.styleName ||
+        (p.styleName && p.styleName.includes(item.styleName))
+      );
       if (!existing) continue;
       
       const needsBrandUpdate = existing.brandName !== item.brandName;
       const needsCategoryUpdate = existing.categoryId !== targetCategory.id;
+      const needsPriceUpdate = item.basePrice && existing.basePrice !== item.basePrice;
+      const needsStyleIdUpdate = item.supplierStyleId && existing.supplierStyleId !== item.supplierStyleId;
       
-      if (needsBrandUpdate || needsCategoryUpdate) {
+      if (needsBrandUpdate || needsCategoryUpdate || needsPriceUpdate || needsStyleIdUpdate) {
         const updates: any = {};
         if (needsBrandUpdate) updates.brandName = item.brandName;
         if (needsCategoryUpdate) {
           updates.categoryId = targetCategory.id;
           updates.manualCategoryId = targetCategory.id;
+        }
+        if (needsPriceUpdate) {
+          updates.basePrice = item.basePrice;
+          updates.manualBasePrice = item.basePrice;
+        }
+        if (needsStyleIdUpdate) {
+          updates.supplierStyleId = item.supplierStyleId;
         }
         
         await storage.updateSupplierProduct(existing.id.toString(), updates);
@@ -443,6 +456,12 @@ export async function syncProductBrandNames(): Promise<void> {
         }
         if (needsCategoryUpdate) {
           console.log(`[BrandSync] Updated ${item.styleName} category -> ${item.categorySlug}`);
+        }
+        if (needsPriceUpdate) {
+          console.log(`[BrandSync] Updated ${item.styleName} price: ${existing.basePrice} -> ${item.basePrice}`);
+        }
+        if (needsStyleIdUpdate) {
+          console.log(`[BrandSync] Updated ${item.styleName} styleId: ${existing.supplierStyleId} -> ${item.supplierStyleId}`);
         }
         updated++;
       }
