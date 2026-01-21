@@ -158,11 +158,11 @@ export default function QuoteCalculator({
           <div className="flex items-center gap-2 mt-1">
             <Badge variant="secondary" className="text-xs">
               <Printer className="h-3 w-3 mr-1" />
-              {printMethod === 'screen' 
-                ? `Screen Print (${colorCount} color${colorCount > 1 ? 's' : ''})` 
-                : printMethod === 'embroidery' 
-                  ? `Embroidery (${stitchCount.toLocaleString()} stitches)`
-                  : 'Digital Print (full-color)'}
+              {printMethod === 'embroidery' 
+                ? `Embroidery (${stitchCount.toLocaleString()} stitches)`
+                : colorCount === 99
+                  ? 'Print (Full Color)'
+                  : `Print (${colorCount} color${colorCount > 1 ? 's' : ''})`}
             </Badge>
           </div>
         </div>

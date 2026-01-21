@@ -1420,38 +1420,22 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             <div>
               <Label className="text-base font-medium">Decoration Method</Label>
               <p className="text-sm text-muted-foreground mb-3">Choose how you'd like your design applied</p>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   className={`p-4 rounded-lg border-2 transition-all text-left ${
-                    printMethod === 'screen' 
+                    printMethod !== 'embroidery' 
                       ? 'border-primary bg-primary/5' 
                       : 'border-border hover:border-primary/50'
                   }`}
                   onClick={() => setPrintMethod('screen')}
-                  data-testid="button-method-screen"
+                  data-testid="button-method-print"
                 >
                   <div className="flex items-center gap-2 mb-2">
                     <Printer className="h-5 w-5 text-primary" />
-                    <span className="font-medium">Screen Print</span>
+                    <span className="font-medium">Print</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">Best for simple designs with 1-6 colors. Great for bulk orders.</p>
-                </button>
-                <button
-                  type="button"
-                  className={`p-4 rounded-lg border-2 transition-all text-left ${
-                    printMethod === 'dtf' 
-                      ? 'border-primary bg-primary/5' 
-                      : 'border-border hover:border-primary/50'
-                  }`}
-                  onClick={() => setPrintMethod('dtf')}
-                  data-testid="button-method-dtf"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <Palette className="h-5 w-5 text-primary" />
-                    <span className="font-medium">Digital (DTF)</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Full color prints with gradients. Ideal for complex designs.</p>
+                  <p className="text-xs text-muted-foreground">High-quality printed designs. Great for logos, graphics, and photos.</p>
                 </button>
                 <button
                   type="button"
@@ -1587,11 +1571,12 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                                  {[1, 2, 3, 4, 5, 6].map((n) => (
                                     <SelectItem key={n} value={n.toString()}>
                                       {n} {n === 1 ? 'color' : 'colors'}
                                     </SelectItem>
                                   ))}
+                                  <SelectItem value="99">Full Color</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
@@ -1643,7 +1628,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                             {design.artworkWidth}" × {design.artworkHeight}" • 
                             {printMethod === 'embroidery' 
                               ? ` ${design.stitchCount.toLocaleString()} stitches` 
-                              : ` ${design.colorCount} ${design.colorCount === 1 ? 'color' : 'colors'}`}
+                              : design.colorCount === 99 
+                                ? ' Full Color' 
+                                : ` ${design.colorCount} ${design.colorCount === 1 ? 'color' : 'colors'}`}
                           </span>
                         </div>
                       </div>
@@ -1925,7 +1912,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   <span className="text-sm">Decoration Method</span>
                 </div>
                 <span className="font-medium">
-                  {printMethod === 'screen' ? 'Screen Print' : printMethod === 'dtf' ? 'Digital (DTF)' : 'Embroidery'}
+                  {printMethod === 'embroidery' ? 'Embroidery' : 'Print'}
                 </span>
               </div>
               {printMethod === 'embroidery' ? (
@@ -1942,7 +1929,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                     <Palette className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm">Design Colors</span>
                   </div>
-                  <span className="font-medium">{getMaxColorCount()}</span>
+                  <span className="font-medium">{getMaxColorCount() === 99 ? 'Full Color' : getMaxColorCount()}</span>
                 </div>
               )}
               {designs.length > 0 && (

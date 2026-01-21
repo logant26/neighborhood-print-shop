@@ -288,40 +288,30 @@ export function chooseBestPrintMethod(params: {
 }): { method: PrintMethod; pricing: DecorationPricing; reason: string } {
   const { quantity, colorCount } = params;
   
-  // If more than 6 colors, screen print isn't an option
-  if (colorCount > 6) {
+  // Full Color (99) or more than 6 colors → always use DTF
+  if (colorCount > 6 || colorCount === 99) {
     const pricing = calculateDecorationPricing({
       ...params,
       printMethod: 'dtf',
     });
-    return { method: 'dtf', pricing, reason: 'More than 6 colors requires digital printing' };
+    return { method: 'dtf', pricing, reason: 'Full color designs use digital printing' };
   }
   
-  // Calculate both methods
-  const screenPricing = calculateDecorationPricing({
+  // 1-6 colors with quantity under 24 → use DTF
+  if (quantity < 24) {
+    const pricing = calculateDecorationPricing({
+      ...params,
+      printMethod: 'dtf',
+    });
+    return { method: 'dtf', pricing, reason: 'Digital printing is ideal for orders under 24 pieces' };
+  }
+  
+  // 1-6 colors with quantity 24 or more → use Screen Print
+  const pricing = calculateDecorationPricing({
     ...params,
     printMethod: 'screen',
   });
-  
-  const dtfPricing = calculateDecorationPricing({
-    ...params,
-    printMethod: 'dtf',
-  });
-  
-  // Compare totals and return the cheaper option
-  if (dtfPricing.total < screenPricing.total) {
-    let reason = 'Digital printing is more cost-effective for this order';
-    if (quantity < 20) {
-      reason = 'Digital printing is typically cheaper for orders under 20 pieces';
-    }
-    return { method: 'dtf', pricing: dtfPricing, reason };
-  } else {
-    let reason = 'Screen printing is more cost-effective for this order';
-    if (quantity >= 50 && colorCount <= 3) {
-      reason = 'Screen printing is typically cheaper for larger orders with few colors';
-    }
-    return { method: 'screen', pricing: screenPricing, reason };
-  }
+  return { method: 'screen', pricing, reason: 'Screen printing is ideal for larger orders with spot colors' };
 }
 
 /**
