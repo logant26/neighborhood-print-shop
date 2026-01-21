@@ -91,7 +91,7 @@ interface SSProductImage {
   sizeName: string;
 }
 
-let ssProductCache: Map<string, { data: SSProductImage[], timestamp: number }> = new Map();
+let ssProductCache: Map<string, { data: SSProductImage[], allVariants: Array<{colorName: string; colorCode: string; sizeName: string; piecePrice: number; qty: number; inStock: boolean; colorFrontImage: string; colorBackImage: string; colorSideImage: string; colorDirectSideImage: string;}>, timestamp: number }> = new Map();
 const CACHE_TTL = 3600000;
 
 function calculateQuote(data: z.infer<typeof quoteRequestSchema>) {
@@ -591,7 +591,7 @@ export async function registerRoutes(
       
       const cached = ssProductCache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-        return res.json({ success: true, products: cached.data });
+        return res.json({ success: true, products: cached.data, allVariants: cached.allVariants });
       }
 
       const accountNumber = process.env.SS_ACTIVEWEAR_ACCOUNT_NUMBER;
@@ -629,6 +629,8 @@ export async function registerRoutes(
         colorCode: string;
         sizeName: string;
         piecePrice: number;
+        qty: number;
+        inStock: boolean;
         colorFrontImage: string;
         colorBackImage: string;
         colorSideImage: string;
@@ -645,11 +647,14 @@ export async function registerRoutes(
         }
         
         // Add to full variants list (for size availability)
+        const qty = product.qty || 0;
         allVariants.push({
           colorName: product.colorName || '',
           colorCode: product.colorCode || '',
           sizeName: product.sizeName || '',
           piecePrice: price,
+          qty: qty,
+          inStock: qty > 0,
           colorFrontImage: product.colorFrontImage ? `${SS_IMAGE_BASE_URL}${product.colorFrontImage}` : '',
           colorBackImage: product.colorBackImage ? `${SS_IMAGE_BASE_URL}${product.colorBackImage}` : '',
           colorSideImage: product.colorSideImage ? `${SS_IMAGE_BASE_URL}${product.colorSideImage}` : '',
@@ -685,7 +690,7 @@ export async function registerRoutes(
       const products = Array.from(colorMap.values());
       
       // Cache both products (color-deduplicated) and allVariants (all sizes)
-      ssProductCache.set(cacheKey, { data: products, timestamp: Date.now() });
+      ssProductCache.set(cacheKey, { data: products, allVariants, timestamp: Date.now() });
       
       res.json({ success: true, products, allVariants });
     } catch (error) {

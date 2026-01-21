@@ -417,6 +417,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     colorCode: string;
     sizeName: string;
     piecePrice: number;
+    qty: number;
+    inStock: boolean;
     colorFrontImage: string;
     colorBackImage: string;
     colorSideImage: string;
@@ -600,15 +602,31 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   }, [selectedProduct, ssProducts]);
   
   // Get size-level inventory for selected color
-  const sizeInventory = variants
-    .filter(v => v.colorName === selectedColor)
-    .reduce((acc, v) => {
-      acc[v.sizeName] = {
-        inventory: v.inventory || 0,
-        isAvailable: v.isAvailable ?? true,
-      };
-      return acc;
-    }, {} as Record<string, { inventory: number; isAvailable: boolean }>);
+  // Priority: Use live S&S API data (ssAllVariants) over database variants
+  const sizeInventory = useMemo(() => {
+    // Priority 1: Use live S&S API variants
+    if (ssAllVariants.length > 0 && selectedColor) {
+      const relevantVariants = ssAllVariants.filter(v => v.colorName === selectedColor);
+      return relevantVariants.reduce((acc, v) => {
+        acc[v.sizeName] = {
+          inventory: v.qty || 0,
+          isAvailable: v.inStock ?? (v.qty > 0),
+        };
+        return acc;
+      }, {} as Record<string, { inventory: number; isAvailable: boolean }>);
+    }
+    
+    // Priority 2: Use database variants
+    return variants
+      .filter(v => v.colorName === selectedColor)
+      .reduce((acc, v) => {
+        acc[v.sizeName] = {
+          inventory: v.inventory || 0,
+          isAvailable: v.isAvailable ?? true,
+        };
+        return acc;
+      }, {} as Record<string, { inventory: number; isAvailable: boolean }>);
+  }, [ssAllVariants, variants, selectedColor]);
 
   // Size ordering for different categories
   const sizeOrder: Record<string, number> = {
@@ -623,8 +641,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     'OSFA': 50, 'OS': 51, 'One Size': 52, 'Adjustable': 53,
   };
 
-  // Get available sizes from S&S API variants for the selected color
-  // Use ssAllVariants which contains ALL color+size combinations
   const availableSizes = useMemo(() => {
     // Priority 1: Use S&S API allVariants (complete size data from live API)
     if (ssAllVariants.length > 0) {
