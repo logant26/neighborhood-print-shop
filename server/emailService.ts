@@ -5,6 +5,22 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const ADMIN_EMAIL = 'support@neighborhoodclt.com';
 const FROM_EMAIL = 'Neighborhood Print Shop <orders@orders.neighborhoodclt.com>';
 
+// Get the correct site URL for email links
+function getSiteUrl(): string {
+  // In production, use REPLIT_DOMAINS (comma-separated list of domains)
+  if (process.env.REPLIT_DOMAINS) {
+    const domains = process.env.REPLIT_DOMAINS.split(',');
+    // Use the first domain (primary production domain)
+    return `https://${domains[0]}`;
+  }
+  // In development, use REPLIT_DEV_DOMAIN
+  if (process.env.REPLIT_DEV_DOMAIN) {
+    return `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  }
+  // Fallback for local dev
+  return 'http://localhost:5000';
+}
+
 type EmailTemplate = 'order_confirmation' | 'quote_confirmation' | 'payment_received' | 'proof_ready' | 'order_shipped' | 'order_status_update' | 'admin_new_order' | 'abandoned_cart';
 
 interface EmailData {
@@ -43,7 +59,7 @@ ${data.orderDetails || 'See admin dashboard for full details'}
 ${data.totalAmount ? `Estimated Total: $${data.totalAmount.toFixed(2)}` : ''}
 
 View order in admin dashboard:
-${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/admin/orders
+${getSiteUrl()}/admin/orders
 
 ---
 Neighborhood Print Shop - Order Notification
@@ -62,7 +78,7 @@ ${data.totalAmount ? `Total Amount: $${data.totalAmount.toFixed(2)}` : ''}
 ${data.depositAmount ? `Deposit Paid: $${data.depositAmount.toFixed(2)}` : ''}
 
 You can track your order status at:
-${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}
+${getSiteUrl()}/track-order?order=${data.orderNumber}
 
 What happens next:
 1. Our design team will review your artwork
@@ -89,7 +105,7 @@ Reference Number: ${data.orderNumber}
 ${data.totalAmount ? `Estimated Total: $${data.totalAmount.toFixed(2)}` : ''}
 
 You can view your quote details at:
-${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}
+${getSiteUrl()}/track-order?order=${data.orderNumber}
 
 What happens next:
 1. Our team will review your artwork and specifications
@@ -120,7 +136,7 @@ ${data.totalAmount && data.depositAmount && data.totalAmount > data.depositAmoun
 
 Your order is now in our production queue.
 
-Track your order: ${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}
+Track your order: ${getSiteUrl()}/track-order?order=${data.orderNumber}
 
 Thank you for your business!
 Neighborhood Print Shop
@@ -135,7 +151,7 @@ Dear ${data.customerName || 'Customer'},
 Great news! Your digital proof for order ${data.orderNumber} is ready for review.
 
 Please review your proof and approve it so we can begin production:
-${data.proofUrl || `${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}`}
+${data.proofUrl || `${getSiteUrl()}/track-order?order=${data.orderNumber}`}
 
 Please review carefully for:
 - Spelling and text accuracy
@@ -176,7 +192,7 @@ Your order ${data.orderNumber} status has been updated.
 
 New Status: ${data.status?.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) || 'Updated'}
 
-Track your order: ${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/track-order?order=${data.orderNumber}
+Track your order: ${getSiteUrl()}/track-order?order=${data.orderNumber}
 
 Thank you!
 Neighborhood Print Shop
@@ -193,7 +209,7 @@ We noticed you started building a custom order with us but didn't finish. No wor
 ${data.garmentInfo ? `Your selection: ${data.garmentInfo}` : ''}
 
 Ready to complete your order? Just visit us at:
-${process.env.REPLIT_DEPLOYMENT_URL || 'https://neighborhoodclt.com'}/wholesale
+${getSiteUrl()}/wholesale
 
 Need help? Our team is here to assist with:
 - Design questions
