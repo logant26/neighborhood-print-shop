@@ -1402,7 +1402,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                       ) : (
                         <div className="text-sm text-muted-foreground">
                           <p>{selectedProduct.brandName} {selectedProduct.styleName} in {selectedColor}.</p>
-                          <p className="mt-2">Available in {availableSizes.length > 0 ? availableSizes.join(', ') : 'various sizes'}. Ready for custom screen printing, DTF, or embroidery.</p>
+                          <p className="mt-2">Available in {availableSizes.length > 0 ? availableSizes.join(', ') : 'various sizes'}. Ready for custom printing or embroidery.</p>
                         </div>
                       )}
                     </div>
