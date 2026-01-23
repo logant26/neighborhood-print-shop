@@ -584,20 +584,20 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     prevColorOptionsLength.current = colorOptions.length;
   }, [selectedProduct, colorOptions.length]);
   
-  // Get effective base price - simple: manualBasePrice first, then basePrice from database
+  // Get effective base price - manualBasePrice first, then live API, then stored database price
   const effectiveBasePrice = useMemo(() => {
     if (!selectedProduct) return 0;
     // Priority 1: Manual price override (admin-set)
     const manualPrice = parseFloat(selectedProduct.manualBasePrice || "0");
     if (manualPrice > 0) return manualPrice;
-    // Priority 2: Stored base price from database
-    const basePrice = parseFloat(selectedProduct.basePrice || "0");
-    if (basePrice > 0) return basePrice;
-    // Priority 3: Get price from S&S API live data
+    // Priority 2: Live S&S API price (most current)
     if (ssProducts && ssProducts.length > 0) {
       const prices = ssProducts.map(p => p.piecePrice || 0).filter(p => p > 0);
       if (prices.length > 0) return Math.min(...prices);
     }
+    // Priority 3: Stored base price from database (fallback if API unavailable)
+    const basePrice = parseFloat(selectedProduct.basePrice || "0");
+    if (basePrice > 0) return basePrice;
     return 0;
   }, [selectedProduct, ssProducts]);
   
