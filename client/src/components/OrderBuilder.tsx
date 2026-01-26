@@ -1831,9 +1831,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                             <Badge variant="outline" className="text-xs">
                               {locationLabel}
                             </Badge>
-                            <span className="text-xs text-muted-foreground">
-                              {design.artworkWidth}"×{design.artworkHeight}"
-                            </span>
                             {!design.previewUrl && (
                               <Badge variant="secondary" className="text-[10px]">Vector</Badge>
                             )}
