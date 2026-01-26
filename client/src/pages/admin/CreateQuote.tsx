@@ -1230,10 +1230,11 @@ export default function CreateQuote() {
                       {/* Mockup Preview - shows product with artwork overlay */}
                       {item.productId && (
                         <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
+                          <div className="flex flex-wrap items-center gap-2 mb-2">
                             <p className="text-xs text-muted-foreground">Mockup Preview</p>
                             {/* Artwork Size Controls */}
-                            <div className="flex items-center gap-1 ml-auto">
+                            <div className="flex items-center gap-1 ml-auto text-xs text-muted-foreground">
+                              <span>Size:</span>
                               <Input
                                 type="text"
                                 inputMode="decimal"
@@ -1242,10 +1243,10 @@ export default function CreateQuote() {
                                   const val = parseFloat(e.target.value.replace(/[^0-9.]/g, '')) || 1;
                                   updateImprint(item.id, imprint.id, "artworkWidth", val);
                                 }}
-                                className="w-12 h-6 text-xs text-center px-1"
+                                className="w-14 text-center"
                                 data-testid={`input-art-width-${imprint.id}`}
                               />
-                              <span className="text-xs text-muted-foreground">×</span>
+                              <span>×</span>
                               <Input
                                 type="text"
                                 inputMode="decimal"
@@ -1254,10 +1255,10 @@ export default function CreateQuote() {
                                   const val = parseFloat(e.target.value.replace(/[^0-9.]/g, '')) || 1;
                                   updateImprint(item.id, imprint.id, "artworkHeight", val);
                                 }}
-                                className="w-12 h-6 text-xs text-center px-1"
+                                className="w-14 text-center"
                                 data-testid={`input-art-height-${imprint.id}`}
                               />
-                              <span className="text-xs text-muted-foreground">in</span>
+                              <span>in</span>
                             </div>
                           </div>
                           {/* View Tabs */}
@@ -1265,20 +1266,26 @@ export default function CreateQuote() {
                             {(['front', 'back', 'left', 'right'] as const).map(view => {
                               const currentView = mockupViews[imprint.id] || 'front';
                               const isActive = currentView === view;
+                              const selectedColorData = item.colorData.find(c => c.colorName === item.color);
+                              
+                              // Check if view-specific image exists
+                              const hasImage = view === 'front' ? true : 
+                                view === 'back' ? !!selectedColorData?.colorBackImage :
+                                (view === 'left' || view === 'right') ? !!selectedColorData?.colorSideImage : true;
+                              
                               return (
-                                <button
+                                <Button
                                   key={view}
                                   type="button"
+                                  size="sm"
+                                  variant={isActive ? 'default' : 'outline'}
+                                  disabled={!hasImage && view !== 'front'}
                                   onClick={() => setMockupViews(prev => ({ ...prev, [imprint.id]: view }))}
-                                  className={`px-2 py-0.5 text-xs rounded ${
-                                    isActive 
-                                      ? 'bg-primary text-primary-foreground' 
-                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                                  }`}
                                   data-testid={`view-tab-${view}-${imprint.id}`}
                                 >
                                   {view.charAt(0).toUpperCase() + view.slice(1)}
-                                </button>
+                                  {!hasImage && view !== 'front' && <span className="ml-1 text-xs opacity-50">*</span>}
+                                </Button>
                               );
                             })}
                           </div>
