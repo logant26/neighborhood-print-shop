@@ -948,12 +948,14 @@ export default function CreateQuote() {
                   <div className="relative">
                     <DollarSign className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
+                      type="text"
+                      inputMode="decimal"
                       value={item.unitPrice.toFixed(2)}
-                      onChange={(e) => updateLineItem(item.id, "unitPrice", parseFloat(e.target.value) || 0)}
-                      className="pl-7"
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[^0-9.]/g, '');
+                        updateLineItem(item.id, "unitPrice", parseFloat(val) || 0);
+                      }}
+                      className="pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       data-testid={`input-price-${item.id}`}
                     />
                   </div>
@@ -980,11 +982,15 @@ export default function CreateQuote() {
                     <div key={size} className="flex flex-col items-center gap-1">
                       <span className="text-xs font-medium text-muted-foreground">{size}</span>
                       <Input
-                        type="number"
-                        min="0"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
                         value={item.sizeQuantities[size] || ""}
-                        onChange={(e) => updateSizeQuantity(item.id, size, parseInt(e.target.value) || 0)}
-                        className="w-14 text-center h-8 text-sm"
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/[^0-9]/g, '');
+                          updateSizeQuantity(item.id, size, parseInt(val) || 0);
+                        }}
+                        className="w-14 text-center h-8 text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         placeholder="0"
                         data-testid={`input-size-${size}-${item.id}`}
                       />
@@ -1062,12 +1068,15 @@ export default function CreateQuote() {
                       {imprint.method === 'screen' && (
                         <>
                           <Input
-                            type="number"
-                            min="1"
-                            max="6"
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
                             value={imprint.colors}
-                            onChange={(e) => updateImprint(item.id, imprint.id, "colors", parseInt(e.target.value) || 1)}
-                            className="w-14 h-8"
+                            onChange={(e) => {
+                              const val = Math.min(6, Math.max(1, parseInt(e.target.value.replace(/[^0-9]/g, '')) || 1));
+                              updateImprint(item.id, imprint.id, "colors", val);
+                            }}
+                            className="w-14 h-8 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             data-testid={`input-colors-${imprint.id}`}
                           />
                           <span className="text-xs text-muted-foreground">colors</span>
@@ -1076,24 +1085,26 @@ export default function CreateQuote() {
                       {imprint.method === 'dtf' && (
                         <>
                           <Input
-                            type="number"
-                            min="1"
-                            max="22"
-                            step="0.5"
+                            type="text"
+                            inputMode="decimal"
                             value={imprint.artworkWidth}
-                            onChange={(e) => updateImprint(item.id, imprint.id, "artworkWidth", parseFloat(e.target.value) || 1)}
-                            className="w-14 h-8"
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/[^0-9.]/g, '');
+                              updateImprint(item.id, imprint.id, "artworkWidth", parseFloat(val) || 1);
+                            }}
+                            className="w-14 h-8 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             data-testid={`input-width-${imprint.id}`}
                           />
                           <span className="text-xs text-muted-foreground">×</span>
                           <Input
-                            type="number"
-                            min="1"
-                            max="22"
-                            step="0.5"
+                            type="text"
+                            inputMode="decimal"
                             value={imprint.artworkHeight}
-                            onChange={(e) => updateImprint(item.id, imprint.id, "artworkHeight", parseFloat(e.target.value) || 1)}
-                            className="w-14 h-8"
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/[^0-9.]/g, '');
+                              updateImprint(item.id, imprint.id, "artworkHeight", parseFloat(val) || 1);
+                            }}
+                            className="w-14 h-8 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             data-testid={`input-height-${imprint.id}`}
                           />
                           <span className="text-xs text-muted-foreground">inches</span>
@@ -1319,20 +1330,28 @@ export default function CreateQuote() {
                   </div>
                   <div className="col-span-1">
                     <Input
-                      type="number"
-                      min="1"
-                      value={fee.quantity}
-                      onChange={(e) => updateFee(fee.id, "quantity", parseInt(e.target.value) || 1)}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={fee.quantity || ""}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[^0-9]/g, '');
+                        updateFee(fee.id, "quantity", parseInt(val) || 1);
+                      }}
+                      className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       data-testid={`input-fee-qty-${fee.id}`}
                     />
                   </div>
                   <div className="col-span-2">
                     <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={fee.amount}
-                      onChange={(e) => updateFee(fee.id, "amount", parseFloat(e.target.value) || 0)}
+                      type="text"
+                      inputMode="decimal"
+                      value={fee.amount || ""}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[^0-9.]/g, '');
+                        updateFee(fee.id, "amount", parseFloat(val) || 0);
+                      }}
+                      className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       data-testid={`input-fee-amount-${fee.id}`}
                     />
                   </div>
