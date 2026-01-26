@@ -970,6 +970,50 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Get quote by ID with parsed items/imprints
+  app.get("/api/admin/quotes/:id", requireAdmin, async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Quote not found" });
+      }
+      
+      // Parse the quote data from notes field
+      let quoteData: any = {};
+      try {
+        quoteData = order.notes ? JSON.parse(order.notes) : {};
+      } catch {
+        quoteData = {};
+      }
+      
+      // Return order with parsed items and imprints
+      res.json({
+        success: true,
+        id: order.id,
+        orderNumber: order.orderNumber,
+        contactName: order.contactName,
+        contactEmail: order.contactEmail,
+        contactPhone: order.contactPhone,
+        organizationName: order.organizationName,
+        status: order.status,
+        totalPrice: order.totalPrice,
+        items: quoteData.items || [],
+        fees: quoteData.fees || [],
+        nickname: quoteData.nickname,
+        customerNotes: quoteData.customerNotes,
+        productionNotes: quoteData.productionNotes,
+        totalQuantity: quoteData.totalQuantity,
+        itemTotal: quoteData.itemTotal,
+        feesTotal: quoteData.feesTotal,
+        salesTax: quoteData.salesTax,
+        salesTaxRate: quoteData.salesTaxRate,
+      });
+    } catch (error: any) {
+      console.error("Get quote error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to get quote" });
+    }
+  });
+
   // Admin: Create quote manually
   app.post("/api/admin/quotes", requireAdmin, async (req, res) => {
     try {
@@ -1054,6 +1098,51 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Create quote error:", error);
       res.status(500).json({ success: false, error: error.message || "Failed to create quote" });
+    }
+  });
+
+  // Admin: Update artwork position in quote
+  app.patch("/api/admin/quotes/:id/artwork", requireAdmin, async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Quote not found" });
+      }
+      
+      const { itemId, imprintId, artworkX, artworkY, artworkWidth, artworkHeight, artworkRotation } = req.body;
+      
+      // Parse existing quote data from notes
+      let quoteData: any = {};
+      try {
+        quoteData = order.notes ? JSON.parse(order.notes) : {};
+      } catch {
+        quoteData = {};
+      }
+      
+      // Find and update the specific imprint
+      if (quoteData.items && Array.isArray(quoteData.items)) {
+        const item = quoteData.items.find((i: any) => i.id === itemId);
+        if (item && item.imprints && Array.isArray(item.imprints)) {
+          const imprint = item.imprints.find((imp: any) => imp.id === imprintId);
+          if (imprint) {
+            imprint.artworkX = artworkX;
+            imprint.artworkY = artworkY;
+            imprint.artworkWidth = artworkWidth;
+            imprint.artworkHeight = artworkHeight;
+            imprint.artworkRotation = artworkRotation;
+          }
+        }
+      }
+      
+      // Update the order with new notes
+      await storage.updateWholesaleOrder(order.id, {
+        notes: JSON.stringify(quoteData),
+      });
+      
+      res.json({ success: true, message: "Artwork position updated" });
+    } catch (error: any) {
+      console.error("Update artwork error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to update artwork" });
     }
   });
 

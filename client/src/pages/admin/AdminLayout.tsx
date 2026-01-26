@@ -42,6 +42,7 @@ import AdminRetailProducts from "./AdminRetailProducts";
 import AdminPricing from "./AdminPricing";
 import AdminCoupons from "./AdminCoupons";
 import CreateQuote from "./CreateQuote";
+import MockupEditor from "./MockupEditor";
 
 interface AdminUser {
   id: string;
@@ -234,6 +235,8 @@ export default function AdminLayout() {
               <Route path="/admin" component={AdminDashboard} />
               <Route path="/admin/orders" component={AdminOrders} />
               <Route path="/admin/create-quote" component={CreateQuote} />
+              <Route path="/admin/quote/:id" component={CreateQuote} />
+              <Route path="/admin/mockup-editor/:quoteId/:itemId/:imprintId" component={MockupEditor} />
               <Route path="/admin/catalog" component={AdminCatalog} />
               <Route path="/admin/retail" component={AdminRetailProducts} />
               <Route path="/admin/pricing" component={AdminPricing} />

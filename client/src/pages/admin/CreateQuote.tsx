@@ -114,6 +114,9 @@ interface Imprint {
   stitchCount: number;      // For embroidery (in thousands, e.g., 7 = 7000 stitches)
   artworkWidth: number;     // For DTF (inches)
   artworkHeight: number;    // For DTF (inches)
+  artworkX: number;         // X position (percentage)
+  artworkY: number;         // Y position (percentage)
+  artworkRotation: number;  // Rotation in degrees
   description: string;
   artworkUrl: string | null;  // Uploaded artwork preview URL
   artworkFileName: string | null;  // Original file name
@@ -389,6 +392,9 @@ export default function CreateQuote() {
           stitchCount: 7,  // Default 7k stitches
           artworkWidth: 10, // Default 10" width
           artworkHeight: 10, // Default 10" height
+          artworkX: 50,  // Centered horizontally
+          artworkY: 40,  // Near top/chest area
+          artworkRotation: 0,
           description: "",
           artworkUrl: null,
           artworkFileName: null
@@ -1353,23 +1359,18 @@ export default function CreateQuote() {
                               const artWidth = Math.min((imprint.artworkWidth * pixelsPerInch / containerWidth) * 100, 80);
                               const artHeight = Math.min((imprint.artworkHeight * pixelsPerInch / 224) * 100, 80);
                               
-                              // Position based on location
-                              let top = '48%';
-                              let left = '50%';
-                              if (imprint.location === 'Left Chest') {
-                                top = '32%'; left = '62%';
-                              } else if (imprint.location === 'Right Chest') {
-                                top = '32%'; left = '38%';
-                              } else if (imprint.location.includes('Sleeve')) {
-                                top = '35%'; left = '50%';
-                              }
+                              // Use saved position or default based on location
+                              const top = imprint.artworkY ?? 48;
+                              const left = imprint.artworkX ?? 50;
+                              const rotation = imprint.artworkRotation ?? 0;
                               
                               return (
                                 <div 
                                   className="absolute flex items-center justify-center pointer-events-none"
                                   style={{
-                                    top, left,
-                                    transform: 'translate(-50%, -50%)',
+                                    top: `${top}%`,
+                                    left: `${left}%`,
+                                    transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
                                     width: `${artWidth}%`,
                                     height: `${artHeight}%`,
                                   }}
