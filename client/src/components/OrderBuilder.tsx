@@ -207,7 +207,7 @@ const getDefaultLocationSetting = (locationId: string): LocationSetting => {
   }
   // Fallback to standard front sizing
   return {
-    artworkPreset: 'standard-front',
+    artworkPreset: 'full-front',
     artworkWidth: 11,
     artworkHeight: 13,
     colorCount: 1,
@@ -727,7 +727,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           previewUrl: null,
           notes: '',
           location: '',
-          artworkPreset: 'standard-front',
+          artworkPreset: 'full-front',
           artworkWidth: 10,
           artworkHeight: 12,
           colorCount: 1,
@@ -763,7 +763,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           previewUrl,
           notes: '',
           location: '',
-          artworkPreset: 'standard-front',
+          artworkPreset: 'full-front',
           artworkWidth: 10,
           artworkHeight: 12,
           colorCount: 1,
@@ -776,7 +776,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           previewUrl: null,
           notes: '',
           location: '',
-          artworkPreset: 'standard-front',
+          artworkPreset: 'full-front',
           artworkWidth: 10,
           artworkHeight: 12,
           colorCount: 1,
