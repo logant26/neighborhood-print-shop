@@ -82,6 +82,11 @@ export const wholesaleOrders = pgTable("wholesale_orders", {
   rushFee: decimal("rush_fee", { precision: 10, scale: 2 }),
   depositAmount: decimal("deposit_amount", { precision: 10, scale: 2 }),
   depositPaid: boolean("deposit_paid").default(false),
+  paidAmount: decimal("paid_amount", { precision: 10, scale: 2 }).default("0.00"),
+  stripeSessionId: text("stripe_session_id"),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  paymentStatus: text("payment_status").default("unpaid"),
+  lastPaymentDate: timestamp("last_payment_date"),
   proofUrl: text("proof_url"),
   proofApprovedAt: timestamp("proof_approved_at"),
   trackingNumber: text("tracking_number"),
@@ -130,6 +135,32 @@ export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHist
 });
 export type InsertOrderStatusHistory = z.infer<typeof insertOrderStatusHistorySchema>;
 export type OrderStatusHistory = typeof orderStatusHistory.$inferSelect;
+
+// Payment transactions table for income tracking
+export const payments = pgTable("payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull(),
+  orderNumber: text("order_number").notNull(),
+  stripeSessionId: text("stripe_session_id"),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").default("usd"),
+  paymentType: text("payment_type").notNull(), // 'deposit' | 'full' | 'balance'
+  status: text("status").notNull().default("pending"), // 'pending' | 'completed' | 'failed' | 'refunded'
+  customerEmail: text("customer_email"),
+  customerName: text("customer_name"),
+  stripeReceiptUrl: text("stripe_receipt_url"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertPaymentSchema = createInsertSchema(payments).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+export type Payment = typeof payments.$inferSelect;
 
 export const abandonedCarts = pgTable("abandoned_carts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
