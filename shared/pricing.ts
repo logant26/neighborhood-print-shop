@@ -288,30 +288,39 @@ export function chooseBestPrintMethod(params: {
 }): { method: PrintMethod; pricing: DecorationPricing; reason: string } {
   const { quantity, colorCount } = params;
   
-  // Full Color (99) or more than 6 colors → always use DTF
-  if (colorCount > 6 || colorCount === 99) {
+  // Rule 1: Under 20 pieces → always DTF (small runs not cost-effective for screen setup)
+  if (quantity < 20) {
     const pricing = calculateDecorationPricing({
       ...params,
       printMethod: 'dtf',
     });
-    return { method: 'dtf', pricing, reason: 'Full color designs use digital printing' };
+    return { method: 'dtf', pricing, reason: 'Digital printing is ideal for orders under 20 pieces' };
   }
   
-  // 1-6 colors with quantity under 24 → use DTF
-  if (quantity < 24) {
+  // Rule 2: Over 3 colors with quantity under 65 → DTF (screen setup not justified)
+  if (colorCount > 3 && quantity < 65) {
     const pricing = calculateDecorationPricing({
       ...params,
       printMethod: 'dtf',
     });
-    return { method: 'dtf', pricing, reason: 'Digital printing is ideal for orders under 24 pieces' };
+    return { method: 'dtf', pricing, reason: 'Digital printing is ideal for multi-color designs under 65 pieces' };
   }
   
-  // 1-6 colors with quantity 24 or more → use Screen Print
+  // Rule 3: Over 3 colors with quantity 65+ → Screen Print (bulk justifies setup)
+  if (colorCount > 3 && quantity >= 65) {
+    const pricing = calculateDecorationPricing({
+      ...params,
+      printMethod: 'screen',
+    });
+    return { method: 'screen', pricing, reason: 'Screen printing is cost-effective for large bulk orders' };
+  }
+  
+  // Rule 4: 1-3 colors with quantity 20+ → Screen Print (standard screen print territory)
   const pricing = calculateDecorationPricing({
     ...params,
     printMethod: 'screen',
   });
-  return { method: 'screen', pricing, reason: 'Screen printing is ideal for larger orders with spot colors' };
+  return { method: 'screen', pricing, reason: 'Screen printing is ideal for orders with 1-3 colors' };
 }
 
 /**
@@ -319,9 +328,11 @@ export function chooseBestPrintMethod(params: {
  * @deprecated Use chooseBestPrintMethod instead for accurate cost comparison
  */
 export function getRecommendedPrintMethod(quantity: number, colorCount: number): 'screen' | 'dtf' {
-  // DTF is better for: high color counts (>6) or very small quantities
-  if (colorCount > 6) return 'dtf';
-  if (quantity < 12) return 'dtf'; // Very small orders are easier with DTF
+  // Under 20 pieces → DTF
+  if (quantity < 20) return 'dtf';
+  // Over 3 colors with quantity under 65 → DTF
+  if (colorCount > 3 && quantity < 65) return 'dtf';
+  // Everything else → Screen Print
   return 'screen';
 }
 
