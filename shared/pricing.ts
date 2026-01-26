@@ -36,7 +36,7 @@ export const DTF_GANG_SHEET_COSTS: { height: number; cost: number }[] = [
 
 export const DTF_CONFIG = {
   gangSheetWidth: 22,           // inches (fixed)
-  cuttingLaborPerArtwork: 0.35, // $0.35 per artwork for cutting
+  cuttingLaborPerArtwork: 0.15, // $0.15 per artwork for cutting
   spacingBetweenPrints: 0.5,    // inches between prints
 };
 
@@ -81,10 +81,10 @@ export const EMBROIDERY_FACILITY_COSTS: Record<string, Record<string, number>> =
 // ADDITIONAL COSTS & OVERHEAD
 // ============================================
 export const OVERHEAD_CONFIG = {
-  handlingFeePerPiece: 0.50,   // Folding, QC, packing per piece
+  handlingFeePerPiece: 0,      // No handling fee
   overheadPercentage: 0.12,   // 12% shop overhead on subtotal
   rushOrderPremium: 0.25,     // 25% premium for rush orders
-  decorationMarkup: 2.0,      // Double facility costs (2x markup)
+  decorationMarkup: 1.5,      // 1.5x markup on facility costs
 };
 
 // ============================================
