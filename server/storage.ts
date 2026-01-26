@@ -33,7 +33,10 @@ import {
   type InsertCoupon,
   type AbandonedCart,
   type InsertAbandonedCart,
+  type Payment,
+  type InsertPayment,
   retailProducts,
+  payments,
   wholesaleOrders,
   customStores,
   customStoreProducts,
@@ -169,6 +172,15 @@ export interface IStorage {
   updateCoupon(id: string, updates: Partial<InsertCoupon>): Promise<Coupon | undefined>;
   deleteCoupon(id: string): Promise<boolean>;
   incrementCouponUsage(id: string): Promise<Coupon | undefined>;
+
+  // Payment tracking
+  updateOrderStripeSession(orderId: string, sessionId: string): Promise<WholesaleOrder | undefined>;
+  updateOrderPaymentConfirmed(orderId: string, paymentIntentId: string, amount: string, depositType: string): Promise<WholesaleOrder | undefined>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  updatePaymentStatus(sessionId: string, status: string, paymentIntentId?: string, receiptUrl?: string): Promise<Payment | undefined>;
+  getPaymentBySessionId(sessionId: string): Promise<Payment | undefined>;
+  getPayments(options?: { orderId?: string; startDate?: Date; endDate?: Date }): Promise<Payment[]>;
+  getPaymentStats(): Promise<{ totalPayments: number; totalAmount: number; completedCount: number }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -851,6 +863,95 @@ export class DatabaseStorage implements IStorage {
         eq(abandonedCarts.recovered, false),
         lte(abandonedCarts.createdAt, twentyFourHoursAgo)
       ));
+  }
+
+  // Payment tracking methods
+  async updateOrderStripeSession(orderId: string, sessionId: string): Promise<WholesaleOrder | undefined> {
+    const [updated] = await db.update(wholesaleOrders)
+      .set({ 
+        stripeSessionId: sessionId,
+        paymentStatus: 'pending'
+      })
+      .where(eq(wholesaleOrders.id, orderId))
+      .returning();
+    return updated;
+  }
+
+  async updateOrderPaymentConfirmed(orderId: string, paymentIntentId: string, amount: string, depositType: string): Promise<WholesaleOrder | undefined> {
+    const newStatus = depositType === 'full' ? 'paid' : 'deposit_paid';
+    const currentOrder = await this.getWholesaleOrder(orderId);
+    const currentPaid = parseFloat(currentOrder?.paidAmount || '0');
+    const newPaidAmount = (currentPaid + parseFloat(amount)).toFixed(2);
+    
+    const [updated] = await db.update(wholesaleOrders)
+      .set({ 
+        stripePaymentIntentId: paymentIntentId,
+        paidAmount: newPaidAmount,
+        paymentStatus: depositType === 'full' ? 'paid' : 'deposit_paid',
+        depositPaid: depositType === 'deposit' ? true : undefined,
+        lastPaymentDate: new Date(),
+        status: newStatus
+      })
+      .where(eq(wholesaleOrders.id, orderId))
+      .returning();
+    
+    // Add status history entry
+    if (updated) {
+      await this.addOrderStatusHistoryEntry(orderId, newStatus, 
+        `Payment confirmed: $${amount} (${depositType === 'full' ? 'Full payment' : '50% deposit'})`);
+    }
+    
+    return updated;
+  }
+
+  async createPayment(payment: InsertPayment): Promise<Payment> {
+    const [created] = await db.insert(payments).values(payment).returning();
+    return created;
+  }
+
+  async updatePaymentStatus(sessionId: string, status: string, paymentIntentId?: string, receiptUrl?: string): Promise<Payment | undefined> {
+    const updateData: Record<string, any> = { 
+      status,
+      completedAt: status === 'completed' ? new Date() : undefined
+    };
+    if (paymentIntentId) updateData.stripePaymentIntentId = paymentIntentId;
+    if (receiptUrl) updateData.stripeReceiptUrl = receiptUrl;
+    
+    const [updated] = await db.update(payments)
+      .set(updateData)
+      .where(eq(payments.stripeSessionId, sessionId))
+      .returning();
+    return updated;
+  }
+
+  async getPaymentBySessionId(sessionId: string): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.stripeSessionId, sessionId));
+    return payment;
+  }
+
+  async getPayments(options?: { orderId?: string; startDate?: Date; endDate?: Date }): Promise<Payment[]> {
+    let query = db.select().from(payments);
+    const conditions: any[] = [];
+    
+    if (options?.orderId) conditions.push(eq(payments.orderId, options.orderId));
+    if (options?.startDate) conditions.push(gte(payments.createdAt, options.startDate));
+    if (options?.endDate) conditions.push(lte(payments.createdAt, options.endDate));
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    return query.orderBy(desc(payments.createdAt));
+  }
+
+  async getPaymentStats(): Promise<{ totalPayments: number; totalAmount: number; completedCount: number }> {
+    const allPayments = await db.select().from(payments).where(eq(payments.status, 'completed'));
+    const totalAmount = allPayments.reduce((sum, p) => sum + parseFloat(p.amount), 0);
+    return {
+      totalPayments: allPayments.length,
+      totalAmount,
+      completedCount: allPayments.length
+    };
   }
 }
 

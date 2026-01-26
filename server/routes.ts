@@ -792,6 +792,73 @@ export async function registerRoutes(
     }
   });
 
+  // Stripe webhook handler - verifies actual payment completion
+  app.post("/api/stripe/webhook", express.raw({ type: 'application/json' }), async (req, res) => {
+    const stripe = await getUncachableStripeClient();
+    const sig = req.headers['stripe-signature'];
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    
+    let event;
+    
+    try {
+      if (webhookSecret && sig) {
+        // Verify webhook signature if secret is configured
+        event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+      } else {
+        // Fallback for development without signature verification
+        event = JSON.parse(req.body.toString());
+      }
+    } catch (err: any) {
+      console.error('Webhook signature verification failed:', err.message);
+      return res.status(400).send(`Webhook Error: ${err.message}`);
+    }
+    
+    // Handle the checkout.session.completed event
+    if (event.type === 'checkout.session.completed') {
+      const session = event.data.object;
+      const { orderId, orderNumber, depositType, amount, customerEmail, customerName } = session.metadata || {};
+      
+      console.log(`Payment completed for order ${orderNumber}: $${amount} (${depositType})`);
+      
+      if (orderId) {
+        try {
+          // Update the payment record to completed
+          await storage.updatePaymentStatus(
+            session.id, 
+            'completed', 
+            session.payment_intent as string,
+            session.receipt_url
+          );
+          
+          // Update the order with confirmed payment
+          await storage.updateOrderPaymentConfirmed(
+            orderId,
+            session.payment_intent as string,
+            amount || '0',
+            depositType || 'deposit'
+          );
+          
+          console.log(`Order ${orderNumber} payment confirmed and status updated`);
+        } catch (error) {
+          console.error('Error updating order after payment:', error);
+        }
+      }
+    }
+    
+    // Handle failed payments
+    if (event.type === 'checkout.session.expired' || event.type === 'payment_intent.payment_failed') {
+      const session = event.data.object;
+      const sessionId = session.id || session.latest_checkout_session;
+      
+      if (sessionId) {
+        await storage.updatePaymentStatus(sessionId, 'failed');
+        console.log(`Payment failed/expired for session ${sessionId}`);
+      }
+    }
+    
+    res.json({ received: true });
+  });
+
   app.post("/api/wholesale/orders/:id/checkout", async (req, res) => {
     try {
       const order = await storage.getWholesaleOrder(req.params.id);
@@ -829,20 +896,32 @@ export async function registerRoutes(
           quantity: 1,
         }],
         mode: 'payment',
-        success_url: `${req.protocol}://${req.get('host')}/order-confirmation/${order.orderNumber}?payment=success`,
+        success_url: `${req.protocol}://${req.get('host')}/order-confirmation/${order.orderNumber}?payment=pending`,
         cancel_url: `${req.protocol}://${req.get('host')}/wholesale?payment=cancelled`,
         metadata: {
           orderId: order.id,
           orderNumber: order.orderNumber,
           depositType,
+          amount: (amount / 100).toFixed(2),
+          customerEmail: order.contactEmail,
+          customerName: order.contactName,
         },
       });
 
-      if (depositType === "full") {
-        await storage.updateOrderStatus(order.id, "paid", "Full payment received");
-      } else {
-        await storage.updateOrderStatus(order.id, "deposit_paid", "50% deposit received");
-      }
+      // Store the Stripe session ID but DON'T update status yet - webhook will confirm payment
+      await storage.updateOrderStripeSession(order.id, session.id);
+      
+      // Create pending payment record
+      await storage.createPayment({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        stripeSessionId: session.id,
+        amount: (amount / 100).toFixed(2),
+        paymentType: depositType,
+        status: 'pending',
+        customerEmail: order.contactEmail,
+        customerName: order.contactName,
+      });
 
       res.json({ success: true, url: session.url });
     } catch (error) {
