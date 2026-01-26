@@ -1542,7 +1542,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                         
                         <div className="grid grid-cols-2 gap-3 mt-3">
                           <div>
-                            <Label className="text-xs text-muted-foreground">Artwork Size</Label>
+                            <Label className="text-xs text-muted-foreground">Placement</Label>
                             <Select 
                               value={design.artworkPreset} 
                               onValueChange={(v) => updateDesignPreset(design.id, v)}
@@ -1638,17 +1638,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                           </div>
                         )}
                         
-                        <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                          <Ruler className="h-3 w-3" />
-                          <span>
-                            {design.artworkWidth}" × {design.artworkHeight}" • 
-                            {printMethod === 'embroidery' 
-                              ? ` ${design.stitchCount.toLocaleString()} stitches` 
-                              : design.colorCount === 99 
-                                ? ' Full Color' 
-                                : ` ${design.colorCount} ${design.colorCount === 1 ? 'color' : 'colors'}`}
-                          </span>
-                        </div>
+{/* Dimensions hidden from customer - admin will finalize */}
                       </div>
                     </div>
                     
@@ -1951,10 +1941,10 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
               {designs.length > 0 && (
                 <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-2">
-                    <Ruler className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Artwork Size</span>
+                    <MapPin className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm">Locations</span>
                   </div>
-                  <span className="font-medium">{getArtworkDimensionsForPricing().width}" × {getArtworkDimensionsForPricing().height}"</span>
+                  <span className="font-medium">{designs.length}</span>
                 </div>
               )}
               {rushOrder && (
