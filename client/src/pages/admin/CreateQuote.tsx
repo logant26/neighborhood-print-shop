@@ -525,6 +525,11 @@ export default function CreateQuote() {
   const itemTotal = garmentTotal + imprintTotal;
   const feesTotal = fees.reduce((sum, fee) => sum + (fee.quantity * fee.amount), 0);
   const subTotal = itemTotal + feesTotal;
+  
+  // NC Sales Tax (7.25%)
+  const NC_SALES_TAX_RATE = 0.0725;
+  const salesTax = subTotal * NC_SALES_TAX_RATE;
+  const grandTotal = subTotal + salesTax;
 
   // Create quote mutation
   const createQuote = useMutation({
@@ -560,7 +565,8 @@ export default function CreateQuote() {
         totalQuantity,
         itemTotal,
         feesTotal,
-        totalPrice: subTotal,
+        salesTax,
+        totalPrice: grandTotal,
         sendEmail
       };
 
@@ -1402,9 +1408,18 @@ export default function CreateQuote() {
                 <span>${feesTotal.toFixed(2)}</span>
               </div>
               <Separator />
-              <div className="flex justify-between font-bold text-lg">
-                <span>Sub Total</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Subtotal</span>
                 <span>${subTotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">NC Sales Tax (7.25%)</span>
+                <span>${salesTax.toFixed(2)}</span>
+              </div>
+              <Separator />
+              <div className="flex justify-between font-bold text-lg">
+                <span>Total</span>
+                <span>${grandTotal.toFixed(2)}</span>
               </div>
             </div>
           </div>

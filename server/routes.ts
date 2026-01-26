@@ -977,7 +977,7 @@ export async function registerRoutes(
         contactName, contactEmail, contactPhone, organization, 
         nickname, customerNotes, productionNotes,
         items, fees, 
-        totalQuantity, itemTotal, feesTotal, totalPrice, 
+        totalQuantity, itemTotal, feesTotal, salesTax, totalPrice, 
         sendEmail, isRush
       } = req.body;
       
@@ -995,6 +995,8 @@ export async function registerRoutes(
         totalQuantity: totalQuantity || 0,
         itemTotal: itemTotal || 0,
         feesTotal: feesTotal || 0,
+        salesTax: salesTax || 0,
+        salesTaxRate: 0.0725,
       };
       
       // Build print locations summary from items

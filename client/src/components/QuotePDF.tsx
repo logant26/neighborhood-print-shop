@@ -17,6 +17,8 @@ interface QuoteData {
     handlingTotal: number;
     overheadAmount: number;
     rushFee: number;
+    subtotal?: number;
+    salesTax?: number;
     total: number;
     pricePerPiece: number;
   };
@@ -219,6 +221,20 @@ export function generateQuoteHTML(data: QuoteData): string {
           `
               : ""
           }
+          ${
+            data.pricing.subtotal !== undefined
+              ? `
+          <div class="totals-row">
+            <span>Subtotal</span>
+            <span>${formatCurrency(data.pricing.subtotal)}</span>
+          </div>
+          `
+              : ""
+          }
+          <div class="totals-row">
+            <span>NC Sales Tax (7.25%)</span>
+            <span>${formatCurrency(data.pricing.salesTax || data.pricing.total * 0.0725)}</span>
+          </div>
           <div class="totals-row final">
             <span>Total</span>
             <span>${formatCurrency(data.pricing.total)}</span>

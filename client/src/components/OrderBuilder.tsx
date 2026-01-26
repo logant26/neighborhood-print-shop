@@ -2098,8 +2098,10 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   handlingTotal: pricingResult.breakdown.handlingTotal,
                   overheadAmount: pricingResult.breakdown.overheadAmount,
                   rushFee: pricingResult.breakdown.rushFee,
-                  total: pricingResult.total,
-                  pricePerPiece: pricingResult.pricePerPiece,
+                  subtotal: pricingResult.total,
+                  salesTax: pricingResult.total * 0.0725,
+                  total: pricingResult.total * 1.0725,
+                  pricePerPiece: (pricingResult.total * 1.0725) / totalQuantity,
                 },
                 isRushOrder: rushOrder,
               };
