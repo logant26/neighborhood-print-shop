@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight, ImageIcon, Upload, X } from "lucide-react";
@@ -140,6 +140,136 @@ interface Category {
   id: string;
   name: string;
   isExpanded: boolean;
+}
+
+interface DraggableArtworkProps {
+  artworkUrl: string;
+  widthPx: number;
+  heightPx: number;
+  posX: number;
+  posY: number;
+  containerWidth: number;
+  containerHeight: number;
+  pixelsPerInch: number;
+  onUpdate: (newWidth: number, newHeight: number, newX: number, newY: number) => void;
+}
+
+function DraggableArtwork({ 
+  artworkUrl, widthPx, heightPx, posX, posY, 
+  containerWidth, containerHeight, pixelsPerInch, onUpdate 
+}: DraggableArtworkProps) {
+  const [isDragging, setIsDragging] = useState(false);
+  const [isResizing, setIsResizing] = useState<string | null>(null);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [startPos, setStartPos] = useState({ x: posX, y: posY });
+  const [startSize, setStartSize] = useState({ w: widthPx, h: heightPx });
+  const artRef = useRef<HTMLDivElement>(null);
+
+  const handleMouseDown = (e: React.MouseEvent, action: 'drag' | 'resize', corner?: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (action === 'drag') {
+      setIsDragging(true);
+      setDragStart({ x: e.clientX, y: e.clientY });
+      setStartPos({ x: posX, y: posY });
+    } else if (action === 'resize' && corner) {
+      setIsResizing(corner);
+      setDragStart({ x: e.clientX, y: e.clientY });
+      setStartSize({ w: widthPx, h: heightPx });
+      setStartPos({ x: posX, y: posY });
+    }
+  };
+
+  useEffect(() => {
+    if (!isDragging && !isResizing) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+
+      if (isDragging) {
+        const newX = startPos.x + (dx / containerWidth) * 100;
+        const newY = startPos.y + (dy / containerHeight) * 100;
+        onUpdate(widthPx, heightPx, 
+          Math.max(10, Math.min(90, newX)), 
+          Math.max(10, Math.min(90, newY))
+        );
+      } else if (isResizing) {
+        let newW = startSize.w;
+        let newH = startSize.h;
+        const aspectRatio = startSize.w / startSize.h;
+        
+        if (isResizing.includes('e')) newW = Math.max(20, startSize.w + dx);
+        if (isResizing.includes('w')) newW = Math.max(20, startSize.w - dx);
+        if (isResizing.includes('s')) newH = Math.max(20, startSize.h + dy);
+        if (isResizing.includes('n')) newH = Math.max(20, startSize.h - dy);
+        
+        // Maintain aspect ratio on corner resize
+        if (isResizing.length === 2) {
+          newH = newW / aspectRatio;
+        }
+        
+        onUpdate(newW, newH, posX, posY);
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+      setIsResizing(null);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, isResizing, dragStart, startPos, startSize, widthPx, heightPx, posX, posY, containerWidth, containerHeight, onUpdate]);
+
+  const leftPx = (posX / 100) * containerWidth - widthPx / 2;
+  const topPx = (posY / 100) * containerHeight - heightPx / 2;
+
+  return (
+    <div
+      ref={artRef}
+      className={`absolute cursor-move select-none ${isDragging ? 'opacity-80' : ''}`}
+      style={{
+        left: leftPx,
+        top: topPx,
+        width: widthPx,
+        height: heightPx,
+      }}
+      onMouseDown={(e) => handleMouseDown(e, 'drag')}
+      data-testid="draggable-artwork"
+    >
+      <img 
+        src={artworkUrl} 
+        alt="Design" 
+        className="w-full h-full object-contain pointer-events-none"
+        style={{ opacity: 0.9 }}
+        draggable={false}
+      />
+      {/* Resize handles */}
+      <div 
+        className="absolute -top-1 -left-1 w-3 h-3 bg-primary rounded-full cursor-nw-resize"
+        onMouseDown={(e) => handleMouseDown(e, 'resize', 'nw')}
+      />
+      <div 
+        className="absolute -top-1 -right-1 w-3 h-3 bg-primary rounded-full cursor-ne-resize"
+        onMouseDown={(e) => handleMouseDown(e, 'resize', 'ne')}
+      />
+      <div 
+        className="absolute -bottom-1 -left-1 w-3 h-3 bg-primary rounded-full cursor-sw-resize"
+        onMouseDown={(e) => handleMouseDown(e, 'resize', 'sw')}
+      />
+      <div 
+        className="absolute -bottom-1 -right-1 w-3 h-3 bg-primary rounded-full cursor-se-resize"
+        onMouseDown={(e) => handleMouseDown(e, 'resize', 'se')}
+      />
+      {/* Border indicator */}
+      <div className="absolute inset-0 border-2 border-dashed border-primary/50 rounded pointer-events-none" />
+    </div>
+  );
 }
 
 export default function CreateQuote() {
@@ -1336,10 +1466,9 @@ export default function CreateQuote() {
                                 />
                               );
                             })()}
-                            {/* Artwork Overlay - show for image files */}
+                            {/* Interactive Artwork Overlay - drag to move, corners to resize */}
                             {imprint.artworkUrl && imprint.artworkUrl.startsWith('data:image/') && (() => {
                               const currentView = mockupViews[imprint.id] || 'front';
-                              // Determine if artwork should show on this view
                               const locationViewMap: Record<string, string> = {
                                 'Front': 'front',
                                 'Back': 'back',
@@ -1351,37 +1480,35 @@ export default function CreateQuote() {
                               const artworkView = locationViewMap[imprint.location] || 'front';
                               if (artworkView !== currentView) return null;
                               
-                              // Calculate artwork size as percentage of mockup container
-                              // Base: 20" garment width maps to ~80% of container width
-                              const containerWidth = 192; // 48 * 4 = w-48 = 192px
+                              const containerWidth = 192;
+                              const containerHeight = 224;
                               const garmentWidthInches = 20;
                               const pixelsPerInch = (containerWidth * 0.8) / garmentWidthInches;
-                              const artWidth = Math.min((imprint.artworkWidth * pixelsPerInch / containerWidth) * 100, 80);
-                              const artHeight = Math.min((imprint.artworkHeight * pixelsPerInch / 224) * 100, 80);
+                              const artWidthPx = imprint.artworkWidth * pixelsPerInch;
+                              const artHeightPx = imprint.artworkHeight * pixelsPerInch;
                               
-                              // Use saved position or default based on location
-                              const top = imprint.artworkY ?? 48;
-                              const left = imprint.artworkX ?? 50;
-                              const rotation = imprint.artworkRotation ?? 0;
+                              const posX = (imprint.artworkX ?? 50);
+                              const posY = (imprint.artworkY ?? 48);
                               
                               return (
-                                <div 
-                                  className="absolute flex items-center justify-center pointer-events-none"
-                                  style={{
-                                    top: `${top}%`,
-                                    left: `${left}%`,
-                                    transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
-                                    width: `${artWidth}%`,
-                                    height: `${artHeight}%`,
+                                <DraggableArtwork
+                                  artworkUrl={imprint.artworkUrl}
+                                  widthPx={artWidthPx}
+                                  heightPx={artHeightPx}
+                                  posX={posX}
+                                  posY={posY}
+                                  containerWidth={containerWidth}
+                                  containerHeight={containerHeight}
+                                  pixelsPerInch={pixelsPerInch}
+                                  onUpdate={(newWidth, newHeight, newX, newY) => {
+                                    const widthInches = newWidth / pixelsPerInch;
+                                    const heightInches = newHeight / pixelsPerInch;
+                                    updateImprint(item.id, imprint.id, "artworkWidth", Math.round(widthInches * 10) / 10);
+                                    updateImprint(item.id, imprint.id, "artworkHeight", Math.round(heightInches * 10) / 10);
+                                    updateImprint(item.id, imprint.id, "artworkX", Math.round(newX * 10) / 10);
+                                    updateImprint(item.id, imprint.id, "artworkY", Math.round(newY * 10) / 10);
                                   }}
-                                >
-                                  <img 
-                                    src={imprint.artworkUrl || undefined} 
-                                    alt="Design" 
-                                    className="max-w-full max-h-full object-contain"
-                                    style={{ opacity: 0.9 }}
-                                  />
-                                </div>
+                                />
                               );
                             })()}
                             {/* Show indicator for vector files since they can't be overlaid */}
