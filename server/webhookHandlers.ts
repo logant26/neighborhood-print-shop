@@ -24,14 +24,50 @@ export class WebhookHandlers {
         
         if (event.type === 'checkout.session.completed') {
           const session = event.data.object as any;
-          const orderNumber = session.metadata?.orderNumber;
+          const { orderId, orderNumber, depositType, amount } = session.metadata || {};
           
-          if (orderNumber) {
+          console.log(`Payment completed for order ${orderNumber}: $${amount} (${depositType})`);
+          
+          if (orderId) {
+            try {
+              // Update the payment record to completed
+              await storage.updatePaymentStatus(
+                session.id, 
+                'completed', 
+                session.payment_intent as string,
+                undefined // receipt_url not available on session
+              );
+              
+              // Update the order with confirmed payment
+              await storage.updateOrderPaymentConfirmed(
+                orderId,
+                session.payment_intent as string,
+                amount || '0',
+                depositType || 'deposit'
+              );
+              
+              console.log(`Order ${orderNumber} payment confirmed and status updated to ${depositType === 'full' ? 'paid' : 'deposit_paid'}`);
+            } catch (error) {
+              console.error('Error updating order after payment:', error);
+            }
+          } else if (orderNumber) {
+            // Fallback for legacy orders without orderId in metadata
             const order = await storage.getWholesaleOrderByNumber(orderNumber);
             if (order) {
               await storage.updateWholesaleOrderStatus(order.id, 'paid');
-              console.log(`Wholesale order ${orderNumber} marked as paid`);
+              console.log(`Wholesale order ${orderNumber} marked as paid (legacy flow)`);
             }
+          }
+        }
+        
+        // Handle failed/expired payments
+        if (event.type === 'checkout.session.expired' || event.type === 'payment_intent.payment_failed') {
+          const obj = event.data.object as any;
+          const sessionId = obj.id || obj.latest_checkout_session;
+          
+          if (sessionId) {
+            await storage.updatePaymentStatus(sessionId, 'failed');
+            console.log(`Payment failed/expired for session ${sessionId}`);
           }
         }
       } catch (err) {
