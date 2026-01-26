@@ -67,11 +67,15 @@ interface SSProductData {
   colorName: string;
   colorCode?: string;
   colorFrontImage?: string;
+  colorBackImage?: string;
+  colorSideImage?: string;
 }
 
 interface ColorData {
   colorName: string;
   colorFrontImage?: string;
+  colorBackImage?: string;
+  colorSideImage?: string;
 }
 
 interface ProductVariant {
@@ -182,6 +186,9 @@ export default function CreateQuote() {
   // Product search state
   const [searchOpen, setSearchOpen] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  
+  // Mockup view state per imprint - tracks which view (front/back/left/right) is shown
+  const [mockupViews, setMockupViews] = useState<Record<string, 'front' | 'back' | 'left' | 'right'>>({});
 
   // Fetch all products for autocomplete
   const { data: productsData } = useQuery<{ products: SupplierProduct[] }>({
@@ -326,7 +333,9 @@ export default function CreateQuote() {
             if (!colorMap.has(p.colorName)) {
               colorMap.set(p.colorName, {
                 colorName: p.colorName,
-                colorFrontImage: p.colorFrontImage
+                colorFrontImage: p.colorFrontImage,
+                colorBackImage: p.colorBackImage,
+                colorSideImage: p.colorSideImage
               });
             }
           });
@@ -1073,18 +1082,22 @@ export default function CreateQuote() {
                       {/* Method-specific inputs */}
                       {imprint.method === 'screen' && (
                         <>
-                          <Input
-                            type="text"
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            value={imprint.colors}
-                            onChange={(e) => {
-                              const val = Math.min(6, Math.max(1, parseInt(e.target.value.replace(/[^0-9]/g, '')) || 1));
-                              updateImprint(item.id, imprint.id, "colors", val);
-                            }}
-                            className="w-14 h-8 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                            data-testid={`input-colors-${imprint.id}`}
-                          />
+                          <Select
+                            value={String(imprint.colors)}
+                            onValueChange={(val) => updateImprint(item.id, imprint.id, "colors", parseInt(val))}
+                          >
+                            <SelectTrigger className="w-16 h-8" data-testid={`input-colors-${imprint.id}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="1">1</SelectItem>
+                              <SelectItem value="2">2</SelectItem>
+                              <SelectItem value="3">3</SelectItem>
+                              <SelectItem value="4">4</SelectItem>
+                              <SelectItem value="5">5</SelectItem>
+                              <SelectItem value="6">6</SelectItem>
+                            </SelectContent>
+                          </Select>
                           <span className="text-xs text-muted-foreground">colors</span>
                         </>
                       )}
@@ -1217,13 +1230,77 @@ export default function CreateQuote() {
                       {/* Mockup Preview - shows product with artwork overlay */}
                       {item.productId && (
                         <div className="flex-1">
-                          <p className="text-xs text-muted-foreground mb-2">Mockup Preview</p>
-                          <div className="relative w-40 h-48 bg-gray-100 rounded-lg overflow-hidden border">
-                            {/* Product Image - use selected color's image if available */}
+                          <div className="flex items-center gap-2 mb-2">
+                            <p className="text-xs text-muted-foreground">Mockup Preview</p>
+                            {/* Artwork Size Controls */}
+                            <div className="flex items-center gap-1 ml-auto">
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                value={imprint.artworkWidth}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value.replace(/[^0-9.]/g, '')) || 1;
+                                  updateImprint(item.id, imprint.id, "artworkWidth", val);
+                                }}
+                                className="w-12 h-6 text-xs text-center px-1"
+                                data-testid={`input-art-width-${imprint.id}`}
+                              />
+                              <span className="text-xs text-muted-foreground">×</span>
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                value={imprint.artworkHeight}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value.replace(/[^0-9.]/g, '')) || 1;
+                                  updateImprint(item.id, imprint.id, "artworkHeight", val);
+                                }}
+                                className="w-12 h-6 text-xs text-center px-1"
+                                data-testid={`input-art-height-${imprint.id}`}
+                              />
+                              <span className="text-xs text-muted-foreground">in</span>
+                            </div>
+                          </div>
+                          {/* View Tabs */}
+                          <div className="flex gap-1 mb-2">
+                            {(['front', 'back', 'left', 'right'] as const).map(view => {
+                              const currentView = mockupViews[imprint.id] || 'front';
+                              const isActive = currentView === view;
+                              return (
+                                <button
+                                  key={view}
+                                  type="button"
+                                  onClick={() => setMockupViews(prev => ({ ...prev, [imprint.id]: view }))}
+                                  className={`px-2 py-0.5 text-xs rounded ${
+                                    isActive 
+                                      ? 'bg-primary text-primary-foreground' 
+                                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                                  }`}
+                                  data-testid={`view-tab-${view}-${imprint.id}`}
+                                >
+                                  {view.charAt(0).toUpperCase() + view.slice(1)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="relative w-48 h-56 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden border">
+                            {/* Product Image - use selected color's image for current view */}
                             {(() => {
-                              // Find the color-specific image from colorData
+                              const currentView = mockupViews[imprint.id] || 'front';
                               const selectedColorData = item.colorData.find(c => c.colorName === item.color);
-                              let imgUrl = selectedColorData?.colorFrontImage;
+                              let imgUrl: string | undefined;
+                              let shouldMirror = false;
+                              
+                              // Select image based on view
+                              if (currentView === 'front') {
+                                imgUrl = selectedColorData?.colorFrontImage;
+                              } else if (currentView === 'back') {
+                                imgUrl = selectedColorData?.colorBackImage || selectedColorData?.colorFrontImage;
+                              } else if (currentView === 'left') {
+                                imgUrl = selectedColorData?.colorSideImage || selectedColorData?.colorFrontImage;
+                              } else if (currentView === 'right') {
+                                imgUrl = selectedColorData?.colorSideImage || selectedColorData?.colorFrontImage;
+                                shouldMirror = !!selectedColorData?.colorSideImage;
+                              }
                               
                               // Fallback to default product image
                               if (!imgUrl) {
@@ -1242,39 +1319,72 @@ export default function CreateQuote() {
                                   src={fullUrl}
                                   alt={item.productName}
                                   className="w-full h-full object-contain"
+                                  style={shouldMirror ? { transform: 'scaleX(-1)' } : undefined}
                                 />
                               );
                             })()}
                             {/* Artwork Overlay - show for image files */}
-                            {imprint.artworkUrl && imprint.artworkUrl.startsWith('data:image/') && (
-                              <div 
-                                className="absolute flex items-center justify-center"
-                                style={{
-                                  top: imprint.location.includes('Chest') ? '25%' : 
-                                       imprint.location === 'Back' ? '30%' : '35%',
-                                  left: imprint.location === 'Left Chest' ? '55%' : 
-                                        imprint.location === 'Right Chest' ? '25%' : '50%',
-                                  transform: 'translate(-50%, -50%)',
-                                  width: imprint.location.includes('Chest') || imprint.location.includes('Sleeve') ? '25%' : '50%',
-                                }}
-                              >
-                                <img 
-                                  src={imprint.artworkUrl || undefined} 
-                                  alt="Design" 
-                                  className="max-w-full max-h-full object-contain"
-                                  style={{ opacity: 0.9 }}
-                                />
-                              </div>
-                            )}
+                            {imprint.artworkUrl && imprint.artworkUrl.startsWith('data:image/') && (() => {
+                              const currentView = mockupViews[imprint.id] || 'front';
+                              // Determine if artwork should show on this view
+                              const locationViewMap: Record<string, string> = {
+                                'Front': 'front',
+                                'Back': 'back',
+                                'Left Chest': 'front',
+                                'Right Chest': 'front',
+                                'Left Sleeve': 'left',
+                                'Right Sleeve': 'right',
+                              };
+                              const artworkView = locationViewMap[imprint.location] || 'front';
+                              if (artworkView !== currentView) return null;
+                              
+                              // Calculate artwork size as percentage of mockup container
+                              // Base: 20" garment width maps to ~80% of container width
+                              const containerWidth = 192; // 48 * 4 = w-48 = 192px
+                              const garmentWidthInches = 20;
+                              const pixelsPerInch = (containerWidth * 0.8) / garmentWidthInches;
+                              const artWidth = Math.min((imprint.artworkWidth * pixelsPerInch / containerWidth) * 100, 80);
+                              const artHeight = Math.min((imprint.artworkHeight * pixelsPerInch / 224) * 100, 80);
+                              
+                              // Position based on location
+                              let top = '48%';
+                              let left = '50%';
+                              if (imprint.location === 'Left Chest') {
+                                top = '32%'; left = '62%';
+                              } else if (imprint.location === 'Right Chest') {
+                                top = '32%'; left = '38%';
+                              } else if (imprint.location.includes('Sleeve')) {
+                                top = '35%'; left = '50%';
+                              }
+                              
+                              return (
+                                <div 
+                                  className="absolute flex items-center justify-center pointer-events-none"
+                                  style={{
+                                    top, left,
+                                    transform: 'translate(-50%, -50%)',
+                                    width: `${artWidth}%`,
+                                    height: `${artHeight}%`,
+                                  }}
+                                >
+                                  <img 
+                                    src={imprint.artworkUrl || undefined} 
+                                    alt="Design" 
+                                    className="max-w-full max-h-full object-contain"
+                                    style={{ opacity: 0.9 }}
+                                  />
+                                </div>
+                              );
+                            })()}
                             {/* Show indicator for vector files since they can't be overlaid */}
                             {imprint.artworkUrl && !imprint.artworkUrl.startsWith('data:image/') && (
                               <div className="absolute inset-0 flex items-center justify-center">
-                                <div className="bg-white/80 rounded px-2 py-1 text-xs text-center">
+                                <div className="bg-white/80 dark:bg-gray-800/80 rounded px-2 py-1 text-xs text-center">
                                   Vector artwork uploaded
                                 </div>
                               </div>
                             )}
-                            {/* Location indicator */}
+                            {/* View & Location indicator */}
                             <Badge 
                               variant="secondary" 
                               className="absolute bottom-1 left-1 text-xs py-0 px-1"
