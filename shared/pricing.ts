@@ -59,12 +59,12 @@ export const PRINT_LOCATION_SPECS: Record<string, {
 
 // Common artwork size presets (width x height in inches)
 export const ARTWORK_SIZE_PRESETS = [
-  { id: 'left-chest', label: 'Left Chest (5" x 5")', width: 5, height: 5 },
-  { id: 'right-chest', label: 'Right Chest (5" x 5")', width: 5, height: 5 },
-  { id: 'standard-front', label: 'Full Front (14" x 19")', width: 14, height: 19 },
-  { id: 'back-large', label: 'Full Back (14" x 19")', width: 14, height: 19 },
-  { id: 'sleeve', label: 'Sleeve Horizontal (5" x 5")', width: 5, height: 5 },
-  { id: 'sleeve-vertical', label: 'Sleeve Vertical (5" x 12")', width: 5, height: 12 },
+  { id: 'left-chest', label: 'Left Chest', width: 5, height: 5 },
+  { id: 'right-chest', label: 'Right Chest', width: 5, height: 5 },
+  { id: 'standard-front', label: 'Full Front', width: 14, height: 19 },
+  { id: 'back-large', label: 'Full Back', width: 14, height: 19 },
+  { id: 'sleeve', label: 'Sleeve Horizontal', width: 5, height: 5 },
+  { id: 'sleeve-vertical', label: 'Sleeve Vertical', width: 5, height: 12 },
   { id: 'custom', label: 'Custom Size', width: 0, height: 0 },
 ];
 
@@ -288,6 +288,15 @@ export function chooseBestPrintMethod(params: {
 }): { method: PrintMethod; pricing: DecorationPricing; reason: string } {
   const { quantity, colorCount } = params;
   
+  // Rule 0: Full Color (99) → always DTF (cannot be screen printed)
+  if (colorCount === 99) {
+    const pricing = calculateDecorationPricing({
+      ...params,
+      printMethod: 'dtf',
+    });
+    return { method: 'dtf', pricing, reason: 'Full color designs use digital printing' };
+  }
+  
   // Rule 1: Under 20 pieces → always DTF (small runs not cost-effective for screen setup)
   if (quantity < 20) {
     const pricing = calculateDecorationPricing({
@@ -328,6 +337,8 @@ export function chooseBestPrintMethod(params: {
  * @deprecated Use chooseBestPrintMethod instead for accurate cost comparison
  */
 export function getRecommendedPrintMethod(quantity: number, colorCount: number): 'screen' | 'dtf' {
+  // Full Color (99) → always DTF
+  if (colorCount === 99) return 'dtf';
   // Under 20 pieces → DTF
   if (quantity < 20) return 'dtf';
   // Over 3 colors with quantity under 65 → DTF
