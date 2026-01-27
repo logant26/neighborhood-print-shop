@@ -977,8 +977,49 @@ export default function AdminCatalog() {
                   </div>
                 )}
 
-                {/* Validation warnings */}
-                {(!importedProduct.styleName || !importedProduct.styleNumber || !importedProduct.brandName) && (
+                {/* Login wall detected - show editable fields */}
+                {importedProduct.requiresManualEntry && (
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-md p-4 space-y-3">
+                    <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                      This supplier requires login to view product details
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Please enter the product information manually:
+                    </p>
+                    <div className="grid gap-3">
+                      <div>
+                        <Label className="text-xs">Product Name *</Label>
+                        <Input 
+                          value={importedProduct.styleName || ''}
+                          onChange={(e) => setImportedProduct({...importedProduct, styleName: e.target.value})}
+                          placeholder="e.g., Men's Premium Cotton T-Shirt"
+                          data-testid="input-manual-style-name"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Brand Name *</Label>
+                        <Input 
+                          value={importedProduct.brandName || ''}
+                          onChange={(e) => setImportedProduct({...importedProduct, brandName: e.target.value})}
+                          placeholder="e.g., District Made"
+                          data-testid="input-manual-brand-name"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Style Number</Label>
+                        <Input 
+                          value={importedProduct.styleNumber || ''}
+                          onChange={(e) => setImportedProduct({...importedProduct, styleNumber: e.target.value})}
+                          placeholder="e.g., DM130"
+                          data-testid="input-manual-style-number"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Validation warnings - only show if not manual entry mode */}
+                {!importedProduct.requiresManualEntry && (!importedProduct.styleName || !importedProduct.styleNumber || !importedProduct.brandName) && (
                   <div className="bg-destructive/10 border border-destructive/30 rounded-md p-3">
                     <p className="text-sm text-destructive font-medium">Missing required fields:</p>
                     <ul className="text-sm text-destructive/80 list-disc list-inside mt-1">

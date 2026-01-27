@@ -112,6 +112,41 @@ export async function importProductFromUrl(url: string): Promise<ExtractedProduc
 
 function parseSanMarProduct($: cheerio.CheerioAPI, url: string): ExtractedProduct {
   try {
+    // Check if we hit a login wall
+    const pageText = $('body').text().toLowerCase();
+    const hasLoginForm = $('form[action*="login"], input[type="password"], .login-form').length > 0;
+    const h1Text = $('h1').first().text().trim().toLowerCase();
+    
+    if (hasLoginForm || h1Text === 'log in' || h1Text === 'login' || h1Text === 'sign in' || 
+        pageText.includes('please log in') || pageText.includes('sign in to view')) {
+      // SanMar requires login - extract what we can from URL and return with flag
+      const urlMatch = url.match(/\/p\/([A-Za-z0-9]+)/i);
+      let styleNumber = urlMatch?.[1] || '';
+      styleNumber = styleNumber.replace(/_.*$/, '');
+      
+      // Extract color from URL
+      const colorMatch = url.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
+      const colorFromUrl = colorMatch?.[1] || '';
+      
+      return {
+        success: true,
+        data: {
+          brandName: '',
+          styleName: '',
+          styleNumber,
+          description: 'SanMar requires login to view product details. Please enter the product name and brand manually.',
+          basePrice: '',
+          imageUrl: '',
+          thumbnailUrl: '',
+          colors: colorFromUrl ? [{ name: colorFromUrl }] : [],
+          sizes: [],
+          sourceUrl: url,
+          sourceSite: 'SanMar',
+          requiresManualEntry: true,
+        } as any,
+      };
+    }
+    
     // Try to get JSON-LD structured data first
     let jsonLdData: any = null;
     $('script[type="application/ld+json"]').each((_: number, el: Element) => {
