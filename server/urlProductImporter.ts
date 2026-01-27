@@ -271,11 +271,40 @@ export async function importProductFromUrl(url: string): Promise<ExtractedProduc
         .replace(/\/specSheet.*$/i, '')
         .replace(/\/productImages.*$/i, '');
       
-      console.log('[SanMar] Cleaned URL:', cleanedUrl);
+      // Extract style number and check if URL has a color suffix
+      // URLs like /p/7462_Apricot should first fetch /p/7462 to get all colors
+      const styleMatch = cleanedUrl.match(/\/p\/([A-Za-z0-9]+)(_[A-Za-z]+)?/i);
+      const styleNumber = styleMatch?.[1] || '';
+      const hasColorSuffix = !!styleMatch?.[2];
+      
+      console.log('[SanMar] Cleaned URL:', cleanedUrl, '| Style:', styleNumber, '| Has color:', hasColorSuffix);
+      
+      // If URL has a specific color, first try to fetch the base product page to get all colors
+      let baseProductHtml: string | null = null;
+      if (hasColorSuffix && styleNumber) {
+        const baseUrl = cleanedUrl.replace(/\/p\/[A-Za-z0-9]+_[A-Za-z]+/i, `/p/${styleNumber}`);
+        console.log('[SanMar] Fetching base product URL for all colors:', baseUrl);
+        try {
+          const baseResult = await fetchSanMarWithAuth(baseUrl);
+          if (baseResult.success) {
+            baseProductHtml = baseResult.html;
+            console.log('[SanMar] Base product page fetched successfully');
+          }
+        } catch (e) {
+          console.log('[SanMar] Failed to fetch base product page, continuing with color-specific URL');
+        }
+      }
       
       const result = await fetchSanMarWithAuth(cleanedUrl);
       html = result.html;
       authSuccess = result.success;
+      
+      // If we got the base product page, merge the colors from it
+      if (baseProductHtml) {
+        // Pass base HTML to parser for color extraction
+        (global as any).__sanmarBaseHtml = baseProductHtml;
+      }
+      
       console.log('[SanMar] Auth fetch result:', authSuccess ? 'authenticated' : 'not authenticated');
     } else {
       const response = await fetch(url, {
@@ -572,42 +601,73 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
     const colorLinksCount = $(colorSelector).length;
     console.log('[SanMar] Color selector:', colorSelector, '| Found links:', colorLinksCount);
     
-    $(colorSelector).each((_: number, el: Element) => {
-      const href = $(el).attr('href') || '';
-      // Get color name from link text first (more accurate)
-      let colorName = $(el).text().trim();
+    // Helper function to extract colors from a cheerio instance
+    const extractColorsFromPage = ($page: cheerio.CheerioAPI) => {
+      const pageColors: ExtractedColor[] = [];
       
-      // Fallback to extracting from URL
-      if (!colorName || colorName.length > 50) {
-        const colorMatch = href.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
-        if (colorMatch?.[1]) {
-          colorName = colorMatch[1].replace(/([A-Z])/g, ' $1').trim(); // CamelCase to spaces
+      $page(colorSelector).each((_: number, el) => {
+        const href = $page(el).attr('href') || '';
+        // Get color name from link text first (more accurate)
+        let colorName = $page(el).text().trim();
+        
+        // Fallback to extracting from URL
+        if (!colorName || colorName.length > 50) {
+          const colorMatch = href.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
+          if (colorMatch?.[1]) {
+            colorName = colorMatch[1].replace(/([A-Z])/g, ' $1').trim(); // CamelCase to spaces
+          }
         }
+        
+        // Get swatch image URL
+        const swatchUrl = $page(el).find('img').attr('src') || '';
+        
+        if (colorName && colorName.length > 0 && colorName.length < 50 && !pageColors.find(x => x.name.toLowerCase() === colorName.toLowerCase())) {
+          pageColors.push({ name: colorName, swatchUrl: swatchUrl || undefined });
+        }
+      });
+      
+      // Also try generic color links
+      if (pageColors.length === 0) {
+        $page('a[href*="_"]').each((_: number, el) => {
+          const href = $page(el).attr('href') || '';
+          const colorMatch = href.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
+          if (colorMatch?.[1]) {
+            const colorName = colorMatch[1].replace(/([A-Z])/g, ' $1').trim();
+            if (!pageColors.find(x => x.name.toLowerCase() === colorName.toLowerCase())) {
+              pageColors.push({ name: colorName });
+            }
+          }
+        });
       }
       
-      // Get swatch image URL
-      const swatchUrl = $(el).find('img').attr('src') || '';
-      
-      if (colorName && colorName.length > 0 && colorName.length < 50 && !colors.find(x => x.name.toLowerCase() === colorName.toLowerCase())) {
-        colors.push({ name: colorName, swatchUrl: swatchUrl || undefined });
+      return pageColors;
+    };
+    
+    // First, try to extract colors from base product page if available (has ALL colors)
+    const baseHtml = (global as any).__sanmarBaseHtml;
+    if (baseHtml) {
+      console.log('[SanMar] Extracting colors from base product page');
+      const $base = cheerio.load(baseHtml);
+      const baseColors = extractColorsFromPage($base);
+      console.log('[SanMar] Found', baseColors.length, 'colors from base page');
+      baseColors.forEach(c => {
+        if (!colors.find(x => x.name.toLowerCase() === c.name.toLowerCase())) {
+          colors.push(c);
+        }
+      });
+      // Clear the global
+      delete (global as any).__sanmarBaseHtml;
+    }
+    
+    // Also extract from current page (in case base page failed or has different colors)
+    const currentPageColors = extractColorsFromPage($);
+    currentPageColors.forEach(c => {
+      if (!colors.find(x => x.name.toLowerCase() === c.name.toLowerCase())) {
+        colors.push(c);
       }
     });
     
-    // Also try generic color links if no colors found yet
-    if (colors.length === 0) {
-      $('a[href*="_"]').each((_: number, el: Element) => {
-        const href = $(el).attr('href') || '';
-        const colorMatch = href.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
-        if (colorMatch?.[1]) {
-          const colorName = colorMatch[1].replace(/([A-Z])/g, ' $1').trim();
-          if (!colors.find(x => x.name.toLowerCase() === colorName.toLowerCase())) {
-            colors.push({ name: colorName });
-          }
-        }
-      });
-    }
-    
-    console.log('[SanMar] Found', colors.length, 'colors');
+    console.log('[SanMar] Found', colors.length, 'total colors');
 
     // Extract color from URL if no colors found (e.g., /7462_Gold/)
     if (colors.length === 0) {
