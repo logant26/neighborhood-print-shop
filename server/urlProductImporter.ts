@@ -26,8 +26,59 @@ interface ExtractedProduct {
   };
 }
 
+// Allowlist of supported supplier domains for SSRF protection
+const ALLOWED_DOMAINS = [
+  'sanmar.com',
+  'www.sanmar.com',
+  'ascolour.com',
+  'www.ascolour.com',
+  'us.ascolour.com',
+  'alphabroder.com',
+  'www.alphabroder.com',
+  'ssactivewear.com',
+  'www.ssactivewear.com',
+  'sanmarcanada.com',
+  'www.sanmarcanada.com',
+  'gildanbrands.com',
+  'www.gildanbrands.com',
+];
+
+function isAllowedUrl(url: string): { valid: boolean; error?: string } {
+  try {
+    const parsedUrl = new URL(url);
+    
+    // Only allow http/https protocols
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+      return { valid: false, error: 'Only HTTP and HTTPS URLs are allowed' };
+    }
+    
+    // Check if domain is in allowlist
+    const hostname = parsedUrl.hostname.toLowerCase();
+    const isAllowed = ALLOWED_DOMAINS.some(domain => 
+      hostname === domain || hostname.endsWith('.' + domain)
+    );
+    
+    if (!isAllowed) {
+      return { 
+        valid: false, 
+        error: `Domain not supported. Allowed suppliers: SanMar, AS Colour, AlphaBroder, S&S Activewear` 
+      };
+    }
+    
+    return { valid: true };
+  } catch (e) {
+    return { valid: false, error: 'Invalid URL format' };
+  }
+}
+
 export async function importProductFromUrl(url: string): Promise<ExtractedProduct> {
   try {
+    // Validate URL against allowlist
+    const urlCheck = isAllowedUrl(url);
+    if (!urlCheck.valid) {
+      return { success: false, error: urlCheck.error };
+    }
+    
     const response = await fetch(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',

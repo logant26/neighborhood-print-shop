@@ -977,6 +977,21 @@ export default function AdminCatalog() {
                   </div>
                 )}
 
+                {/* Validation warnings */}
+                {(!importedProduct.styleName || !importedProduct.styleNumber || !importedProduct.brandName) && (
+                  <div className="bg-destructive/10 border border-destructive/30 rounded-md p-3">
+                    <p className="text-sm text-destructive font-medium">Missing required fields:</p>
+                    <ul className="text-sm text-destructive/80 list-disc list-inside mt-1">
+                      {!importedProduct.styleName && <li>Product name not found</li>}
+                      {!importedProduct.styleNumber && <li>Style number not found</li>}
+                      {!importedProduct.brandName && <li>Brand name not found</li>}
+                    </ul>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Could not extract all required information. Try a different product URL.
+                    </p>
+                  </div>
+                )}
+
                 <div className="border-t pt-4">
                   <Label>Choose a category for this product</Label>
                   <Select value={importedCategory} onValueChange={setImportedCategory}>
@@ -1011,13 +1026,22 @@ export default function AdminCatalog() {
             <Button
               onClick={() => {
                 if (importedProduct && importedCategory) {
+                  if (!importedProduct.styleName || !importedProduct.styleNumber || !importedProduct.brandName) {
+                    toast({ 
+                      title: "Missing Required Fields", 
+                      description: "Product must have a name, style number, and brand.", 
+                      variant: "destructive" 
+                    });
+                    return;
+                  }
                   addCustomProductMutation.mutate({
                     ...importedProduct,
                     categoryId: importedCategory,
                   });
                 }
               }}
-              disabled={!importedProduct || !importedCategory || addCustomProductMutation.isPending}
+              disabled={!importedProduct || !importedCategory || addCustomProductMutation.isPending || 
+                !importedProduct?.styleName || !importedProduct?.styleNumber || !importedProduct?.brandName}
               data-testid="button-save-imported"
             >
               {addCustomProductMutation.isPending ? (
