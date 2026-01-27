@@ -295,19 +295,22 @@ export async function importProductFromUrl(url: string): Promise<ExtractedProduc
 
 function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated: boolean = false): ExtractedProduct {
   try {
-    // Check if we hit a login wall (only if not confirmed authenticated)
-    const pageText = $('body').text().toLowerCase();
-    const hasLoginForm = $('form[action*="login"], input[type="password"], .login-form').length > 0;
-    const h1Text = $('h1').first().text().trim().toLowerCase();
+    // Extract style number from URL (e.g., /p/7462_Gold/ -> 7462)
+    const urlStyleMatch = url.match(/\/p\/([A-Za-z0-9]+)/i);
+    let styleNumber = urlStyleMatch?.[1] || '';
+    styleNumber = styleNumber.replace(/_.*$/, '');
     
-    if (hasLoginForm || h1Text === 'log in' || h1Text === 'login' || h1Text === 'sign in' || 
-        pageText.includes('please log in') || pageText.includes('sign in to view')) {
-      // SanMar requires login - extract what we can from URL and return with flag
-      const urlMatch = url.match(/\/p\/([A-Za-z0-9]+)/i);
-      let styleNumber = urlMatch?.[1] || '';
-      styleNumber = styleNumber.replace(/_.*$/, '');
-      
-      // Extract color from URL
+    // Check if this is actually a login page (not just a page with header login form)
+    // Only consider it a login wall if the MAIN content is a login form, not header nav
+    const h1Text = $('h1').first().text().trim().toLowerCase();
+    const hasProductContent = $('h3, .product-name, [itemprop="name"], .pdp-product-name').length > 0;
+    const hasColorOptions = $('a[href*="/p/' + styleNumber + '_"]').length > 0;
+    
+    const isActualLoginPage = (h1Text === 'log in' || h1Text === 'login' || h1Text === 'sign in') 
+      && !hasProductContent && !hasColorOptions;
+    
+    if (isActualLoginPage) {
+      console.log('[SanMar] Detected login page, no product content found');
       const colorMatch = url.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
       const colorFromUrl = colorMatch?.[1] || '';
       
@@ -330,6 +333,8 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
       };
     }
     
+    console.log('[SanMar] Product content detected, parsing page...');
+    
     // Try to get JSON-LD structured data first
     let jsonLdData: any = null;
     $('script[type="application/ld+json"]').each((_: number, el: Element) => {
@@ -341,11 +346,7 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
       } catch {}
     });
 
-    // Extract style number from URL (e.g., /p/7462_Gold/ -> 7462)
-    const urlMatch = url.match(/\/p\/([A-Za-z0-9]+)/i);
-    let styleNumber = urlMatch?.[1] || '';
-    // Remove color suffix if present (e.g., 7462_Gold -> 7462)
-    styleNumber = styleNumber.replace(/_.*$/, '');
+    // styleNumber already extracted above
 
     // Try multiple selectors for product name
     let styleName = '';
@@ -541,17 +542,44 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
       }
     });
     
-    // Try to extract colors from links with color in URL
-    $('a[href*="_"]').each((_: number, el: Element) => {
+    // Try to extract colors from SanMar color variant links
+    // Links look like: <a href="/p/7462_Apricot">Apricot</a>
+    $('a[href*="/p/' + styleNumber + '_"]').each((_: number, el: Element) => {
       const href = $(el).attr('href') || '';
-      const colorMatch = href.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
-      if (colorMatch?.[1]) {
-        const colorName = colorMatch[1].replace(/([A-Z])/g, ' $1').trim(); // CamelCase to spaces
-        if (!colors.find(x => x.name.toLowerCase() === colorName.toLowerCase())) {
-          colors.push({ name: colorName });
+      // Get color name from link text first (more accurate)
+      let colorName = $(el).text().trim();
+      
+      // Fallback to extracting from URL
+      if (!colorName || colorName.length > 50) {
+        const colorMatch = href.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
+        if (colorMatch?.[1]) {
+          colorName = colorMatch[1].replace(/([A-Z])/g, ' $1').trim(); // CamelCase to spaces
         }
       }
+      
+      // Get swatch image URL
+      const swatchUrl = $(el).find('img').attr('src') || '';
+      
+      if (colorName && colorName.length > 0 && colorName.length < 50 && !colors.find(x => x.name.toLowerCase() === colorName.toLowerCase())) {
+        colors.push({ name: colorName, swatchUrl: swatchUrl || undefined });
+      }
     });
+    
+    // Also try generic color links if no colors found yet
+    if (colors.length === 0) {
+      $('a[href*="_"]').each((_: number, el: Element) => {
+        const href = $(el).attr('href') || '';
+        const colorMatch = href.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
+        if (colorMatch?.[1]) {
+          const colorName = colorMatch[1].replace(/([A-Z])/g, ' $1').trim();
+          if (!colors.find(x => x.name.toLowerCase() === colorName.toLowerCase())) {
+            colors.push({ name: colorName });
+          }
+        }
+      });
+    }
+    
+    console.log('[SanMar] Found', colors.length, 'colors');
 
     // Extract color from URL if no colors found (e.g., /7462_Gold/)
     if (colors.length === 0) {
