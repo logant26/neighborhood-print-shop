@@ -191,7 +191,9 @@ async function getSanMarSession(): Promise<string | null> {
 
 // Fetch a SanMar URL with authentication
 async function fetchSanMarWithAuth(url: string): Promise<{ html: string; success: boolean }> {
-  const sessionCookies = await getSanMarSession();
+  // Skip authentication for now - SanMar product pages are public
+  // The issue was the auth process itself, not access
+  console.log('[SanMar] Fetching URL without auth (public page):', url);
   
   const headers: Record<string, string> = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -199,20 +201,25 @@ async function fetchSanMarWithAuth(url: string): Promise<{ html: string; success
     'Accept-Language': 'en-US,en;q=0.5',
   };
   
-  if (sessionCookies) {
-    headers['Cookie'] = sessionCookies;
-  }
-  
   const response = await fetch(url, { headers });
   const html = await response.text();
   
-  // Check if we're still on login page
-  const $ = cheerio.load(html);
-  const hasLoginForm = $('form[action*="login"], input[type="password"]').length > 0;
-  const h1Text = $('h1').first().text().trim().toLowerCase();
-  const isLoginPage = hasLoginForm || h1Text === 'log in' || h1Text === 'login';
+  console.log('[SanMar] Response length:', html.length, 'bytes');
   
-  return { html, success: !isLoginPage };
+  // Check if we're on a login page vs product page
+  const $ = cheerio.load(html);
+  
+  // Look for product-specific content
+  const hasProductTitle = $('h3').length > 0;
+  const hasColorSwatches = $('a[href*="/p/"]').filter((_, el) => $(el).attr('href')?.includes('_')).length;
+  const h1Text = $('h1').first().text().trim().toLowerCase();
+  
+  console.log('[SanMar] Page analysis - h1:', h1Text, '| hasProductTitle:', hasProductTitle, '| colorLinks:', hasColorSwatches);
+  
+  // It's a successful product page if we have product content
+  const isProductPage = hasProductTitle || hasColorSwatches > 5;
+  
+  return { html, success: isProductPage };
 }
 
 function isAllowedUrl(url: string): { valid: boolean; error?: string } {
@@ -356,10 +363,13 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
     });
 
     // styleNumber already extracted above
+    console.log('[SanMar] Parsing product, styleNumber:', styleNumber);
 
     // Try multiple selectors for product name
+    // SanMar uses h3 for product names, not h1 (h1 is often "Log In" in header)
     let styleName = '';
     const nameSelectors = [
+      'h3',  // SanMar product names are in h3
       'h1.product-name',
       '.pdp-product-name',
       'h1[data-testid="product-name"]',
@@ -367,12 +377,15 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
       '.pdp-header h1',
       'h1.title',
       '[itemprop="name"]',
-      'h1',
     ];
     for (const selector of nameSelectors) {
       const text = $(selector).first().text().trim();
-      if (text && text.length > 2 && text.length < 200) {
+      // Skip "Log In", "Login", etc
+      const lowerText = text.toLowerCase();
+      if (text && text.length > 2 && text.length < 200 && 
+          !lowerText.includes('log in') && !lowerText.includes('login') && !lowerText.includes('sign in')) {
         styleName = text;
+        console.log('[SanMar] Found styleName from', selector, ':', styleName);
         break;
       }
     }
@@ -383,12 +396,14 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
         || $('meta[name="title"]').attr('content')?.split('|')[0]?.trim()
         || $('title').text().split('|')[0]?.trim()
         || '';
+      console.log('[SanMar] Fallback styleName from meta:', styleName);
     }
 
     // Use JSON-LD data if available
     if (jsonLdData) {
       if (!styleName && jsonLdData.name) styleName = jsonLdData.name;
       if (!styleNumber && jsonLdData.sku) styleNumber = jsonLdData.sku;
+      console.log('[SanMar] JSON-LD data found:', jsonLdData.name || 'no name');
     }
 
     // Try multiple selectors for brand name
@@ -553,7 +568,11 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
     
     // Try to extract colors from SanMar color variant links
     // Links look like: <a href="/p/7462_Apricot">Apricot</a>
-    $('a[href*="/p/' + styleNumber + '_"]').each((_: number, el: Element) => {
+    const colorSelector = 'a[href*="/p/' + styleNumber + '_"]';
+    const colorLinksCount = $(colorSelector).length;
+    console.log('[SanMar] Color selector:', colorSelector, '| Found links:', colorLinksCount);
+    
+    $(colorSelector).each((_: number, el: Element) => {
       const href = $(el).attr('href') || '';
       // Get color name from link text first (more accurate)
       let colorName = $(el).text().trim();
