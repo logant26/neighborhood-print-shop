@@ -2025,16 +2025,24 @@ Neighborhood Print Shop Team`,
         imageUrl, categoryId, colors, sizes, sourceUrl, sourceSite 
       } = req.body;
       
-      if (!styleName || !categoryId) {
-        return res.status(400).json({ success: false, error: "Product name and category are required" });
+      // Server-side validation for required fields
+      const missingFields = [];
+      if (!styleName) missingFields.push("product name");
+      if (!styleNumber) missingFields.push("style number");
+      if (!brandName) missingFields.push("brand");
+      if (!categoryId) missingFields.push("category");
+      
+      if (missingFields.length > 0) {
+        return res.status(400).json({ 
+          success: false, 
+          error: `Required fields missing: ${missingFields.join(", ")}` 
+        });
       }
       
       // Check if product already exists
-      if (styleNumber) {
-        const existing = await storage.getSupplierProductByStyleNumber(styleNumber);
-        if (existing) {
-          return res.status(400).json({ success: false, error: "A product with this style number already exists" });
-        }
+      const existing = await storage.getSupplierProductByStyleNumber(styleNumber);
+      if (existing) {
+        return res.status(400).json({ success: false, error: "A product with this style number already exists" });
       }
       
       // Get or create custom products supplier
