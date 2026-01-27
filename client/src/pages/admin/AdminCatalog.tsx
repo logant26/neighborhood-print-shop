@@ -1014,6 +1014,36 @@ export default function AdminCatalog() {
                           data-testid="input-manual-style-number"
                         />
                       </div>
+                      <div>
+                        <Label className="text-xs">Colors (comma-separated)</Label>
+                        <Input 
+                          value={importedProduct.colors?.map((c: any) => c.name).join(', ') || ''}
+                          onChange={(e) => {
+                            const colorNames = e.target.value.split(',').map(c => c.trim()).filter(c => c);
+                            setImportedProduct({
+                              ...importedProduct, 
+                              colors: colorNames.map(name => ({ name }))
+                            });
+                          }}
+                          placeholder="e.g., Navy, Black, White, Heather Grey"
+                          data-testid="input-manual-colors"
+                        />
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Enter all available colors for this product
+                        </p>
+                      </div>
+                      <div>
+                        <Label className="text-xs">Sizes (comma-separated)</Label>
+                        <Input 
+                          value={importedProduct.sizes?.join(', ') || ''}
+                          onChange={(e) => {
+                            const sizes = e.target.value.split(',').map(s => s.trim()).filter(s => s);
+                            setImportedProduct({...importedProduct, sizes});
+                          }}
+                          placeholder="e.g., XS, S, M, L, XL, 2XL, 3XL"
+                          data-testid="input-manual-sizes"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
