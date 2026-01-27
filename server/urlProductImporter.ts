@@ -1,6 +1,10 @@
 import * as cheerio from 'cheerio';
 import type { Element } from 'domhandler';
 
+// SanMar session cache
+let sanmarSessionCookies: string | null = null;
+let sanmarSessionExpiry: number = 0;
+
 interface ExtractedColor {
   name: string;
   hexCode?: string;
@@ -43,6 +47,119 @@ const ALLOWED_DOMAINS = [
   'www.gildanbrands.com',
 ];
 
+// Login to SanMar and get session cookies
+async function getSanMarSession(): Promise<string | null> {
+  const username = process.env.SANMAR_USERNAME;
+  const password = process.env.SANMAR_PASSWORD;
+  
+  if (!username || !password) {
+    console.log('[SanMar] No credentials configured');
+    return null;
+  }
+  
+  // Check if we have a valid cached session
+  if (sanmarSessionCookies && Date.now() < sanmarSessionExpiry) {
+    console.log('[SanMar] Using cached session');
+    return sanmarSessionCookies;
+  }
+  
+  console.log('[SanMar] Logging in...');
+  
+  try {
+    // First, get the login page to get any required tokens/cookies
+    const loginPageResponse = await fetch('https://www.sanmar.com/c/login', {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+      },
+    });
+    
+    // Get initial cookies
+    const initialCookies = loginPageResponse.headers.getSetCookie?.() || [];
+    const cookieString = initialCookies.map(c => c.split(';')[0]).join('; ');
+    
+    // Parse the login page to find form action and any hidden fields
+    const loginHtml = await loginPageResponse.text();
+    const $login = cheerio.load(loginHtml);
+    
+    // Find CSRF token or other hidden fields
+    let csrfToken = '';
+    $login('input[name="_csrf"], input[name="csrf_token"], input[name="authenticity_token"]').each((_, el) => {
+      csrfToken = $login(el).attr('value') || '';
+    });
+    
+    // Perform login
+    const loginResponse = await fetch('https://www.sanmar.com/j_spring_security_check', {
+      method: 'POST',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Cookie': cookieString,
+        'Referer': 'https://www.sanmar.com/c/login',
+      },
+      body: new URLSearchParams({
+        'j_username': username,
+        'j_password': password,
+        '_csrf': csrfToken,
+      }).toString(),
+      redirect: 'manual', // Don't follow redirects automatically
+    });
+    
+    // Collect all cookies from the response
+    const authCookies = loginResponse.headers.getSetCookie?.() || [];
+    const allCookies = [...initialCookies, ...authCookies];
+    const sessionCookies = allCookies.map(c => c.split(';')[0]).join('; ');
+    
+    // Check if login was successful by looking at redirect location or trying to access a protected page
+    if (loginResponse.status === 302 || loginResponse.status === 301) {
+      const location = loginResponse.headers.get('location');
+      if (location && !location.includes('error') && !location.includes('login')) {
+        console.log('[SanMar] Login successful');
+        sanmarSessionCookies = sessionCookies;
+        sanmarSessionExpiry = Date.now() + 30 * 60 * 1000; // 30 minutes
+        return sessionCookies;
+      }
+    }
+    
+    // Try the session anyway - sometimes login redirects work differently
+    sanmarSessionCookies = sessionCookies;
+    sanmarSessionExpiry = Date.now() + 30 * 60 * 1000;
+    console.log('[SanMar] Session captured (verification pending)');
+    return sessionCookies;
+    
+  } catch (error) {
+    console.error('[SanMar] Login error:', error);
+    return null;
+  }
+}
+
+// Fetch a SanMar URL with authentication
+async function fetchSanMarWithAuth(url: string): Promise<{ html: string; success: boolean }> {
+  const sessionCookies = await getSanMarSession();
+  
+  const headers: Record<string, string> = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.5',
+  };
+  
+  if (sessionCookies) {
+    headers['Cookie'] = sessionCookies;
+  }
+  
+  const response = await fetch(url, { headers });
+  const html = await response.text();
+  
+  // Check if we're still on login page
+  const $ = cheerio.load(html);
+  const hasLoginForm = $('form[action*="login"], input[type="password"]').length > 0;
+  const h1Text = $('h1').first().text().trim().toLowerCase();
+  const isLoginPage = hasLoginForm || h1Text === 'log in' || h1Text === 'login';
+  
+  return { html, success: !isLoginPage };
+}
+
 function isAllowedUrl(url: string): { valid: boolean; error?: string } {
   try {
     const parsedUrl = new URL(url);
@@ -79,24 +196,35 @@ export async function importProductFromUrl(url: string): Promise<ExtractedProduc
       return { success: false, error: urlCheck.error };
     }
     
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.5',
-      },
-    });
+    const hostname = new URL(url).hostname.toLowerCase();
+    let html: string;
+    let authSuccess = false;
+    
+    // Use authenticated fetch for SanMar
+    if (hostname.includes('sanmar.com')) {
+      const result = await fetchSanMarWithAuth(url);
+      html = result.html;
+      authSuccess = result.success;
+      console.log('[SanMar] Auth fetch result:', authSuccess ? 'authenticated' : 'not authenticated');
+    } else {
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.5',
+        },
+      });
 
-    if (!response.ok) {
-      return { success: false, error: `Failed to fetch URL: ${response.status} ${response.statusText}` };
+      if (!response.ok) {
+        return { success: false, error: `Failed to fetch URL: ${response.status} ${response.statusText}` };
+      }
+      html = await response.text();
     }
 
-    const html = await response.text();
     const $ = cheerio.load(html);
-    const hostname = new URL(url).hostname.toLowerCase();
 
     if (hostname.includes('sanmar.com')) {
-      return parseSanMarProduct($, url);
+      return parseSanMarProduct($, url, authSuccess);
     } else if (hostname.includes('ascolour.com')) {
       return parseASColourProduct($, url);
     } else if (hostname.includes('alphabroder.com')) {
@@ -110,9 +238,9 @@ export async function importProductFromUrl(url: string): Promise<ExtractedProduc
   }
 }
 
-function parseSanMarProduct($: cheerio.CheerioAPI, url: string): ExtractedProduct {
+function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated: boolean = false): ExtractedProduct {
   try {
-    // Check if we hit a login wall
+    // Check if we hit a login wall (only if not confirmed authenticated)
     const pageText = $('body').text().toLowerCase();
     const hasLoginForm = $('form[action*="login"], input[type="password"], .login-form').length > 0;
     const h1Text = $('h1').first().text().trim().toLowerCase();
@@ -268,12 +396,105 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string): ExtractedProduc
     }
     
     const colors: ExtractedColor[] = [];
-    $('.color-swatch, .pdp-color-swatch, [data-testid="color-swatch"], .swatch, [data-color]').each((_: number, el: Element) => {
-      const name = $(el).attr('title') || $(el).attr('data-color-name') || $(el).attr('data-color') || $(el).text().trim();
+    
+    // First, try to extract colors from embedded JavaScript/JSON data
+    // SanMar often embeds product variant data in script tags
+    $('script').each((_: number, el: Element) => {
+      const scriptContent = $(el).html() || '';
+      
+      // Look for colorOptions or similar data structures
+      const colorArrayMatches = scriptContent.match(/colorOptions?\s*[=:]\s*(\[[^\]]+\])/gi);
+      if (colorArrayMatches) {
+        for (const match of colorArrayMatches) {
+          try {
+            const jsonPart = match.replace(/colorOptions?\s*[=:]\s*/, '');
+            const colorData = JSON.parse(jsonPart);
+            if (Array.isArray(colorData)) {
+              colorData.forEach((c: any) => {
+                const name = c.name || c.colorName || c.label || c.value;
+                if (name && !colors.find(x => x.name === name)) {
+                  colors.push({ 
+                    name, 
+                    hexCode: c.hex || c.hexCode || c.color,
+                    imageUrl: c.imageUrl || c.image,
+                    swatchUrl: c.swatchUrl || c.swatch 
+                  });
+                }
+              });
+            }
+          } catch {}
+        }
+      }
+      
+      // Look for product variants object
+      if (scriptContent.includes('variants') || scriptContent.includes('colors') || scriptContent.includes('options')) {
+        // Extract JSON object containing color/variant data
+        const jsonMatch = scriptContent.match(/\{[^{}]*"colors?"[^{}]*:[^{}]*\[[^\]]+\][^{}]*\}/gi);
+        if (jsonMatch) {
+          for (const match of jsonMatch) {
+            try {
+              const data = JSON.parse(match);
+              const colorList = data.colors || data.color || data.colorOptions || [];
+              if (Array.isArray(colorList)) {
+                colorList.forEach((c: any) => {
+                  const name = typeof c === 'string' ? c : (c.name || c.colorName || c.label);
+                  if (name && !colors.find(x => x.name === name)) {
+                    colors.push({ name });
+                  }
+                });
+              }
+            } catch {}
+          }
+        }
+        
+        // Look for window.__INITIAL_STATE__ or similar hydration data
+        const stateMatch = scriptContent.match(/window\.__\w+__\s*=\s*(\{[\s\S]*?\});?\s*(?:window\.|<\/script|$)/);
+        if (stateMatch) {
+          try {
+            const stateData = JSON.parse(stateMatch[1]);
+            // Deep search for colors array
+            const findColors = (obj: any): void => {
+              if (!obj || typeof obj !== 'object') return;
+              if (Array.isArray(obj.colors) || Array.isArray(obj.colorOptions) || Array.isArray(obj.availableColors)) {
+                const arr = obj.colors || obj.colorOptions || obj.availableColors;
+                arr.forEach((c: any) => {
+                  const name = typeof c === 'string' ? c : (c.name || c.colorName || c.label || c.value);
+                  if (name && !colors.find(x => x.name === name)) {
+                    colors.push({ 
+                      name,
+                      hexCode: c.hex || c.hexCode,
+                      swatchUrl: c.swatch || c.swatchUrl || c.image
+                    });
+                  }
+                });
+              }
+              Object.values(obj).forEach(v => findColors(v));
+            };
+            findColors(stateData);
+          } catch {}
+        }
+      }
+    });
+    
+    // Then try HTML selectors for color swatches
+    $('.color-swatch, .pdp-color-swatch, [data-testid="color-swatch"], .swatch, [data-color], .color-option, .colorOption, a[data-color-name], button[data-color-name], .product-colors li, .color-selector button, .color-picker button').each((_: number, el: Element) => {
+      const name = $(el).attr('title') || $(el).attr('data-color-name') || $(el).attr('data-color') || $(el).attr('aria-label') || $(el).text().trim();
       const hexCode = $(el).css('background-color') || $(el).attr('data-hex');
       const swatchUrl = $(el).find('img').attr('src') || $(el).attr('data-swatch-url');
-      if (name && name.length < 50) {
+      if (name && name.length < 50 && name.length > 1 && !colors.find(x => x.name === name)) {
         colors.push({ name, hexCode, swatchUrl });
+      }
+    });
+    
+    // Try to extract colors from links with color in URL
+    $('a[href*="_"]').each((_: number, el: Element) => {
+      const href = $(el).attr('href') || '';
+      const colorMatch = href.match(/\/p\/[A-Za-z0-9]+_([A-Za-z]+)/i);
+      if (colorMatch?.[1]) {
+        const colorName = colorMatch[1].replace(/([A-Z])/g, ' $1').trim(); // CamelCase to spaces
+        if (!colors.find(x => x.name.toLowerCase() === colorName.toLowerCase())) {
+          colors.push({ name: colorName });
+        }
       }
     });
 
@@ -281,14 +502,39 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string): ExtractedProduc
     if (colors.length === 0) {
       const colorMatch = url.match(/\/[A-Za-z0-9]+_([A-Za-z]+)/i);
       if (colorMatch?.[1]) {
-        colors.push({ name: colorMatch[1] });
+        const colorName = colorMatch[1].replace(/([A-Z])/g, ' $1').trim();
+        colors.push({ name: colorName });
       }
     }
     
     const sizes: string[] = [];
-    $('.size-option, .pdp-size-option, [data-testid="size-option"], [data-size], select[name*="size"] option').each((_: number, el: Element) => {
+    
+    // First try to extract from embedded JavaScript/JSON
+    $('script').each((_: number, el: Element) => {
+      const scriptContent = $(el).html() || '';
+      const sizeArrayMatches = scriptContent.match(/sizeOptions?\s*[=:]\s*(\[[^\]]+\])/gi);
+      if (sizeArrayMatches) {
+        for (const match of sizeArrayMatches) {
+          try {
+            const jsonPart = match.replace(/sizeOptions?\s*[=:]\s*/, '');
+            const sizeData = JSON.parse(jsonPart);
+            if (Array.isArray(sizeData)) {
+              sizeData.forEach((s: any) => {
+                const size = typeof s === 'string' ? s : (s.name || s.sizeName || s.label || s.value);
+                if (size && size.length < 20 && !sizes.includes(size)) {
+                  sizes.push(size);
+                }
+              });
+            }
+          } catch {}
+        }
+      }
+    });
+    
+    // Then try HTML selectors
+    $('.size-option, .pdp-size-option, [data-testid="size-option"], [data-size], select[name*="size"] option, .size-selector button, button[data-size], a[data-size]').each((_: number, el: Element) => {
       const size = $(el).attr('data-size') || $(el).attr('value') || $(el).text().trim();
-      if (size && size.length < 20 && !sizes.includes(size) && !size.includes('Select')) {
+      if (size && size.length < 20 && !sizes.includes(size) && !size.includes('Select') && size.length > 0) {
         sizes.push(size);
       }
     });
