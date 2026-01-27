@@ -63,70 +63,125 @@ async function getSanMarSession(): Promise<string | null> {
     return sanmarSessionCookies;
   }
   
-  console.log('[SanMar] Logging in...');
+  console.log('[SanMar] Logging in with user:', username);
   
   try {
     // First, get the login page to get any required tokens/cookies
-    const loginPageResponse = await fetch('https://www.sanmar.com/c/login', {
+    const loginPageResponse = await fetch('https://www.sanmar.com/login', {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
       },
     });
     
     // Get initial cookies
     const initialCookies = loginPageResponse.headers.getSetCookie?.() || [];
-    const cookieString = initialCookies.map(c => c.split(';')[0]).join('; ');
+    let cookieString = initialCookies.map(c => c.split(';')[0]).join('; ');
+    console.log('[SanMar] Initial cookies received:', initialCookies.length);
     
     // Parse the login page to find form action and any hidden fields
     const loginHtml = await loginPageResponse.text();
     const $login = cheerio.load(loginHtml);
     
+    // Find the login form and its action
+    const formAction = $login('form').attr('action') || '/j_spring_security_check';
+    console.log('[SanMar] Form action:', formAction);
+    
     // Find CSRF token or other hidden fields
     let csrfToken = '';
-    $login('input[name="_csrf"], input[name="csrf_token"], input[name="authenticity_token"]').each((_, el) => {
-      csrfToken = $login(el).attr('value') || '';
+    $login('input[type="hidden"]').each((_, el) => {
+      const name = $login(el).attr('name') || '';
+      const value = $login(el).attr('value') || '';
+      if (name.includes('csrf') || name.includes('_csrf') || name === 'CSRFToken') {
+        csrfToken = value;
+        console.log('[SanMar] Found CSRF token field:', name);
+      }
     });
     
+    // Build the login URL
+    const loginUrl = formAction.startsWith('http') 
+      ? formAction 
+      : `https://www.sanmar.com${formAction.startsWith('/') ? '' : '/'}${formAction}`;
+    
+    console.log('[SanMar] Posting login to:', loginUrl);
+    
+    // Try both common username field names
+    const formData = new URLSearchParams();
+    formData.append('j_username', username);
+    formData.append('username', username);
+    formData.append('j_password', password);
+    formData.append('password', password);
+    if (csrfToken) {
+      formData.append('_csrf', csrfToken);
+      formData.append('CSRFToken', csrfToken);
+    }
+    formData.append('_spring_security_remember_me', 'true');
+    formData.append('remember-me', 'on');
+    
     // Perform login
-    const loginResponse = await fetch('https://www.sanmar.com/j_spring_security_check', {
+    const loginResponse = await fetch(loginUrl, {
       method: 'POST',
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
         'Content-Type': 'application/x-www-form-urlencoded',
         'Cookie': cookieString,
-        'Referer': 'https://www.sanmar.com/c/login',
+        'Origin': 'https://www.sanmar.com',
+        'Referer': 'https://www.sanmar.com/login',
       },
-      body: new URLSearchParams({
-        'j_username': username,
-        'j_password': password,
-        '_csrf': csrfToken,
-      }).toString(),
+      body: formData.toString(),
       redirect: 'manual', // Don't follow redirects automatically
     });
     
+    console.log('[SanMar] Login response status:', loginResponse.status);
+    
     // Collect all cookies from the response
     const authCookies = loginResponse.headers.getSetCookie?.() || [];
+    console.log('[SanMar] Auth cookies received:', authCookies.length);
+    
     const allCookies = [...initialCookies, ...authCookies];
     const sessionCookies = allCookies.map(c => c.split(';')[0]).join('; ');
     
-    // Check if login was successful by looking at redirect location or trying to access a protected page
+    // Check if login was successful by looking at redirect location
+    const location = loginResponse.headers.get('location');
+    console.log('[SanMar] Redirect location:', location);
+    
     if (loginResponse.status === 302 || loginResponse.status === 301) {
-      const location = loginResponse.headers.get('location');
       if (location && !location.includes('error') && !location.includes('login')) {
-        console.log('[SanMar] Login successful');
+        console.log('[SanMar] Login successful! Redirecting to:', location);
         sanmarSessionCookies = sessionCookies;
         sanmarSessionExpiry = Date.now() + 30 * 60 * 1000; // 30 minutes
+        return sessionCookies;
+      } else if (location?.includes('error') || location?.includes('login')) {
+        console.log('[SanMar] Login failed - bad credentials or login page redirect');
+        return null;
+      }
+    }
+    
+    // If we get a 200, try following the response
+    if (loginResponse.status === 200) {
+      const responseText = await loginResponse.text();
+      if (responseText.includes('Log Out') || responseText.includes('logout') || 
+          responseText.includes('My Account') || responseText.includes('Welcome')) {
+        console.log('[SanMar] Login successful (200 response with logged-in content)');
+        sanmarSessionCookies = sessionCookies;
+        sanmarSessionExpiry = Date.now() + 30 * 60 * 1000;
         return sessionCookies;
       }
     }
     
-    // Try the session anyway - sometimes login redirects work differently
-    sanmarSessionCookies = sessionCookies;
-    sanmarSessionExpiry = Date.now() + 30 * 60 * 1000;
-    console.log('[SanMar] Session captured (verification pending)');
-    return sessionCookies;
+    // Try the session anyway - sometimes login works differently
+    if (authCookies.length > 0) {
+      sanmarSessionCookies = sessionCookies;
+      sanmarSessionExpiry = Date.now() + 30 * 60 * 1000;
+      console.log('[SanMar] Session captured with', authCookies.length, 'new cookies');
+      return sessionCookies;
+    }
+    
+    console.log('[SanMar] Login may have failed - no auth cookies received');
+    return null;
     
   } catch (error) {
     console.error('[SanMar] Login error:', error);
