@@ -1998,6 +1998,85 @@ Neighborhood Print Shop Team`,
     }
   });
 
+  // Admin: Import product from external URL (SanMar, AS Colour, etc.)
+  app.post("/api/admin/catalog/import-url", requireAdmin, async (req, res) => {
+    try {
+      const { url } = req.body;
+      
+      if (!url) {
+        return res.status(400).json({ success: false, error: "URL is required" });
+      }
+      
+      const { importProductFromUrl } = await import("./urlProductImporter");
+      const result = await importProductFromUrl(url);
+      
+      res.json(result);
+    } catch (error: any) {
+      console.error("URL import error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to import product from URL" });
+    }
+  });
+
+  // Admin: Save imported custom product
+  app.post("/api/admin/catalog/add-custom-product", requireAdmin, async (req, res) => {
+    try {
+      const { 
+        brandName, styleName, styleNumber, description, basePrice, 
+        imageUrl, categoryId, colors, sizes, sourceUrl, sourceSite 
+      } = req.body;
+      
+      if (!styleName || !categoryId) {
+        return res.status(400).json({ success: false, error: "Product name and category are required" });
+      }
+      
+      // Check if product already exists
+      if (styleNumber) {
+        const existing = await storage.getSupplierProductByStyleNumber(styleNumber);
+        if (existing) {
+          return res.status(400).json({ success: false, error: "A product with this style number already exists" });
+        }
+      }
+      
+      // Get or create custom products supplier
+      let supplier = await storage.getSupplierByCode("custom");
+      if (!supplier) {
+        supplier = await storage.createSupplier({
+          name: "Custom Products",
+          code: "custom",
+          isActive: true,
+        });
+      }
+      
+      // Generate a style number if not provided
+      const finalStyleNumber = styleNumber || `CUSTOM-${Date.now()}`;
+      
+      // Create the custom product
+      const product = await storage.createSupplierProduct({
+        supplierId: supplier.id,
+        supplierStyleId: finalStyleNumber,
+        styleNumber: finalStyleNumber,
+        styleName,
+        brandName: brandName || sourceSite || 'Custom',
+        description: description || null,
+        basePrice: basePrice || null,
+        imageUrl: imageUrl || null,
+        categoryId,
+        manualCategoryId: categoryId,
+        availableColors: colors || null,
+        availableSizes: sizes || null,
+        isApprovedForWholesale: true,
+        isApprovedForRetail: false,
+        isCustomProduct: true,
+        sourceUrl: sourceUrl || null,
+      });
+      
+      res.json({ success: true, product });
+    } catch (error: any) {
+      console.error("Add custom product error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to add custom product" });
+    }
+  });
+
   // Admin: Test S&S connection
   app.get("/api/admin/catalog/test-connection", requireAdmin, async (req, res) => {
     try {

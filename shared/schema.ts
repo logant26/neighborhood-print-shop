@@ -404,6 +404,9 @@ export const supplierProducts = pgTable("supplier_products", {
   retailMarkup: decimal("retail_markup", { precision: 5, scale: 2 }),
   // Display order for curated category lists (lower = shown first, null = not featured)
   wholesaleDisplayOrder: integer("wholesale_display_order"),
+  // Custom product fields (for non-S&S products imported via URL or manual entry)
+  isCustomProduct: boolean("is_custom_product").default(false),
+  sourceUrl: text("source_url"), // Original product page URL for reference
   lastSyncAt: timestamp("last_sync_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

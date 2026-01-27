@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Search, Plus, Loader2, Trash2, Edit2, X, Package, DollarSign } from "lucide-react";
+import { Search, Plus, Loader2, Trash2, Edit2, X, Package, DollarSign, Link, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -58,6 +58,10 @@ export default function AdminCatalog() {
   const [showEditCategoryDialog, setShowEditCategoryDialog] = useState(false);
   const [editingCategory, setEditingCategory] = useState<ProductCategory | null>(null);
   const [editCategoryName, setEditCategoryName] = useState("");
+  const [showImportUrlDialog, setShowImportUrlDialog] = useState(false);
+  const [importUrl, setImportUrl] = useState("");
+  const [importedProduct, setImportedProduct] = useState<any>(null);
+  const [importedCategory, setImportedCategory] = useState<string>("");
 
   // Debounce search input
   useEffect(() => {
@@ -198,6 +202,46 @@ export default function AdminCatalog() {
     },
     onError: (error: Error) => {
       toast({ title: "Update failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const importUrlMutation = useMutation({
+    mutationFn: async (url: string) => {
+      const response = await apiRequest("POST", "/api/admin/catalog/import-url", { url });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.success && data.data) {
+        setImportedProduct(data.data);
+        toast({ title: "Product Found", description: `Found: ${data.data.styleName}` });
+      } else {
+        toast({ title: "Import Failed", description: data.error || "Could not extract product info", variant: "destructive" });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Import Failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const addCustomProductMutation = useMutation({
+    mutationFn: async (product: any) => {
+      const response = await apiRequest("POST", "/api/admin/catalog/add-custom-product", product);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({ title: "Product Added", description: `${importedProduct?.styleName} has been added to your catalog` });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/catalog/products"] });
+        setShowImportUrlDialog(false);
+        setImportedProduct(null);
+        setImportUrl("");
+        setImportedCategory("");
+      } else {
+        toast({ title: "Error", description: data.error || "Failed to add product", variant: "destructive" });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 
@@ -550,8 +594,26 @@ export default function AdminCatalog() {
             )}
 
             {!isSearching && addSearchQuery.length >= 2 && searchResults.length === 0 && (
-              <div className="text-center py-8 text-muted-foreground">
-                No products found matching "{addSearchQuery}"
+              <div className="text-center py-8 space-y-4">
+                <p className="text-muted-foreground">
+                  No products found matching "{addSearchQuery}"
+                </p>
+                <div className="border-t pt-4">
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Can't find it in S&S? Import from another supplier:
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      setShowAddDialog(false);
+                      setShowImportUrlDialog(true);
+                    }}
+                    data-testid="button-import-url"
+                  >
+                    <Globe className="h-4 w-4 mr-2" />
+                    Import from URL
+                  </Button>
+                </div>
               </div>
             )}
 
@@ -801,6 +863,169 @@ export default function AdminCatalog() {
               data-testid="button-save-category"
             >
               {updateCategoryMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Import from URL Dialog */}
+      <Dialog open={showImportUrlDialog} onOpenChange={setShowImportUrlDialog}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Import Product from URL</DialogTitle>
+            <DialogDescription>
+              Paste a product page URL from SanMar, AS Colour, AlphaBroder, or other supplier websites
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Input
+                placeholder="https://www.sanmar.com/p/DT1045..."
+                value={importUrl}
+                onChange={(e) => setImportUrl(e.target.value)}
+                className="flex-1"
+                data-testid="input-import-url"
+              />
+              <Button
+                onClick={() => importUrlMutation.mutate(importUrl)}
+                disabled={!importUrl || importUrlMutation.isPending}
+                data-testid="button-fetch-url"
+              >
+                {importUrlMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Globe className="h-4 w-4 mr-2" />
+                    Fetch
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {importedProduct && (
+              <div className="border rounded-md p-4 bg-muted/30 space-y-4">
+                <div className="flex items-start gap-4">
+                  <div className="w-24 h-24 bg-muted rounded overflow-hidden flex-shrink-0">
+                    {importedProduct.imageUrl ? (
+                      <img 
+                        src={importedProduct.imageUrl} 
+                        alt={importedProduct.styleName} 
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">
+                        No image
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">{importedProduct.sourceSite}</Badge>
+                      {importedProduct.styleNumber && (
+                        <Badge variant="secondary">{importedProduct.styleNumber}</Badge>
+                      )}
+                    </div>
+                    <h4 className="font-medium text-lg">{importedProduct.styleName}</h4>
+                    <p className="text-sm text-muted-foreground">
+                      {importedProduct.brandName}
+                    </p>
+                    {importedProduct.basePrice && (
+                      <p className="text-sm font-medium">${importedProduct.basePrice}</p>
+                    )}
+                  </div>
+                </div>
+
+                {importedProduct.description && (
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Description</Label>
+                    <p className="text-sm line-clamp-3">{importedProduct.description}</p>
+                  </div>
+                )}
+
+                {importedProduct.colors && importedProduct.colors.length > 0 && (
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Colors Found ({importedProduct.colors.length})</Label>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {importedProduct.colors.slice(0, 10).map((color: any, i: number) => (
+                        <Badge key={i} variant="outline" className="text-xs">
+                          {color.name}
+                        </Badge>
+                      ))}
+                      {importedProduct.colors.length > 10 && (
+                        <Badge variant="secondary" className="text-xs">
+                          +{importedProduct.colors.length - 10} more
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {importedProduct.sizes && importedProduct.sizes.length > 0 && (
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Sizes Found</Label>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {importedProduct.sizes.map((size: string, i: number) => (
+                        <Badge key={i} variant="outline" className="text-xs">
+                          {size}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="border-t pt-4">
+                  <Label>Choose a category for this product</Label>
+                  <Select value={importedCategory} onValueChange={setImportedCategory}>
+                    <SelectTrigger className="mt-2" data-testid="select-import-category">
+                      <SelectValue placeholder="Select a category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowImportUrlDialog(false);
+                setImportedProduct(null);
+                setImportUrl("");
+                setImportedCategory("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (importedProduct && importedCategory) {
+                  addCustomProductMutation.mutate({
+                    ...importedProduct,
+                    categoryId: importedCategory,
+                  });
+                }
+              }}
+              disabled={!importedProduct || !importedCategory || addCustomProductMutation.isPending}
+              data-testid="button-save-imported"
+            >
+              {addCustomProductMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Plus className="h-4 w-4 mr-2" />
+              )}
+              Add to Catalog
             </Button>
           </DialogFooter>
         </DialogContent>
