@@ -112,42 +112,156 @@ export async function importProductFromUrl(url: string): Promise<ExtractedProduc
 
 function parseSanMarProduct($: cheerio.CheerioAPI, url: string): ExtractedProduct {
   try {
-    const brandName = $('span.brand-name, .pdp-brand-name, [data-testid="brand-name"]').first().text().trim() 
-      || $('meta[property="og:brand"]').attr('content') || '';
+    // Try to get JSON-LD structured data first
+    let jsonLdData: any = null;
+    $('script[type="application/ld+json"]').each((_: number, el: Element) => {
+      try {
+        const data = JSON.parse($(el).html() || '');
+        if (data['@type'] === 'Product' || (Array.isArray(data) && data.find((d: any) => d['@type'] === 'Product'))) {
+          jsonLdData = Array.isArray(data) ? data.find((d: any) => d['@type'] === 'Product') : data;
+        }
+      } catch {}
+    });
+
+    // Extract style number from URL (e.g., /p/7462_Gold/ -> 7462)
+    const urlMatch = url.match(/\/p\/([A-Za-z0-9]+)/i);
+    let styleNumber = urlMatch?.[1] || '';
+    // Remove color suffix if present (e.g., 7462_Gold -> 7462)
+    styleNumber = styleNumber.replace(/_.*$/, '');
+
+    // Try multiple selectors for product name
+    let styleName = '';
+    const nameSelectors = [
+      'h1.product-name',
+      '.pdp-product-name',
+      'h1[data-testid="product-name"]',
+      '.product-title h1',
+      '.pdp-header h1',
+      'h1.title',
+      '[itemprop="name"]',
+      'h1',
+    ];
+    for (const selector of nameSelectors) {
+      const text = $(selector).first().text().trim();
+      if (text && text.length > 2 && text.length < 200) {
+        styleName = text;
+        break;
+      }
+    }
     
-    const styleName = $('h1.product-name, .pdp-product-name, [data-testid="product-name"]').first().text().trim()
-      || $('meta[property="og:title"]').attr('content')?.split('|')[0]?.trim() || '';
+    // Fallback to meta tags
+    if (!styleName) {
+      styleName = $('meta[property="og:title"]').attr('content')?.split('|')[0]?.trim() 
+        || $('meta[name="title"]').attr('content')?.split('|')[0]?.trim()
+        || $('title').text().split('|')[0]?.trim()
+        || '';
+    }
+
+    // Use JSON-LD data if available
+    if (jsonLdData) {
+      if (!styleName && jsonLdData.name) styleName = jsonLdData.name;
+      if (!styleNumber && jsonLdData.sku) styleNumber = jsonLdData.sku;
+    }
+
+    // Try multiple selectors for brand name
+    let brandName = '';
+    const brandSelectors = [
+      'span.brand-name',
+      '.pdp-brand-name',
+      '[data-testid="brand-name"]',
+      '.product-brand',
+      '[itemprop="brand"]',
+      '.brand',
+    ];
+    for (const selector of brandSelectors) {
+      const text = $(selector).first().text().trim();
+      if (text && text.length > 1 && text.length < 100) {
+        brandName = text;
+        break;
+      }
+    }
     
-    const styleNumber = $('span.style-number, .pdp-style-number, [data-testid="style-number"]').first().text().trim()
-      .replace(/Style\s*#?:?\s*/i, '')
-      || url.match(/\/(\w+\d+\w*)/)?.[1] || '';
+    // Fallback to meta or JSON-LD
+    if (!brandName) {
+      brandName = $('meta[property="og:brand"]').attr('content') 
+        || jsonLdData?.brand?.name 
+        || jsonLdData?.brand
+        || '';
+    }
     
-    const description = $('div.product-description, .pdp-description, [data-testid="description"]').first().text().trim()
-      || $('meta[name="description"]').attr('content') || '';
+    // If still no brand, try to extract from title (often "Product Name | Brand | SanMar")
+    if (!brandName && styleName) {
+      const titleParts = ($('title').text() || $('meta[property="og:title"]').attr('content') || '').split('|');
+      if (titleParts.length >= 2) {
+        const possibleBrand = titleParts[1]?.trim();
+        if (possibleBrand && !possibleBrand.toLowerCase().includes('sanmar')) {
+          brandName = possibleBrand;
+        }
+      }
+    }
+
+    // Default brand to SanMar if not found (SanMar is the supplier)
+    if (!brandName) {
+      brandName = 'SanMar';
+    }
     
-    const priceText = $('.product-price, .pdp-price, [data-testid="price"]').first().text().trim();
-    const basePrice = extractPrice(priceText);
+    const description = $('div.product-description, .pdp-description, [data-testid="description"], [itemprop="description"], .description').first().text().trim()
+      || $('meta[name="description"]').attr('content') 
+      || jsonLdData?.description
+      || '';
     
-    const imageUrl = $('img.product-image, .pdp-main-image img, [data-testid="main-image"]').first().attr('src')
-      || $('meta[property="og:image"]').attr('content') || '';
+    const priceText = $('.product-price, .pdp-price, [data-testid="price"], [itemprop="price"], .price').first().text().trim();
+    let basePrice = extractPrice(priceText);
+    if (!basePrice && jsonLdData?.offers?.price) {
+      basePrice = String(jsonLdData.offers.price);
+    }
+    
+    let imageUrl = $('img.product-image, .pdp-main-image img, [data-testid="main-image"], .product-gallery img, [itemprop="image"]').first().attr('src')
+      || $('meta[property="og:image"]').attr('content') 
+      || jsonLdData?.image
+      || '';
+    
+    // Try to find larger images
+    if (!imageUrl) {
+      $('img').each((_: number, el: Element) => {
+        const src = $(el).attr('src') || '';
+        if (src.includes('product') || src.includes('style') || src.includes(styleNumber)) {
+          imageUrl = src;
+          return false;
+        }
+      });
+    }
     
     const colors: ExtractedColor[] = [];
-    $('.color-swatch, .pdp-color-swatch, [data-testid="color-swatch"]').each((_: number, el: Element) => {
-      const name = $(el).attr('title') || $(el).attr('data-color-name') || $(el).text().trim();
+    $('.color-swatch, .pdp-color-swatch, [data-testid="color-swatch"], .swatch, [data-color]').each((_: number, el: Element) => {
+      const name = $(el).attr('title') || $(el).attr('data-color-name') || $(el).attr('data-color') || $(el).text().trim();
       const hexCode = $(el).css('background-color') || $(el).attr('data-hex');
       const swatchUrl = $(el).find('img').attr('src') || $(el).attr('data-swatch-url');
-      if (name) {
+      if (name && name.length < 50) {
         colors.push({ name, hexCode, swatchUrl });
       }
     });
+
+    // Extract color from URL if no colors found (e.g., /7462_Gold/)
+    if (colors.length === 0) {
+      const colorMatch = url.match(/\/[A-Za-z0-9]+_([A-Za-z]+)/i);
+      if (colorMatch?.[1]) {
+        colors.push({ name: colorMatch[1] });
+      }
+    }
     
     const sizes: string[] = [];
-    $('.size-option, .pdp-size-option, [data-testid="size-option"]').each((_: number, el: Element) => {
-      const size = $(el).text().trim();
-      if (size && !sizes.includes(size)) {
+    $('.size-option, .pdp-size-option, [data-testid="size-option"], [data-size], select[name*="size"] option').each((_: number, el: Element) => {
+      const size = $(el).attr('data-size') || $(el).attr('value') || $(el).text().trim();
+      if (size && size.length < 20 && !sizes.includes(size) && !size.includes('Select')) {
         sizes.push(size);
       }
     });
+
+    // If we still don't have a style name, use the style number as a fallback
+    if (!styleName && styleNumber) {
+      styleName = `Style ${styleNumber}`;
+    }
 
     if (!styleName && !styleNumber) {
       return parseGenericProduct($, url);
