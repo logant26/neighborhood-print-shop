@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { WholesaleOrder } from "@shared/schema";
@@ -143,10 +144,59 @@ function StatusTimeline({ currentStatus }: { currentStatus: string }) {
   );
 }
 
+interface DesignFile {
+  id: string;
+  orderId: string;
+  fileName: string;
+  objectPath: string;
+  url: string | null;
+  notes?: string;
+  createdAt: string;
+}
+
 function OrderDetails({ order }: { order: WholesaleOrder }) {
   const printLocations = order.printLocations as Array<{ location: string; colors: number }> | null;
   const { toast } = useToast();
   const [customMessage, setCustomMessage] = useState("");
+  const [pendingNotification, setPendingNotification] = useState<{ template: string; message?: string } | null>(null);
+  const [serverPreview, setServerPreview] = useState<{ subject: string; body: string } | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+
+  const { data: filesData, isLoading: filesLoading } = useQuery<{ success: boolean; files: DesignFile[] }>({
+    queryKey: ["/api/admin/orders", order.id, "files"],
+  });
+  
+  const artworkFiles = filesData?.files || [];
+  
+  // Fetch email preview from server when notification is pending
+  const fetchPreview = async (template: string, message?: string) => {
+    setPreviewLoading(true);
+    setPreviewError(false);
+    setServerPreview(null);
+    try {
+      const res = await apiRequest("POST", `/api/wholesale/orders/${order.id}/notify/preview`, {
+        template,
+        customMessage: message,
+      });
+      const data = await res.json();
+      if (data.success && data.preview) {
+        setServerPreview(data.preview);
+      } else {
+        setPreviewError(true);
+      }
+    } catch {
+      setPreviewError(true);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+  
+  // Handle opening the preview dialog
+  const handleOpenPreview = async (template: string, message?: string) => {
+    setPendingNotification({ template, message });
+    await fetchPreview(template, message);
+  };
 
   const sendNotification = useMutation({
     mutationFn: async ({ template, message }: { template: string; message?: string }) => {
@@ -159,18 +209,20 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
     onSuccess: () => {
       toast({ title: "Notification Sent", description: `Email sent to ${order.contactEmail}` });
       setCustomMessage("");
+      setPendingNotification(null);
       queryClient.invalidateQueries({ queryKey: ["/api/wholesale/orders", order.id, "history"] });
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to send notification", variant: "destructive" });
+      setPendingNotification(null);
     },
   });
 
   const quickNotifications = [
-    { template: "status_update", label: "Status Update", icon: Send },
-    { template: "proof_ready", label: "Proof Ready", icon: FileCheck },
-    { template: "payment_received", label: "Payment Received", icon: CircleDollarSign },
-    { template: "shipped", label: "Order Shipped", icon: Truck },
+    { template: "status_update", label: "Status Update", icon: Send, description: "Let customer know their order status changed" },
+    { template: "proof_ready", label: "Proof Ready", icon: FileCheck, description: "Notify that their proof is ready to review" },
+    { template: "payment_received", label: "Payment Received", icon: CircleDollarSign, description: "Confirm their payment was received" },
+    { template: "shipped", label: "Order Shipped", icon: Truck, description: "Let them know their order is on the way" },
   ];
 
   return (
@@ -238,6 +290,90 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
 
       <Separator />
 
+      <div className="space-y-3">
+        <h4 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
+          <ImageIcon className="h-4 w-4" />
+          Customer Artwork
+        </h4>
+        
+        {filesLoading ? (
+          <div className="flex gap-2">
+            <Skeleton className="h-20 w-20" />
+            <Skeleton className="h-20 w-20" />
+          </div>
+        ) : artworkFiles.length > 0 ? (
+          <div className="flex flex-wrap gap-3">
+            {artworkFiles.map((file) => {
+              const isImage = /\.(jpg|jpeg|png|gif|svg|webp)$/i.test(file.fileName);
+              const fileUrl = file.url || file.objectPath;
+              return (
+                <div 
+                  key={file.id} 
+                  className="relative group border rounded-md p-2 bg-muted/30 hover-elevate"
+                >
+                  {isImage && fileUrl ? (
+                    <a 
+                      href={fileUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="block"
+                    >
+                      <img 
+                        src={fileUrl} 
+                        alt={file.fileName}
+                        className="h-20 w-20 object-contain rounded"
+                      />
+                    </a>
+                  ) : (
+                    <a 
+                      href={fileUrl || '#'} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="flex flex-col items-center justify-center h-20 w-20 text-muted-foreground"
+                    >
+                      <FileText className="h-8 w-8 mb-1" />
+                      <span className="text-xs truncate max-w-[80px]">{file.fileName}</span>
+                    </a>
+                  )}
+                  {fileUrl && (
+                    <a 
+                      href={fileUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 p-1 rounded"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 p-3 rounded-md border border-dashed bg-muted/30">
+            <AlertCircle className="h-5 w-5 text-amber-500" />
+            <div className="flex-1">
+              <p className="text-sm font-medium">No artwork uploaded</p>
+              <p className="text-xs text-muted-foreground">
+                Ask the customer to send their logo or design files
+              </p>
+            </div>
+            <Button 
+              size="sm" 
+              variant="outline"
+              onClick={() => {
+                setCustomMessage("Hi! We're excited to work on your order. Could you please send us your artwork or logo file? We accept PNG, JPG, PDF, AI, or EPS formats. Thanks!");
+              }}
+              data-testid="button-request-artwork"
+            >
+              Request Artwork
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <Separator />
+
       <div className="space-y-4">
         <h4 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
           <Mail className="h-4 w-4" />
@@ -246,39 +382,135 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
         
         <div className="flex flex-wrap gap-2">
           {quickNotifications.map((notif) => (
-            <Button
-              key={notif.template}
-              size="sm"
-              variant="outline"
-              disabled={sendNotification.isPending}
-              onClick={() => sendNotification.mutate({ template: notif.template })}
-              data-testid={`button-notify-${notif.template}`}
-            >
-              <notif.icon className="h-4 w-4 mr-2" />
-              {notif.label}
-            </Button>
+            <Tooltip key={notif.template}>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={sendNotification.isPending || previewLoading}
+                  onClick={() => handleOpenPreview(notif.template)}
+                  data-testid={`button-notify-${notif.template}`}
+                >
+                  <notif.icon className="h-4 w-4 mr-2" />
+                  {notif.label}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-xs">
+                <p className="text-xs">{notif.description}</p>
+              </TooltipContent>
+            </Tooltip>
           ))}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-1">
+            <span className="text-xs text-muted-foreground mr-1">Quick templates:</span>
+            <Badge 
+              variant="outline" 
+              className="cursor-pointer text-xs"
+              onClick={() => setCustomMessage(`Hi ${order.contactName || 'there'}! We're excited to work on your order. Could you please send us your artwork or logo file? We accept PNG, JPG, PDF, AI, or EPS formats. Thanks!`)}
+            >
+              Request Artwork
+            </Badge>
+            <Badge 
+              variant="outline" 
+              className="cursor-pointer text-xs"
+              onClick={() => setCustomMessage(`Hi ${order.contactName || 'there'}! Just wanted to confirm we received your order request. We're reviewing the details and will have a quote ready for you soon. Thanks for choosing Neighborhood Print Shop!`)}
+            >
+              Quote Received
+            </Badge>
+            <Badge 
+              variant="outline" 
+              className="cursor-pointer text-xs"
+              onClick={() => setCustomMessage(`Hi ${order.contactName || 'there'}! Just following up on your order. Do you have any questions or is there anything else you need from us to move forward? We're here to help!`)}
+            >
+              Follow Up
+            </Badge>
+            <Badge 
+              variant="outline" 
+              className="cursor-pointer text-xs"
+              onClick={() => setCustomMessage(`Hi ${order.contactName || 'there'}! Great news - your proof has been approved and we're starting production on your order. We'll keep you posted on the progress!`)}
+            >
+              Production Started
+            </Badge>
+          </div>
           <Textarea
-            placeholder="Or send a custom message..."
+            placeholder="Type a custom message or click a template above..."
             value={customMessage}
             onChange={(e) => setCustomMessage(e.target.value)}
-            rows={2}
+            rows={3}
             data-testid="input-custom-message"
           />
           <Button
             size="sm"
-            disabled={!customMessage.trim() || sendNotification.isPending}
-            onClick={() => sendNotification.mutate({ template: "custom", message: customMessage })}
+            disabled={!customMessage.trim() || sendNotification.isPending || previewLoading}
+            onClick={() => handleOpenPreview("custom", customMessage)}
             data-testid="button-send-custom"
           >
             <Send className="h-4 w-4 mr-2" />
-            Send Custom Message
+            Preview & Send
           </Button>
         </div>
       </div>
+
+      <AlertDialog open={!!pendingNotification} onOpenChange={(open) => {
+        if (!open) {
+          setPendingNotification(null);
+          setServerPreview(null);
+          setPreviewError(false);
+        }
+      }}>
+        <AlertDialogContent className="max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Mail className="h-5 w-5" />
+              Preview Email to Customer
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p className="text-sm">
+                  This email will be sent to <span className="font-medium">{order.contactEmail}</span>
+                </p>
+                
+                {previewLoading ? (
+                  <div className="rounded-md border bg-muted/50 p-4 space-y-3">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-20 w-full" />
+                  </div>
+                ) : previewError ? (
+                  <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-center">
+                    <AlertCircle className="h-8 w-8 mx-auto text-destructive mb-2" />
+                    <p className="text-sm font-medium text-destructive">Failed to load email preview</p>
+                    <p className="text-xs text-muted-foreground mt-1">Please try again or contact support</p>
+                  </div>
+                ) : serverPreview ? (
+                  <div className="rounded-md border bg-muted/50 p-4 space-y-3">
+                    <div>
+                      <span className="text-xs font-medium text-muted-foreground">Subject:</span>
+                      <p className="text-sm font-medium text-foreground">{serverPreview.subject}</p>
+                    </div>
+                    <Separator />
+                    <div>
+                      <span className="text-xs font-medium text-muted-foreground">Message:</span>
+                      <pre className="text-sm whitespace-pre-wrap font-sans text-foreground mt-1 max-h-64 overflow-y-auto">{serverPreview.body}</pre>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-email">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => pendingNotification && sendNotification.mutate(pendingNotification)}
+              disabled={sendNotification.isPending || previewLoading || previewError || !serverPreview}
+              data-testid="button-confirm-send-email"
+            >
+              {sendNotification.isPending ? "Sending..." : "Send Email"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

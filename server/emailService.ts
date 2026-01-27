@@ -364,3 +364,58 @@ export async function sendCustomEmail(to: string, subject: string, body: string)
     throw error;
   }
 }
+
+// Email preview function - returns what would be sent without actually sending
+export function getEmailPreview(template: string, data: {
+  orderNumber: string;
+  customerName?: string;
+  status?: string;
+  proofUrl?: string;
+  trackingNumber?: string;
+  depositAmount?: number;
+  totalAmount?: number;
+  customMessage?: string;
+}): { subject: string; body: string } {
+  const emailData: EmailData = {
+    to: '',
+    orderNumber: data.orderNumber,
+    customerName: data.customerName,
+    status: data.status,
+    proofUrl: data.proofUrl,
+    trackingNumber: data.trackingNumber,
+    depositAmount: data.depositAmount,
+    totalAmount: data.totalAmount,
+  };
+  
+  // Handle custom message separately
+  if (template === 'custom' && data.customMessage) {
+    return {
+      subject: 'Message from Neighborhood Print Shop',
+      body: data.customMessage,
+    };
+  }
+  
+  // Map frontend template names to server template names
+  const templateMapping: Record<string, EmailTemplate> = {
+    'status_update': 'order_status_update',
+    'order_status_update': 'order_status_update',
+    'proof_ready': 'proof_ready',
+    'payment_received': 'payment_received',
+    'shipped': 'order_shipped',
+    'order_shipped': 'order_shipped',
+  };
+  
+  const templateKey = templateMapping[template] || (template as EmailTemplate);
+  if (emailTemplates[templateKey]) {
+    return {
+      subject: emailTemplates[templateKey].subject(emailData),
+      body: emailTemplates[templateKey].getBody(emailData),
+    };
+  }
+  
+  // Fallback
+  return {
+    subject: 'Order Status Update - Neighborhood Print Shop',
+    body: `Dear ${data.customerName || 'Customer'},\n\nYour order ${data.orderNumber} has been updated.\n\nThank you!\nNeighborhood Print Shop`,
+  };
+}

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { syncSSCatalog } from "./ssActivewear";
-import { sendAdminOrderNotification, sendOrderConfirmation, sendQuoteConfirmation, sendAbandonedCartEmail } from "./emailService";
+import { sendAdminOrderNotification, sendOrderConfirmation, sendQuoteConfirmation, sendAbandonedCartEmail, getEmailPreview } from "./emailService";
 import multer from "multer";
 import { exec } from "child_process";
 import { promisify } from "util";
@@ -733,6 +733,35 @@ export async function registerRoutes(
     }
   });
 
+  // Email preview endpoint - returns what would be sent without sending
+  app.post("/api/wholesale/orders/:id/notify/preview", requireAdmin, async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+
+      const { template, customMessage } = req.body;
+      
+      const preview = getEmailPreview(template, {
+        orderNumber: order.orderNumber,
+        customerName: order.contactName || undefined,
+        status: order.status,
+        proofUrl: order.proofUrl || undefined,
+        trackingNumber: order.trackingNumber || undefined,
+        customMessage,
+      });
+      
+      res.json({ 
+        success: true, 
+        preview,
+        recipientEmail: order.contactEmail,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to generate preview" });
+    }
+  });
+
   // Customer notification endpoint - send email updates to customers
   app.post("/api/wholesale/orders/:id/notify", async (req, res) => {
     try {
@@ -1219,7 +1248,13 @@ export async function registerRoutes(
   app.get("/api/admin/orders/:id/files", requireAdmin, async (req, res) => {
     try {
       const files = await storage.getOrderDesignFiles(req.params.id);
-      res.json({ success: true, files });
+      // Convert objectPath to usable URL for frontend
+      const filesWithUrls = files.map(file => ({
+        ...file,
+        // objectPath is stored as /<bucket>/<path>, serve via /objects endpoint
+        url: file.objectPath ? `/objects${file.objectPath.startsWith('/') ? '' : '/'}${file.objectPath}` : null,
+      }));
+      res.json({ success: true, files: filesWithUrls });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to fetch files" });
     }
