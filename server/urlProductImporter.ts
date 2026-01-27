@@ -254,10 +254,19 @@ export async function importProductFromUrl(url: string): Promise<ExtractedProduc
     const hostname = new URL(url).hostname.toLowerCase();
     let html: string;
     let authSuccess = false;
+    let cleanedUrl = url;
     
-    // Use authenticated fetch for SanMar
+    // For SanMar, clean the URL to get the base product page
+    // Remove /checkInventory and similar suffixes that require login
     if (hostname.includes('sanmar.com')) {
-      const result = await fetchSanMarWithAuth(url);
+      cleanedUrl = url
+        .replace(/\/checkInventory.*$/i, '')
+        .replace(/\/specSheet.*$/i, '')
+        .replace(/\/productImages.*$/i, '');
+      
+      console.log('[SanMar] Cleaned URL:', cleanedUrl);
+      
+      const result = await fetchSanMarWithAuth(cleanedUrl);
       html = result.html;
       authSuccess = result.success;
       console.log('[SanMar] Auth fetch result:', authSuccess ? 'authenticated' : 'not authenticated');
@@ -279,13 +288,13 @@ export async function importProductFromUrl(url: string): Promise<ExtractedProduc
     const $ = cheerio.load(html);
 
     if (hostname.includes('sanmar.com')) {
-      return parseSanMarProduct($, url, authSuccess);
+      return parseSanMarProduct($, cleanedUrl, authSuccess);
     } else if (hostname.includes('ascolour.com')) {
-      return parseASColourProduct($, url);
+      return parseASColourProduct($, cleanedUrl);
     } else if (hostname.includes('alphabroder.com')) {
-      return parseAlphaBroderProduct($, url);
+      return parseAlphaBroderProduct($, cleanedUrl);
     } else {
-      return parseGenericProduct($, url);
+      return parseGenericProduct($, cleanedUrl);
     }
   } catch (error: any) {
     console.error('URL import error:', error);
