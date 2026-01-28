@@ -667,7 +667,35 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
       }
     });
     
-    console.log('[SanMar] Found', colors.length, 'total colors');
+    console.log('[SanMar] Found', colors.length, 'colors from links');
+
+    // If no colors found from links, extract all color codes from the raw HTML
+    // SanMar pages contain references like "7462_Apricot", "7462_Black", etc. in JavaScript/image URLs
+    if (colors.length <= 1 && styleNumber) {
+      const rawHtml = $.html();
+      const colorCodePattern = new RegExp(`${styleNumber}_([A-Za-z]+)`, 'g');
+      const foundColors = new Set<string>();
+      let match;
+      while ((match = colorCodePattern.exec(rawHtml)) !== null) {
+        const colorCode = match[1];
+        // Skip image size suffixes like "1200W", "128W", etc.
+        if (colorCode && !colorCode.match(/^\d+W?$/) && colorCode.length > 1 && colorCode.length < 30) {
+          foundColors.add(colorCode);
+        }
+      }
+      
+      console.log('[SanMar] Found', foundColors.size, 'colors from raw HTML patterns');
+      
+      foundColors.forEach(colorCode => {
+        // Convert CamelCase to readable name: "BlustFrost" -> "Blust Frost"
+        const colorName = colorCode.replace(/([a-z])([A-Z])/g, '$1 $2');
+        if (!colors.find(x => x.name.toLowerCase() === colorName.toLowerCase())) {
+          colors.push({ name: colorName });
+        }
+      });
+    }
+    
+    console.log('[SanMar] Total colors found:', colors.length);
 
     // Extract color from URL if no colors found (e.g., /7462_Gold/)
     if (colors.length === 0) {
