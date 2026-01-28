@@ -211,7 +211,7 @@ async function fetchSanMarWithAuth(url: string): Promise<{ html: string; success
   
   // Look for product-specific content
   const hasProductTitle = $('h3').length > 0;
-  const hasColorSwatches = $('a[href*="/p/"]').filter((_, el) => $(el).attr('href')?.includes('_')).length;
+  const hasColorSwatches = $('a[href*="/p/"]').filter((_, el) => $(el).attr('href')?.includes('_') ?? false).length;
   const h1Text = $('h1').first().text().trim().toLowerCase();
   
   console.log('[SanMar] Page analysis - h1:', h1Text, '| hasProductTitle:', hasProductTitle, '| colorLinks:', hasColorSwatches);
@@ -394,38 +394,47 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
     // styleNumber already extracted above
     console.log('[SanMar] Parsing product, styleNumber:', styleNumber);
 
-    // Try multiple selectors for product name
-    // SanMar uses h3 for product names, not h1 (h1 is often "Log In" in header)
+    // For SanMar, the product title is in the <title> tag as "Product Name | Product | SanMar"
+    // Extract the first part of the title which contains the actual product name
     let styleName = '';
-    const nameSelectors = [
-      'h3',  // SanMar product names are in h3
-      'h1.product-name',
-      '.pdp-product-name',
-      'h1[data-testid="product-name"]',
-      '.product-title h1',
-      '.pdp-header h1',
-      'h1.title',
-      '[itemprop="name"]',
-    ];
-    for (const selector of nameSelectors) {
-      const text = $(selector).first().text().trim();
-      // Skip "Log In", "Login", etc
-      const lowerText = text.toLowerCase();
-      if (text && text.length > 2 && text.length < 200 && 
-          !lowerText.includes('log in') && !lowerText.includes('login') && !lowerText.includes('sign in')) {
-        styleName = text;
-        console.log('[SanMar] Found styleName from', selector, ':', styleName);
-        break;
+    
+    // Best source: Extract from title tag (most reliable for SanMar)
+    const pageTitle = $('title').text().trim();
+    if (pageTitle) {
+      const titleParts = pageTitle.split('|');
+      if (titleParts.length > 0) {
+        styleName = titleParts[0].trim();
+        console.log('[SanMar] Found styleName from title tag:', styleName);
       }
     }
     
-    // Fallback to meta tags
+    // Fallback to og:title
     if (!styleName) {
-      styleName = $('meta[property="og:title"]').attr('content')?.split('|')[0]?.trim() 
-        || $('meta[name="title"]').attr('content')?.split('|')[0]?.trim()
-        || $('title').text().split('|')[0]?.trim()
-        || '';
-      console.log('[SanMar] Fallback styleName from meta:', styleName);
+      const ogTitle = $('meta[property="og:title"]').attr('content');
+      if (ogTitle) {
+        styleName = ogTitle.split('|')[0]?.trim() || '';
+        console.log('[SanMar] Found styleName from og:title:', styleName);
+      }
+    }
+    
+    // Fallback to HTML selectors
+    if (!styleName) {
+      const nameSelectors = [
+        'h3',
+        'h1.product-name',
+        '.pdp-product-name',
+        '[itemprop="name"]',
+      ];
+      for (const selector of nameSelectors) {
+        const text = $(selector).first().text().trim();
+        const lowerText = text.toLowerCase();
+        if (text && text.length > 2 && text.length < 200 && 
+            !lowerText.includes('log in') && !lowerText.includes('login') && !lowerText.includes('sign in')) {
+          styleName = text;
+          console.log('[SanMar] Found styleName from', selector, ':', styleName);
+          break;
+        }
+      }
     }
 
     // Use JSON-LD data if available
@@ -433,6 +442,23 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
       if (!styleName && jsonLdData.name) styleName = jsonLdData.name;
       if (!styleNumber && jsonLdData.sku) styleNumber = jsonLdData.sku;
       console.log('[SanMar] JSON-LD data found:', jsonLdData.name || 'no name');
+    }
+    
+    // Extract from SanMar's digitalData object: digitalData["productData"] = {...}
+    let sanmarProductData: any = null;
+    const digitalDataMatch = $.html().match(/digitalData\["productData"\]\s*=\s*(\{[^}]+\})/);
+    if (digitalDataMatch) {
+      try {
+        sanmarProductData = JSON.parse(digitalDataMatch[1]);
+        console.log('[SanMar] Found digitalData:', sanmarProductData);
+        
+        // Use product name from digitalData if not already found
+        if (!styleName && sanmarProductData.productName) {
+          styleName = sanmarProductData.productName.replace(/[®™]/g, '').trim();
+        }
+      } catch (e) {
+        console.log('[SanMar] Failed to parse digitalData');
+      }
     }
 
     // Try multiple selectors for brand name
@@ -453,9 +479,10 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
       }
     }
     
-    // Fallback to meta or JSON-LD
+    // Fallback to digitalData, meta or JSON-LD
     if (!brandName) {
-      brandName = $('meta[property="og:brand"]').attr('content') 
+      brandName = sanmarProductData?.productBrand
+        || $('meta[property="og:brand"]').attr('content') 
         || jsonLdData?.brand?.name 
         || jsonLdData?.brand
         || '';
@@ -477,10 +504,15 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
       brandName = 'SanMar';
     }
     
-    const description = $('div.product-description, .pdp-description, [data-testid="description"], [itemprop="description"], .description').first().text().trim()
+    let description = $('div.product-description, .pdp-description, [data-testid="description"], [itemprop="description"], .description').first().text().trim()
       || $('meta[name="description"]').attr('content') 
       || jsonLdData?.description
       || '';
+    
+    // Create a basic description from brand and product name if none found
+    if (!description && brandName && styleName) {
+      description = `${brandName} ${styleName} - Premium quality apparel available in multiple colors and sizes.`;
+    }
     
     const priceText = $('.product-price, .pdp-price, [data-testid="price"], [itemprop="price"], .price').first().text().trim();
     let basePrice = extractPrice(priceText);
@@ -488,16 +520,42 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
       basePrice = String(jsonLdData.offers.price);
     }
     
-    let imageUrl = $('img.product-image, .pdp-main-image img, [data-testid="main-image"], .product-gallery img, [itemprop="image"]').first().attr('src')
-      || $('meta[property="og:image"]').attr('content') 
-      || jsonLdData?.image
-      || '';
+    let imageUrl = '';
     
-    // Try to find larger images
+    // For SanMar, extract images from their CDN (cdnp.sanmar.com)
+    // Look for high-resolution images (1200W or 624W) that contain the style number
+    const rawHtml = $.html();
+    
+    // Find high-res product images from CDN
+    const cdnImagePattern = /cdnp\.sanmar\.com[^"'\s]+(?:1200W|624W)[^"'\s]+\.(jpg|png|webp)/gi;
+    const cdnMatches = rawHtml.match(cdnImagePattern);
+    if (cdnMatches && cdnMatches.length > 0) {
+      // Prefer front-facing images (ModelFront or FlatFront)
+      const frontImage = cdnMatches.find(img => img.toLowerCase().includes('front'));
+      imageUrl = 'https://' + (frontImage || cdnMatches[0]);
+      console.log('[SanMar] Found CDN image:', imageUrl);
+    }
+    
+    // Fallback to og:image
     if (!imageUrl) {
+      imageUrl = $('meta[property="og:image"]').attr('content') || '';
+      if (imageUrl) {
+        console.log('[SanMar] Found og:image:', imageUrl);
+      }
+    }
+    
+    // Fallback to standard selectors
+    if (!imageUrl) {
+      imageUrl = $('img.product-image, .pdp-main-image img, [data-testid="main-image"], .product-gallery img, [itemprop="image"]').first().attr('src')
+        || jsonLdData?.image
+        || '';
+    }
+    
+    // Last resort: find any image with the style number
+    if (!imageUrl && styleNumber) {
       $('img').each((_: number, el: Element) => {
         const src = $(el).attr('src') || '';
-        if (src.includes('product') || src.includes('style') || src.includes(styleNumber)) {
+        if (src.includes(styleNumber)) {
           imageUrl = src;
           return false;
         }
