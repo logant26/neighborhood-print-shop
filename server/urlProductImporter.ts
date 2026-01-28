@@ -795,6 +795,16 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
         sizes.push(size);
       }
     });
+    
+    // For SanMar apparel, use standard sizes if none extracted
+    // Most apparel comes in XS-4XL standard sizes
+    if (sizes.length === 0) {
+      const standardSizes = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
+      console.log('[SanMar] No sizes found, using standard apparel sizes');
+      sizes.push(...standardSizes);
+    }
+    
+    console.log('[SanMar] Final sizes:', sizes);
 
     // If we still don't have a style name, use the style number as a fallback
     if (!styleName && styleNumber) {

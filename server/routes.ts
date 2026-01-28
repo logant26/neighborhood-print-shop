@@ -2428,6 +2428,22 @@ Neighborhood Print Shop Team`,
     }
   });
 
+  // Admin: Sync SanMar inventory for imported products
+  app.post("/api/admin/catalog/sync-sanmar-inventory", requireAdmin, async (req, res) => {
+    try {
+      const { syncAllSanMarInventory } = await import("./sanmarService");
+      const result = await syncAllSanMarInventory();
+      res.json({ 
+        success: true, 
+        message: `Synced inventory for ${result.syncedProducts} SanMar products`,
+        syncedProducts: result.syncedProducts,
+        totalInventory: result.totalInventory
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message || "Failed to sync SanMar inventory" });
+    }
+  });
+
   // Admin: Seed products from fixture (fallback when API unavailable)
   app.post("/api/admin/catalog/seed-from-fixture", requireAdmin, async (req, res) => {
     try {

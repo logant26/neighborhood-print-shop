@@ -149,6 +149,8 @@ export interface IStorage {
   getSupplierVariant(id: string): Promise<SupplierVariant | undefined>;
   getSupplierVariantBySku(sku: string): Promise<SupplierVariant | undefined>;
   createSupplierVariant(variant: InsertSupplierVariant): Promise<SupplierVariant>;
+  updateSupplierVariant(id: string, updates: Partial<InsertSupplierVariant>): Promise<SupplierVariant | undefined>;
+  upsertSupplierVariant(variant: InsertSupplierVariant): Promise<SupplierVariant>;
 
   // Blog posts
   getBlogPosts(publishedOnly?: boolean): Promise<BlogPost[]>;
@@ -696,6 +698,23 @@ export class DatabaseStorage implements IStorage {
   async createSupplierVariant(variant: InsertSupplierVariant): Promise<SupplierVariant> {
     const [created] = await db.insert(supplierVariants).values(variant).returning();
     return created;
+  }
+
+  async updateSupplierVariant(id: string, updates: Partial<InsertSupplierVariant>): Promise<SupplierVariant | undefined> {
+    const [updated] = await db.update(supplierVariants)
+      .set(updates)
+      .where(eq(supplierVariants.id, id))
+      .returning();
+    return updated;
+  }
+
+  async upsertSupplierVariant(variant: InsertSupplierVariant): Promise<SupplierVariant> {
+    const existing = await this.getSupplierVariantBySku(variant.supplierSku);
+    if (existing) {
+      const updated = await this.updateSupplierVariant(existing.id, variant);
+      return updated!;
+    }
+    return this.createSupplierVariant(variant);
   }
 
   // Blog posts

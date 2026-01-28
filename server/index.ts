@@ -8,6 +8,7 @@ import { WebhookHandlers } from "./webhookHandlers";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { autoSeedCuratedProducts, autoSeedRetailProducts, autoSeedBlogPosts, syncProductBrandNames, syncProductDescriptions } from "./autoSeed";
 import { syncProductColors } from "./ssActivewear";
+import { startHourlySanMarSync } from "./sanmarService";
 
 const app = express();
 const httpServer = createServer(app);
@@ -191,6 +192,12 @@ app.use((req, res, next) => {
         .then(() => {
           // Sync product descriptions from S&S API for products missing descriptions
           return syncProductDescriptions();
+        })
+        .then(() => {
+          // Start hourly SanMar inventory sync for imported products
+          if (process.env.SANMAR_USERNAME && process.env.SANMAR_PASSWORD) {
+            startHourlySanMarSync();
+          }
         })
         .catch(err => console.error('[Startup] Failed to seed:', err));
       
