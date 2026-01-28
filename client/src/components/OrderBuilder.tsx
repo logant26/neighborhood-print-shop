@@ -431,7 +431,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       const response = await fetch(`/api/ss-activewear/products/${selectedProduct?.supplierStyleId}`);
       return response.json();
     },
-    enabled: !!selectedProduct?.supplierStyleId,
+    enabled: !!selectedProduct?.supplierStyleId && !selectedProduct?.isCustomProduct,
   });
   
   const ssProducts = ssProductImages?.products || [];
@@ -544,6 +544,22 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         }
         return acc;
       }, [] as { colorName: string; colorCode: string | null; colorHexCode: string | null; colorSwatchImage: string | null; imageUrl: string | null; totalInventory: number; hasAvailableSizes: boolean }[]);
+    }
+    
+    // For custom products, use stored availableColors from the product itself
+    if (selectedProduct?.isCustomProduct && selectedProduct?.availableColors) {
+      const productColors = selectedProduct.availableColors as Array<{ name: string; hexCode?: string; imageUrl?: string; code?: string }>;
+      if (Array.isArray(productColors) && productColors.length > 0) {
+        return productColors.map(color => ({
+          colorName: color.name,
+          colorCode: color.code || null,
+          colorHexCode: color.hexCode || null,
+          colorSwatchImage: color.imageUrl || null,
+          imageUrl: color.imageUrl || selectedProduct.imageUrl || null,
+          totalInventory: 1000, // Assume available for custom products
+          hasAvailableSizes: true,
+        }));
+      }
     }
     
     // Fallback: Build color options from S&S API data when variants are empty

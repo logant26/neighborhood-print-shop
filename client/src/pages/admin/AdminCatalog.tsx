@@ -540,19 +540,32 @@ export default function AdminCatalog() {
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search by style number (e.g., G500) or brand (e.g., Gildan)..."
-                value={addSearchQuery}
-                onChange={(e) => {
-                  setAddSearchQuery(e.target.value);
-                  setSelectedProduct(null);
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Search by style number (e.g., G500) or brand (e.g., Gildan)..."
+                  value={addSearchQuery}
+                  onChange={(e) => {
+                    setAddSearchQuery(e.target.value);
+                    setSelectedProduct(null);
+                  }}
+                  className="pl-10"
+                  autoFocus
+                  data-testid="input-search-ss"
+                />
+              </div>
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setShowAddDialog(false);
+                  setShowImportUrlDialog(true);
                 }}
-                className="pl-10"
-                autoFocus
-                data-testid="input-search-ss"
-              />
+                data-testid="button-import-url-header"
+              >
+                <Globe className="h-4 w-4 mr-2" />
+                Import URL
+              </Button>
             </div>
 
             {isSearching && (
