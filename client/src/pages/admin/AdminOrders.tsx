@@ -585,33 +585,31 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
               />
             </div>
             
-            {productImages.length > 0 && (
-              <div>
-                <label className="text-sm font-medium mb-2 block">Create Mockups</label>
-                <p className="text-xs text-muted-foreground mb-3">
-                  Use the mockup builder to place artwork on products - same tool your customers use.
-                </p>
-                <Button 
-                  variant="outline" 
-                  onClick={() => setShowMockupEditor(true)}
-                  className="w-full"
-                  data-testid="button-open-mockup-editor"
-                >
-                  <ImageIcon className="h-4 w-4 mr-2" />
-                  Open Mockup Builder
-                </Button>
-                
-                <AdminMockupEditor
-                  isOpen={showMockupEditor}
-                  onClose={() => setShowMockupEditor(false)}
-                  productsFromOrder={productImages}
-                  orderId={order.id}
-                  onMockupCreated={(mockup) => {
-                    setUploadedItems(prev => [...prev, { ...mockup, notes: '' }]);
-                  }}
-                />
-              </div>
-            )}
+            <div>
+              <label className="text-sm font-medium mb-2 block">Create Mockups</label>
+              <p className="text-xs text-muted-foreground mb-3">
+                Use the mockup builder to place artwork on products - same tool your customers use.
+              </p>
+              <Button 
+                variant="outline" 
+                onClick={() => setShowMockupEditor(true)}
+                className="w-full"
+                data-testid="button-open-mockup-editor"
+              >
+                <ImageIcon className="h-4 w-4 mr-2" />
+                Open Mockup Builder
+              </Button>
+              
+              <AdminMockupEditor
+                isOpen={showMockupEditor}
+                onClose={() => setShowMockupEditor(false)}
+                productsFromOrder={productImages}
+                orderId={order.id}
+                onMockupCreated={(mockup) => {
+                  setUploadedItems(prev => [...prev, { ...mockup, notes: '' }]);
+                }}
+              />
+            </div>
             
             <div>
               <label className="text-sm font-medium mb-2 block">Mockup Images</label>

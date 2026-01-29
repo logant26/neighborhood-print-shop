@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Plus, X, Check, Upload, ChevronLeft, ChevronRight } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Plus, X, Check, Upload, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MockupPreview } from "@/components/MockupPreview";
 import html2canvas from "html2canvas";
@@ -78,8 +79,34 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const [mockupContainerWidth, setMockupContainerWidth] = useState(400);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [productSearch, setProductSearch] = useState("");
+  const [addedProducts, setAddedProducts] = useState<ProductFromOrder[]>([]);
   
-  const selectedProduct = productsFromOrder[selectedProductIndex];
+  const allProducts = [...productsFromOrder, ...addedProducts];
+  const selectedProduct = allProducts[selectedProductIndex];
+  
+  const { data: searchResults } = useQuery<{ success: boolean; products: SupplierProduct[] }>({
+    queryKey: ['/api/supplier/products', 'search', productSearch],
+    queryFn: async () => {
+      if (!productSearch || productSearch.length < 2) return { success: true, products: [] };
+      const res = await fetch(`/api/supplier/products?search=${encodeURIComponent(productSearch)}&limit=10`);
+      return res.json();
+    },
+    enabled: productSearch.length >= 2,
+  });
+  
+  const addProductFromSearch = (product: SupplierProduct) => {
+    const newProduct: ProductFromOrder = {
+      name: product.styleName,
+      color: "",
+      imageUrl: product.imageUrl || "",
+      styleNumber: product.styleNumber,
+      supplierStyleId: product.supplierStyleId,
+    };
+    setAddedProducts(prev => [...prev, newProduct]);
+    setSelectedProductIndex(allProducts.length);
+    setProductSearch("");
+  };
   
   const { data: productDetail } = useQuery<{ success: boolean; product: SupplierProduct; variants: SupplierVariant[] }>({
     queryKey: ['/api/supplier/products', selectedProduct?.supplierStyleId || selectedProduct?.styleNumber],
@@ -262,52 +289,93 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
         
         <div className="grid lg:grid-cols-[1fr,350px] gap-6">
           <div className="space-y-4">
-            {productsFromOrder.length > 1 && (
-              <div className="flex items-center justify-between bg-muted/30 p-3 rounded-lg">
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  onClick={() => setSelectedProductIndex(Math.max(0, selectedProductIndex - 1))}
-                  disabled={selectedProductIndex === 0}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <div className="text-center">
-                  <p className="text-sm font-medium">{selectedProduct?.name}</p>
-                  <p className="text-xs text-muted-foreground">{selectedProduct?.color}</p>
-                  <p className="text-xs text-muted-foreground">Product {selectedProductIndex + 1} of {productsFromOrder.length}</p>
+            {allProducts.length === 0 ? (
+              <Card className="p-6 text-center">
+                <Search className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <h3 className="font-medium mb-2">No Products Selected</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Search for a product to start creating your mockup
+                </p>
+                <div className="relative max-w-sm mx-auto">
+                  <Input
+                    placeholder="Search products by name or style..."
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    className="pr-10"
+                    data-testid="input-product-search"
+                  />
+                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 </div>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  onClick={() => setSelectedProductIndex(Math.min(productsFromOrder.length - 1, selectedProductIndex + 1))}
-                  disabled={selectedProductIndex === productsFromOrder.length - 1}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            )}
+                {searchResults?.products && searchResults.products.length > 0 && (
+                  <div className="mt-3 border rounded-md divide-y max-h-64 overflow-y-auto text-left">
+                    {searchResults.products.map((product) => (
+                      <button
+                        key={product.id}
+                        onClick={() => addProductFromSearch(product)}
+                        className="w-full p-3 flex items-center gap-3 hover:bg-muted/50 transition-colors"
+                      >
+                        {product.imageUrl && (
+                          <img src={product.imageUrl} alt="" className="w-12 h-12 object-contain rounded bg-white" />
+                        )}
+                        <div>
+                          <p className="font-medium text-sm">{product.styleName}</p>
+                          <p className="text-xs text-muted-foreground">{product.styleNumber} - {product.brandName}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            ) : (
+              <>
+                {allProducts.length > 1 && (
+                  <div className="flex items-center justify-between bg-muted/30 p-3 rounded-lg">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => setSelectedProductIndex(Math.max(0, selectedProductIndex - 1))}
+                      disabled={selectedProductIndex === 0}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <div className="text-center">
+                      <p className="text-sm font-medium">{selectedProduct?.name}</p>
+                      <p className="text-xs text-muted-foreground">{selectedProduct?.color}</p>
+                      <p className="text-xs text-muted-foreground">Product {selectedProductIndex + 1} of {allProducts.length}</p>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => setSelectedProductIndex(Math.min(allProducts.length - 1, selectedProductIndex + 1))}
+                      disabled={selectedProductIndex === allProducts.length - 1}
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
             
-            <div ref={mockupRef}>
-              <MockupPreview
-                productImage={productImage || ''}
-                productName={selectedProduct?.name || ''}
-                selectedLocations={selectedLocations}
-                locationSettings={locationSettings}
-                designs={designs}
-                printLocations={printLocations}
-                onUpdateLocationSettings={updateLocationSetting}
-                designAssignments={designAssignments}
-                onAssignDesign={assignDesignToLocation}
-                colorVariants={colorVariants}
-                onColorChange={setSelectedColor}
-                selectedColor={selectedColor}
-                onToggleLocation={toggleLocation}
-                artworkStates={artworkStates}
-                onArtworkStatesChange={setArtworkStates}
-                onContainerWidthChange={setMockupContainerWidth}
-              />
-            </div>
+                <div ref={mockupRef}>
+                  <MockupPreview
+                    productImage={productImage || ''}
+                    productName={selectedProduct?.name || ''}
+                    selectedLocations={selectedLocations}
+                    locationSettings={locationSettings}
+                    designs={designs}
+                    printLocations={printLocations}
+                    onUpdateLocationSettings={updateLocationSetting}
+                    designAssignments={designAssignments}
+                    onAssignDesign={assignDesignToLocation}
+                    colorVariants={colorVariants}
+                    onColorChange={setSelectedColor}
+                    selectedColor={selectedColor}
+                    onToggleLocation={toggleLocation}
+                    artworkStates={artworkStates}
+                    onArtworkStatesChange={setArtworkStates}
+                    onContainerWidthChange={setMockupContainerWidth}
+                  />
+                </div>
+              </>
+            )}
           </div>
           
           <div className="space-y-4">
