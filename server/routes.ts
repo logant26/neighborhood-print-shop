@@ -32,6 +32,19 @@ const vectorUpload = multer({
   }
 });
 
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(null, false);
+    }
+  }
+});
+
 // Admin middleware - works with local auth
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated || !req.isAuthenticated()) {
@@ -1189,6 +1202,98 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Update quote (edit items, sizes, colors, products)
+  app.patch("/api/admin/quotes/:id", requireAdmin, async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Quote not found" });
+      }
+      
+      const { 
+        contactName, contactEmail, contactPhone, organization,
+        nickname, customerNotes, productionNotes,
+        items, fees,
+        totalQuantity, itemTotal, feesTotal, salesTax, totalPrice,
+        isRush
+      } = req.body;
+      
+      // Parse existing quote data from notes
+      let existingQuoteData: any = {};
+      try {
+        existingQuoteData = order.notes ? JSON.parse(order.notes) : {};
+      } catch {
+        existingQuoteData = {};
+      }
+      
+      // Build updated quote data
+      const quoteData = {
+        type: "admin_quote",
+        nickname: nickname ?? existingQuoteData.nickname ?? null,
+        customerNotes: customerNotes ?? existingQuoteData.customerNotes ?? null,
+        productionNotes: productionNotes ?? existingQuoteData.productionNotes ?? null,
+        items: items ?? existingQuoteData.items ?? [],
+        fees: fees ?? existingQuoteData.fees ?? [],
+        totalQuantity: totalQuantity ?? existingQuoteData.totalQuantity ?? 0,
+        itemTotal: itemTotal ?? existingQuoteData.itemTotal ?? 0,
+        feesTotal: feesTotal ?? existingQuoteData.feesTotal ?? 0,
+        salesTax: salesTax ?? existingQuoteData.salesTax ?? 0,
+        salesTaxRate: existingQuoteData.salesTaxRate ?? 0.0725,
+      };
+      
+      // Build print locations summary from items
+      const updatedItems = quoteData.items;
+      const printLocations = updatedItems.flatMap((item: any) => 
+        (item.imprints || []).map((imp: any) => ({
+          location: imp.location,
+          colorCount: imp.colors || 1,
+        }))
+      );
+      
+      // Calculate total print colors
+      const totalPrintColors = printLocations.reduce((sum: number, loc: any) => sum + (loc.colorCount || 1), 0) || 1;
+      
+      // Get first item details for garment fields
+      const firstItem = updatedItems[0] || {};
+      const garmentStyle = firstItem.productName || firstItem.description || order.garmentStyle;
+      const garmentColor = firstItem.color || order.garmentColor;
+      
+      // Build update object
+      const updateData: any = {
+        notes: JSON.stringify(quoteData),
+        garmentStyle,
+        garmentColor,
+        quantity: quoteData.totalQuantity || order.quantity,
+        sizeBreakdown: firstItem.sizeQuantities || order.sizeBreakdown,
+        printLocations: printLocations.length > 0 ? printLocations : order.printLocations,
+        totalPrintColors,
+        subtotal: (quoteData.itemTotal || 0).toFixed(2),
+        totalPrice: (totalPrice ?? order.totalPrice).toString(),
+        pricePerItem: quoteData.totalQuantity > 0 ? ((totalPrice ?? parseFloat(order.totalPrice)) / quoteData.totalQuantity).toFixed(2) : order.pricePerItem,
+        isRushOrder: isRush ?? order.isRushOrder,
+      };
+      
+      // Update contact info if provided
+      if (contactName !== undefined) updateData.contactName = contactName;
+      if (contactEmail !== undefined) updateData.contactEmail = contactEmail;
+      if (contactPhone !== undefined) updateData.contactPhone = contactPhone;
+      if (organization !== undefined) updateData.organizationName = organization;
+      
+      // Update the quote
+      const updatedOrder = await storage.updateWholesaleOrder(order.id, updateData);
+      
+      // Add status history entry
+      await storage.addOrderStatusHistoryEntry(order.id, order.status, "Quote updated by admin", {
+        activityType: "order_updated",
+      });
+      
+      res.json({ success: true, order: updatedOrder });
+    } catch (error: any) {
+      console.error("Update quote error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to update quote" });
+    }
+  });
+
   // Admin: Delete order/quote
   app.delete("/api/admin/orders/:id", requireAdmin, async (req, res) => {
     try {
@@ -1306,6 +1411,61 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to delete calendar event" });
+    }
+  });
+
+  // Admin: Upload file (for proofs, mockups, etc.)
+  app.post("/api/admin/upload", requireAdmin, imageUpload.single("file"), async (req: Request, res: Response) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ success: false, error: "No file provided" });
+      }
+
+      const { ObjectStorageService, objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+      const objectStorageService = new ObjectStorageService();
+      
+      const privateObjectDir = objectStorageService.getPrivateObjectDir();
+      const objectId = randomUUID();
+      const extension = req.file.originalname.split('.').pop() || '';
+      const fileName = extension ? `${objectId}.${extension}` : objectId;
+      
+      // Organize by type if provided
+      const uploadType = req.body.type || 'uploads';
+      const fullPath = `${privateObjectDir}/${uploadType}/${fileName}`;
+
+      // Parse bucket and object name from path
+      const pathParts = fullPath.startsWith('/') ? fullPath.slice(1).split('/') : fullPath.split('/');
+      const bucketName = pathParts[0];
+      const objectName = pathParts.slice(1).join('/');
+
+      const bucket = objectStorageClient.bucket(bucketName);
+      const file = bucket.file(objectName);
+
+      // Upload buffer to object storage
+      await file.save(req.file.buffer, {
+        contentType: req.file.mimetype,
+        metadata: {
+          originalName: req.file.originalname,
+          uploadedBy: (req.user as any)?.id || 'admin',
+          orderId: req.body.orderId || '',
+        },
+      });
+
+      // Return the URL path that can be used to serve the file
+      const url = `/objects/${uploadType}/${fileName}`;
+      const objectPath = `/${bucketName}/${objectName}`;
+
+      res.json({ 
+        success: true, 
+        url,
+        objectPath,
+        originalName: req.file.originalname,
+        size: req.file.size,
+        contentType: req.file.mimetype,
+      });
+    } catch (error) {
+      console.error("Admin upload error:", error);
+      res.status(500).json({ success: false, error: "Failed to upload file" });
     }
   });
 
