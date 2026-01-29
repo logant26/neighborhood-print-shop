@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, boolean, timestamp, jsonb, serial } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, boolean, timestamp, jsonb, serial, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -536,6 +536,28 @@ export const insertPricingConfigSchema = createInsertSchema(pricingConfig).omit(
 });
 export type InsertPricingConfig = z.infer<typeof insertPricingConfigSchema>;
 export type PricingConfig = typeof pricingConfig.$inferSelect;
+
+// Customer-specific pricing (personalized discounts)
+export const customerPricing = pgTable("customer_pricing", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  discountPercentage: real("discount_percentage").notNull().default(0), // e.g., 0.10 = 10% discount
+  garmentMarkupOverride: real("garment_markup_override"), // Optional override for garment markup
+  decorationMarkupOverride: real("decoration_markup_override"), // Optional override for decoration markup
+  notes: text("notes"), // Admin notes about this customer's pricing
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: varchar("updated_by"),
+});
+
+export const insertCustomerPricingSchema = createInsertSchema(customerPricing).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertCustomerPricing = z.infer<typeof insertCustomerPricingSchema>;
+export type CustomerPricing = typeof customerPricing.$inferSelect;
 
 // Blog posts for SEO content
 export const blogPosts = pgTable("blog_posts", {
