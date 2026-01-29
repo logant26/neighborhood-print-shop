@@ -170,14 +170,35 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
     }
   })();
   
-  // Extract product images from quote items - include ALL items, even without imageUrl
-  const productImages = (quoteData?.items || []).map((item: any) => ({
-    name: item.productName || item.name || "Product",
-    color: item.color || "",
-    imageUrl: item.imageUrl || item.productImage || "",
-    supplierStyleId: item.supplierStyleId || item.styleNumber || "",
-    styleNumber: item.styleNumber || item.supplierStyleId || "",
-  }));
+  // Extract product images from quote items - handle both new format (items array) and legacy format (flat structure)
+  const productImages = (() => {
+    // First try to get items from the parsed notes (admin-created quotes)
+    if (quoteData?.items && quoteData.items.length > 0) {
+      return quoteData.items.map((item: any) => ({
+        name: item.productName || item.name || "Product",
+        color: item.color || "",
+        imageUrl: item.imageUrl || item.productImage || "",
+        supplierStyleId: item.supplierStyleId || item.styleNumber || "",
+        styleNumber: item.styleNumber || item.supplierStyleId || "",
+        quantity: item.quantity || Object.values(item.sizeQuantities || {}).reduce((a: number, b: any) => a + (Number(b) || 0), 0),
+      }));
+    }
+    // Fallback to legacy format (customer-submitted quotes) - product info at order level
+    if (order.garmentStyle) {
+      // Try to extract style number from garment style string (e.g., "Next Level 6210" -> "6210")
+      const styleMatch = order.garmentStyle.match(/(\d{3,}[A-Z]?)/i);
+      const styleNumber = styleMatch ? styleMatch[1] : "";
+      return [{
+        name: order.garmentStyle || "Product",
+        color: order.garmentColor || "",
+        imageUrl: "",
+        supplierStyleId: styleNumber,
+        styleNumber: styleNumber,
+        quantity: order.quantity || 0,
+      }];
+    }
+    return [];
+  })();
   
   const { data: proofsData, isLoading: proofsLoading } = useQuery<{ success: boolean; proofs: Proof[] }>({
     queryKey: ["/api/proofs/order", order.id],
@@ -1016,6 +1037,7 @@ function OrderRow({
   onToggle: () => void;
 }) {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
   const updateStatus = useMutation({
     mutationFn: async (newStatus: string) => {
@@ -1177,7 +1199,7 @@ function OrderRow({
             <Button 
               size="icon" 
               variant="ghost" 
-              onClick={() => navigate(`/admin/quote/${order.id}`)}
+              onClick={() => setLocation(`/admin/quote/${order.id}`)}
               data-testid={`button-edit-${order.id}`}
             >
               <Pencil className="h-4 w-4" />

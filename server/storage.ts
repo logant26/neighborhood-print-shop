@@ -39,10 +39,13 @@ import {
   type InsertProof,
   type ProofItem,
   type InsertProofItem,
+  type CustomerPricing,
+  type InsertCustomerPricing,
   retailProducts,
   payments,
   proofs,
   proofItems,
+  customerPricing,
   wholesaleOrders,
   customStores,
   customStoreProducts,
@@ -210,6 +213,14 @@ export interface IStorage {
   getProofItems(proofId: string): Promise<ProofItem[]>;
   createProofItem(item: InsertProofItem): Promise<ProofItem>;
   deleteProofItem(id: string): Promise<boolean>;
+
+  // Customer pricing
+  getCustomerPricingList(): Promise<CustomerPricing[]>;
+  getCustomerPricing(userId: string): Promise<CustomerPricing | undefined>;
+  getCustomerPricingById(id: string): Promise<CustomerPricing | undefined>;
+  createCustomerPricing(pricing: InsertCustomerPricing): Promise<CustomerPricing>;
+  updateCustomerPricing(id: string, updates: Partial<InsertCustomerPricing>): Promise<CustomerPricing | undefined>;
+  deleteCustomerPricing(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1059,6 +1070,39 @@ export class DatabaseStorage implements IStorage {
 
   async deleteProofItem(id: string): Promise<boolean> {
     const result = await db.delete(proofItems).where(eq(proofItems.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  // Customer pricing
+  async getCustomerPricingList(): Promise<CustomerPricing[]> {
+    return db.select().from(customerPricing).orderBy(desc(customerPricing.createdAt));
+  }
+
+  async getCustomerPricing(userId: string): Promise<CustomerPricing | undefined> {
+    const [pricing] = await db.select().from(customerPricing).where(eq(customerPricing.userId, userId));
+    return pricing;
+  }
+
+  async getCustomerPricingById(id: string): Promise<CustomerPricing | undefined> {
+    const [pricing] = await db.select().from(customerPricing).where(eq(customerPricing.id, id));
+    return pricing;
+  }
+
+  async createCustomerPricing(pricing: InsertCustomerPricing): Promise<CustomerPricing> {
+    const [created] = await db.insert(customerPricing).values(pricing).returning();
+    return created;
+  }
+
+  async updateCustomerPricing(id: string, updates: Partial<InsertCustomerPricing>): Promise<CustomerPricing | undefined> {
+    const [updated] = await db.update(customerPricing)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(customerPricing.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCustomerPricing(id: string): Promise<boolean> {
+    const result = await db.delete(customerPricing).where(eq(customerPricing.id, id));
     return result.rowCount !== null && result.rowCount > 0;
   }
 }

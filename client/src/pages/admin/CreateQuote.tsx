@@ -339,7 +339,22 @@ export default function CreateQuote() {
   const products = productsData?.products || [];
 
   // Load existing quote data when in edit mode
-  const { data: existingQuoteData } = useQuery<{ success: boolean; quote: any }>({
+  const { data: existingQuoteData } = useQuery<{ 
+    success: boolean; 
+    id: string;
+    orderNumber: string;
+    contactName: string;
+    contactEmail: string;
+    contactPhone: string;
+    organizationName: string;
+    status: string;
+    totalPrice: string;
+    items: any[];
+    fees: any[];
+    nickname: string;
+    customerNotes: string;
+    productionNotes: string;
+  }>({
     queryKey: ['/api/admin/quotes', editingQuoteId],
     queryFn: async () => {
       const res = await fetch(`/api/admin/quotes/${editingQuoteId}`, { credentials: 'include' });
@@ -350,21 +365,22 @@ export default function CreateQuote() {
   
   // Populate form with existing quote data
   useEffect(() => {
-    if (existingQuoteData?.quote && !isDataLoaded) {
-      const quote = existingQuoteData.quote;
+    // API returns data at root level: { success, items, fees, nickname, customerNotes, ... }
+    if (existingQuoteData?.success && !isDataLoaded) {
+      const data = existingQuoteData;
       
       // Populate customer info
-      setNickname(quote.notes?.nickname || quote.orderNumber || "");
-      setCustomerName(quote.customerName || "");
-      setCustomerEmail(quote.customerEmail || "");
-      setCustomerPhone(quote.customerPhone || "");
-      setCustomerOrganization(quote.notes?.organization || "");
-      setCustomerNotes(quote.notes?.customerNotes || "");
-      setProductionNotes(quote.notes?.productionNotes || "");
+      setNickname(data.nickname || data.orderNumber || "");
+      setCustomerName(data.contactName || "");
+      setCustomerEmail(data.contactEmail || "");
+      setCustomerPhone(data.contactPhone || "");
+      setCustomerOrganization(data.organizationName || "");
+      setCustomerNotes(data.customerNotes || "");
+      setProductionNotes(data.productionNotes || "");
       
       // Populate line items from quote
-      if (quote.notes?.items && quote.notes.items.length > 0) {
-        const existingItems: LineItem[] = quote.notes.items.map((item: any, index: number) => ({
+      if (data.items && data.items.length > 0) {
+        const existingItems: LineItem[] = data.items.map((item: any, index: number) => ({
           id: crypto.randomUUID(),
           categoryId: defaultCategoryId,
           productId: item.productId || null,
@@ -408,8 +424,8 @@ export default function CreateQuote() {
       }
       
       // Populate fees
-      if (quote.notes?.fees && quote.notes.fees.length > 0) {
-        const existingFees: Fee[] = quote.notes.fees.map((fee: any) => ({
+      if (data.fees && data.fees.length > 0) {
+        const existingFees: Fee[] = data.fees.map((fee: any) => ({
           id: crypto.randomUUID(),
           name: fee.name || "",
           description: fee.description || "",
@@ -829,8 +845,8 @@ export default function CreateQuote() {
       toast({
         title: isEditMode ? "Quote Updated" : "Quote Created",
         description: sendEmail 
-          ? `Quote ${data.order?.orderNumber || existingQuoteData?.quote?.orderNumber} ${isEditMode ? 'updated' : 'created'} and sent to ${customerEmail}`
-          : `Quote ${data.order?.orderNumber || existingQuoteData?.quote?.orderNumber} ${isEditMode ? 'updated' : 'created'} successfully`,
+          ? `Quote ${data.order?.orderNumber || existingQuoteData?.orderNumber} ${isEditMode ? 'updated' : 'created'} and sent to ${customerEmail}`
+          : `Quote ${data.order?.orderNumber || existingQuoteData?.orderNumber} ${isEditMode ? 'updated' : 'created'} successfully`,
       });
       setLocation("/admin/orders");
     },
@@ -852,7 +868,7 @@ export default function CreateQuote() {
         <Button variant="ghost" size="icon" onClick={() => setLocation("/admin/orders")} data-testid="button-back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-2xl font-bold">{isEditMode ? `Edit Quote: ${existingQuoteData?.quote?.orderNumber || ''}` : 'New Quote'}</h1>
+        <h1 className="text-2xl font-bold">{isEditMode ? `Edit Quote: ${existingQuoteData?.orderNumber || ''}` : 'New Quote'}</h1>
       </div>
 
       {/* Quote Header Section */}
