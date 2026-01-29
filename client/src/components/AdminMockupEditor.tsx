@@ -2,11 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, X, Check, Upload, ChevronLeft, ChevronRight, Move, Maximize2, Shirt } from "lucide-react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { X, RotateCcw, RotateCw, Shirt } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MockupPreview } from "@/components/MockupPreview";
 import html2canvas from "html2canvas";
@@ -47,6 +44,12 @@ interface ProductFromOrder {
   imageUrl: string;
   styleNumber?: string;
   supplierStyleId?: string;
+  quantity?: number;
+}
+
+interface SavedMockup {
+  name: string;
+  imageUrl: string;
 }
 
 interface AdminMockupEditorProps {
@@ -69,28 +72,32 @@ const printLocations = [
 export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId, onMockupCreated }: AdminMockupEditorProps) {
   const { toast } = useToast();
   const mockupRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [selectedProductIndex, setSelectedProductIndex] = useState(0);
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
-  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  const [selectedLocations, setSelectedLocations] = useState<string[]>(['front-center']);
   const [locationSettings, setLocationSettings] = useState<Record<string, LocationSetting>>({});
   const [designAssignments, setDesignAssignments] = useState<Record<string, string>>({});
   const [artworkStates, setArtworkStates] = useState<Record<string, any>>({});
   const [selectedColor, setSelectedColor] = useState<string>("");
-  const [mockupContainerWidth, setMockupContainerWidth] = useState(400);
+  const [mockupContainerWidth, setMockupContainerWidth] = useState(500);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [enrichedProducts, setEnrichedProducts] = useState<ProductFromOrder[]>([]);
+  const [savedMockups, setSavedMockups] = useState<SavedMockup[]>([]);
+  const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null);
   
   // Reset all state when products change
   useEffect(() => {
     setSelectedProductIndex(0);
     setEnrichedProducts([]);
     setSelectedColor("");
-    setSelectedLocations([]);
+    setSelectedLocations(['front-center']);
     setDesignAssignments({});
     setArtworkStates({});
     setLocationSettings({});
+    setSavedMockups([]);
   }, [productsFromOrder]);
   
   // Enrich products with fetched images if missing
@@ -128,7 +135,6 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   // Filter to only products with valid style IDs for proper display
   const baseProducts = enrichedProducts.length > 0 ? enrichedProducts : productsFromOrder;
   const allProducts = baseProducts.filter(p => p.supplierStyleId || p.styleNumber);
-  const invalidProductsCount = baseProducts.length - allProducts.length;
   
   // Ensure selectedProductIndex is within bounds
   const safeIndex = allProducts.length > 0 ? Math.min(selectedProductIndex, allProducts.length - 1) : 0;
@@ -137,7 +143,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   // Reset all product-specific state when product changes
   useEffect(() => {
     setSelectedColor("");
-    setSelectedLocations([]);
+    setSelectedLocations(['front-center']);
     setDesignAssignments({});
     setLocationSettings({});
     setArtworkStates({});
@@ -145,14 +151,14 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   
   const styleIdForQuery = selectedProduct?.supplierStyleId || selectedProduct?.styleNumber || "";
   
-  const { data: productDetail } = useQuery<{ success: boolean; product: SupplierProduct; variants: SupplierVariant[] }>({
+  const { data: productDetail } = useQuery<{ success: boolean; product: SupplierProduct | null; variants: SupplierVariant[] }>({
     queryKey: ['/api/supplier/products', styleIdForQuery],
     queryFn: async () => {
       if (!styleIdForQuery) return { success: false, product: null, variants: [] };
       const res = await fetch(`/api/supplier/products/${styleIdForQuery}`);
       return res.json();
     },
-    enabled: !!(selectedProduct?.supplierStyleId || selectedProduct?.styleNumber),
+    enabled: !!styleIdForQuery,
   });
   
   const colorVariants: ColorVariant[] = productDetail?.variants?.reduce((acc: ColorVariant[], v) => {
@@ -199,83 +205,78 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             id: `design-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             fileName: file.name,
             previewUrl: data.url,
-            notes: '',
-            location: 'front-center',
-            artworkPreset: 'custom',
+            notes: "",
+            location: "front-center",
+            artworkPreset: "custom",
             artworkWidth: 10,
-            artworkHeight: 12,
+            artworkHeight: 10,
             colorCount: 1,
           };
           setDesigns(prev => [...prev, newDesign]);
-          
-          if (designs.length === 0 && selectedLocations.length > 0) {
-            setDesignAssignments(prev => ({
-              ...prev,
-              [selectedLocations[0]]: newDesign.id,
-            }));
+          // Auto-assign to front-center if it's the first design
+          if (designs.length === 0) {
+            setDesignAssignments(prev => ({ ...prev, 'front-center': newDesign.id }));
           }
+          setSelectedDesignId(newDesign.id);
         }
       } catch (error) {
-        toast({ title: "Upload Failed", description: `Failed to upload ${file.name}`, variant: "destructive" });
+        console.error("Upload error:", error);
+        toast({ title: "Upload Failed", description: "Could not upload artwork file", variant: "destructive" });
       }
     }
     
     setIsUploading(false);
-    e.target.value = "";
-  };
-  
-  const toggleLocation = (locationId: string) => {
-    setSelectedLocations(prev => 
-      prev.includes(locationId) 
-        ? prev.filter(id => id !== locationId)
-        : [...prev, locationId]
-    );
-  };
-  
-  const assignDesignToLocation = (locationId: string, designId: string | null) => {
-    setDesignAssignments(prev => {
-      const next = { ...prev };
-      if (designId) {
-        next[locationId] = designId;
-      } else {
-        delete next[locationId];
-      }
-      return next;
-    });
-  };
-  
-  const updateLocationSetting = (locationId: string, settings: Partial<LocationSetting>) => {
-    setLocationSettings(prev => ({
-      ...prev,
-      [locationId]: { 
-        artworkPreset: prev[locationId]?.artworkPreset || 'custom',
-        artworkWidth: prev[locationId]?.artworkWidth || 10,
-        artworkHeight: prev[locationId]?.artworkHeight || 12,
-        colorCount: prev[locationId]?.colorCount || 1,
-        ...settings 
-      },
-    }));
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
   
   const removeDesign = (designId: string) => {
     setDesigns(prev => prev.filter(d => d.id !== designId));
     setDesignAssignments(prev => {
-      const next = { ...prev };
-      for (const key in next) {
-        if (next[key] === designId) delete next[key];
-      }
-      return next;
+      const updated = { ...prev };
+      Object.keys(updated).forEach(loc => {
+        if (updated[loc] === designId) delete updated[loc];
+      });
+      return updated;
     });
+    if (selectedDesignId === designId) setSelectedDesignId(null);
   };
   
-  const captureMockup = async () => {
-    const mockupElement = document.querySelector('[data-mockup-capture]');
-    if (!mockupElement) {
-      toast({ title: "Error", description: "Could not find mockup element", variant: "destructive" });
-      return;
+  const assignDesignToLocation = (locationId: string, designId: string | null) => {
+    if (!designId) return;
+    setDesignAssignments(prev => ({
+      ...prev,
+      [locationId]: designId
+    }));
+    if (!selectedLocations.includes(locationId)) {
+      setSelectedLocations(prev => [...prev, locationId]);
     }
+  };
+  
+  const toggleLocation = (locationId: string) => {
+    if (selectedLocations.includes(locationId)) {
+      setSelectedLocations(prev => prev.filter(l => l !== locationId));
+      setDesignAssignments(prev => {
+        const updated = { ...prev };
+        delete updated[locationId];
+        return updated;
+      });
+    } else {
+      setSelectedLocations(prev => [...prev, locationId]);
+    }
+  };
+  
+  const updateLocationSetting = (locationId: string, setting: Partial<LocationSetting>) => {
+    setLocationSettings(prev => ({
+      ...prev,
+      [locationId]: { ...(prev[locationId] || { artworkPreset: 'custom', artworkWidth: 10, artworkHeight: 10, colorCount: 1 }), ...setting }
+    }));
+  };
+  
+  const saveMockup = async () => {
+    if (!mockupRef.current) return;
     
     setIsSaving(true);
+    const mockupElement = mockupRef.current.querySelector('.mockup-capture-area') || mockupRef.current;
     
     try {
       const canvas = await html2canvas(mockupElement as HTMLElement, {
@@ -302,10 +303,12 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
       const data = await res.json();
       
       if (data.success && data.url) {
-        onMockupCreated({
+        const mockup = {
           name: `${selectedProduct?.name || 'Product'} - ${selectedProduct?.color || 'Mockup'}`,
           imageUrl: data.url,
-        });
+        };
+        setSavedMockups(prev => [...prev, mockup]);
+        onMockupCreated(mockup);
         toast({ title: "Mockup Saved", description: "Your mockup has been added to the proof." });
       } else {
         throw new Error("Upload failed");
@@ -317,209 +320,302 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
       setIsSaving(false);
     }
   };
+
+  const hasDesignAssigned = Object.keys(designAssignments).length > 0;
   
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Create Mockup for Proof</DialogTitle>
-        </DialogHeader>
-        
-        <div className="grid lg:grid-cols-[1fr,350px] gap-6">
-          <div className="space-y-4">
-            {allProducts.length === 0 ? (
-              <Card className="p-6 text-center">
-                <div className="h-12 w-12 mx-auto text-muted-foreground mb-4 flex items-center justify-center">
-                  <Shirt className="h-12 w-12" />
-                </div>
-                <h3 className="font-medium mb-2">No Products Available</h3>
-                <p className="text-sm text-muted-foreground">
-                  {baseProducts.length === 0 
-                    ? "This order doesn't have any products. Please add products to the quote first."
-                    : `${invalidProductsCount} product(s) were skipped because they don't have catalog style numbers. Please use products from the catalog for mockup creation.`
-                  }
-                </p>
-              </Card>
-            ) : (
-              <>
-                {allProducts.length > 1 && (
-                  <div className="flex items-center justify-between bg-muted/30 p-3 rounded-lg">
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={() => setSelectedProductIndex(Math.max(0, safeIndex - 1))}
-                      disabled={safeIndex === 0}
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </Button>
-                    <div className="text-center">
-                      <p className="text-sm font-medium">{selectedProduct?.name}</p>
-                      <p className="text-xs text-muted-foreground">{selectedProduct?.color}</p>
-                      <p className="text-xs text-muted-foreground">Product {safeIndex + 1} of {allProducts.length}</p>
-                    </div>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={() => setSelectedProductIndex(Math.min(allProducts.length - 1, safeIndex + 1))}
-                      disabled={safeIndex === allProducts.length - 1}
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                )}
-            
-                <div ref={mockupRef}>
-                  <MockupPreview
-                    productImage={productImage || ''}
-                    productName={selectedProduct?.name || ''}
-                    selectedLocations={selectedLocations}
-                    locationSettings={locationSettings}
-                    designs={designs}
-                    printLocations={printLocations}
-                    onUpdateLocationSettings={updateLocationSetting}
-                    designAssignments={designAssignments}
-                    onAssignDesign={assignDesignToLocation}
-                    colorVariants={colorVariants}
-                    onColorChange={setSelectedColor}
-                    selectedColor={selectedColor}
-                    onToggleLocation={toggleLocation}
-                    artworkStates={artworkStates}
-                    onArtworkStatesChange={setArtworkStates}
-                    onContainerWidthChange={setMockupContainerWidth}
-                  />
-                </div>
-              </>
-            )}
+      <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[90vh] p-0 gap-0 overflow-hidden">
+        <div className="flex flex-col h-full">
+          {/* Header */}
+          <div className="p-4 border-b bg-background">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-semibold">Mockup Creator</h2>
+                <p className="text-sm text-muted-foreground">Help clients visualize your quote with a product mockup.</p>
+              </div>
+              <Button variant="ghost" size="icon" onClick={onClose} data-testid="button-close-mockup">
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
           </div>
           
-          <div className="space-y-4">
-            <Card className="p-4">
-              <Label className="text-sm font-medium mb-3 block">Upload Artwork</Label>
-              <div className="flex flex-wrap gap-2 mb-3">
-                {designs.map(design => (
-                  <div key={design.id} className="relative group border rounded p-2 bg-muted/30">
-                    <img 
-                      src={design.previewUrl || ''} 
-                      alt={design.fileName}
-                      className="h-16 w-16 object-contain"
-                    />
-                    <button
-                      onClick={() => removeDesign(design.id)}
-                      className="absolute -top-1.5 -right-1.5 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                    <p className="text-[10px] text-center truncate max-w-[64px] mt-1">{design.fileName}</p>
-                  </div>
-                ))}
-              </div>
-              <label className="cursor-pointer">
-                <input
-                  type="file"
-                  accept="image/*,.ai,.eps,.svg,.pdf"
-                  multiple
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-                <Button variant="outline" size="sm" className="w-full" asChild disabled={isUploading}>
-                  <span>
-                    <Upload className="h-4 w-4 mr-2" />
-                    {isUploading ? "Uploading..." : "Add Artwork Files"}
-                  </span>
-                </Button>
-              </label>
-            </Card>
-            
-            <Card className="p-4">
-              <Label className="text-sm font-medium mb-3 block">Print Locations</Label>
-              <p className="text-xs text-muted-foreground mb-3">
-                Select artwork for each print location
+          {/* Main Content - 3 Column Layout */}
+          <div className="flex flex-1 overflow-hidden">
+            {/* Left Sidebar - Product Selection */}
+            <div className="w-64 border-r bg-muted/20 p-4 overflow-y-auto">
+              <h3 className="font-medium mb-1">Choose a line item product</h3>
+              <p className="text-xs text-muted-foreground mb-4">
+                Start by picking a line item product to create a mockup for.
               </p>
-              <div className="space-y-3">
-                {printLocations.map(location => {
-                  const assignedDesignId = designAssignments[location.id];
-                  const assignedDesign = designs.find(d => d.id === assignedDesignId);
-                  const isActive = !!assignedDesignId;
-                  return (
-                    <div key={location.id} className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium">{location.label}</span>
-                        {isActive && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 px-2 text-xs text-muted-foreground"
-                            onClick={() => assignDesignToLocation(location.id, null)}
-                          >
-                            <X className="h-3 w-3 mr-1" /> Remove
-                          </Button>
-                        )}
+              
+              {allProducts.length === 0 ? (
+                <div className="text-center py-8">
+                  <Shirt className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                  <p className="text-sm text-muted-foreground">No products available</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {allProducts.map((product, index) => (
+                    <button
+                      key={index}
+                      onClick={() => setSelectedProductIndex(index)}
+                      className={`w-full text-left p-3 rounded-lg border transition-colors ${
+                        index === safeIndex 
+                          ? 'border-primary bg-primary/5' 
+                          : 'border-border hover:border-muted-foreground/30 bg-background'
+                      }`}
+                      data-testid={`button-select-product-${index}`}
+                    >
+                      <p className="font-medium text-sm truncate">
+                        {product.styleNumber || 'Product'} - {product.color || 'Default'}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">{product.name}</p>
+                      {product.quantity && (
+                        <span className="inline-block mt-1 px-2 py-0.5 bg-muted text-xs rounded">
+                          {product.quantity} items
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+              
+              {/* Saved Mockups */}
+              {savedMockups.length > 0 && (
+                <div className="mt-6">
+                  <p className="text-xs text-muted-foreground mb-2">Saved Mockups</p>
+                  <div className="flex flex-wrap gap-2">
+                    {savedMockups.map((mockup, index) => (
+                      <div key={index} className="relative group">
+                        <img 
+                          src={mockup.imageUrl} 
+                          alt={mockup.name}
+                          className="w-14 h-14 object-contain rounded border bg-white"
+                        />
+                        <button
+                          onClick={() => setSavedMockups(prev => prev.filter((_, i) => i !== index))}
+                          className="absolute -top-1 -right-1 bg-destructive text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
                       </div>
-                      <Select
-                        value={assignedDesignId || "none"}
-                        onValueChange={(value) => {
-                          if (value === "none") {
-                            assignDesignToLocation(location.id, null);
-                            setSelectedLocations(prev => prev.filter(l => l !== location.id));
-                          } else {
-                            assignDesignToLocation(location.id, value);
-                            if (!selectedLocations.includes(location.id)) {
-                              setSelectedLocations(prev => [...prev, location.id]);
-                            }
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            {/* Center - Product Preview */}
+            <div className="flex-1 flex flex-col bg-muted/10 overflow-hidden">
+              {/* View Controls */}
+              <div className="flex items-center justify-center gap-2 p-3 border-b bg-background/50">
+                {colorVariants.length > 0 && colorVariants.slice(0, 4).map((variant) => (
+                  <button
+                    key={variant.colorName}
+                    onClick={() => setSelectedColor(variant.colorName)}
+                    className={`w-10 h-10 rounded border-2 overflow-hidden transition-all ${
+                      selectedColor === variant.colorName ? 'border-primary ring-2 ring-primary/30' : 'border-border'
+                    }`}
+                    title={variant.colorName}
+                  >
+                    {variant.imageUrl ? (
+                      <img src={variant.imageUrl} alt={variant.colorName} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full" style={{ backgroundColor: variant.colorHex }} />
+                    )}
+                  </button>
+                ))}
+                
+              </div>
+              
+              {/* Rotate Controls - Only show when design is placed */}
+              {hasDesignAssigned && (
+                <div className="flex items-center justify-center gap-2 p-2 bg-background/80 border-b">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" title="Undo">
+                    <RotateCcw className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" title="Redo">
+                    <RotateCw className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+              
+              {/* Product Mockup */}
+              <div className="flex-1 flex items-center justify-center p-6 overflow-auto">
+                <div ref={mockupRef} className="max-w-lg w-full">
+                  {productImage ? (
+                    <MockupPreview
+                      productImage={productImage}
+                      productName={selectedProduct?.name || ''}
+                      selectedLocations={selectedLocations}
+                      locationSettings={locationSettings}
+                      designs={designs}
+                      printLocations={printLocations}
+                      onUpdateLocationSettings={updateLocationSetting}
+                      designAssignments={designAssignments}
+                      onAssignDesign={assignDesignToLocation}
+                      colorVariants={colorVariants}
+                      onColorChange={setSelectedColor}
+                      selectedColor={selectedColor}
+                      onToggleLocation={toggleLocation}
+                      artworkStates={artworkStates}
+                      onArtworkStatesChange={setArtworkStates}
+                      onContainerWidthChange={setMockupContainerWidth}
+                    />
+                  ) : (
+                    <div className="aspect-square bg-muted/50 rounded-lg flex items-center justify-center">
+                      <div className="text-center">
+                        <Shirt className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+                        <p className="text-muted-foreground">Loading product image...</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+            
+            {/* Right Sidebar - Imprint Designs */}
+            <div className="w-72 border-l bg-muted/20 p-4 overflow-y-auto">
+              <h3 className="font-medium mb-1">Add imprint designs</h3>
+              <p className="text-xs text-muted-foreground mb-4">
+                Add designs to a product mockup from an imprint.
+              </p>
+              
+              <div className="flex gap-2 mb-6">
+                {savedMockups.length > 0 && (
+                  <Button 
+                    onClick={() => {
+                      setDesigns([]);
+                      setDesignAssignments({});
+                      setArtworkStates({});
+                    }}
+                    className="flex-1"
+                    data-testid="button-new-mockup"
+                  >
+                    New Mockup
+                  </Button>
+                )}
+                <Button 
+                  variant="outline" 
+                  onClick={onClose}
+                  className={savedMockups.length > 0 ? "flex-1" : "w-full"}
+                  data-testid="button-back-to-quote"
+                >
+                  Back to Quote
+                </Button>
+              </div>
+              
+              {/* Imprint Section */}
+              <div className="border rounded-lg bg-background p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="font-medium text-sm">Imprint 1</span>
+                  <button 
+                    onClick={() => fileInputRef.current?.click()}
+                    className="text-xs text-primary hover:underline"
+                    data-testid="button-add-design-inline"
+                  >
+                    +Design
+                  </button>
+                </div>
+                
+                {designs.length === 0 ? (
+                  <Button 
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
+                    className="w-full"
+                    data-testid="button-add-design"
+                  >
+                    {isUploading ? "Uploading..." : "Add Design"}
+                  </Button>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {designs.map(design => (
+                      <div 
+                        key={design.id} 
+                        className={`relative group cursor-pointer rounded border-2 p-1 transition-all ${
+                          selectedDesignId === design.id ? 'border-primary bg-primary/5' : 'border-border hover:border-muted-foreground/50'
+                        }`}
+                        onClick={() => {
+                          setSelectedDesignId(design.id);
+                          // Assign to front-center if not assigned anywhere
+                          if (!Object.values(designAssignments).includes(design.id)) {
+                            assignDesignToLocation('front-center', design.id);
                           }
                         }}
                       >
-                        <SelectTrigger className="h-9">
-                          <SelectValue placeholder="Select artwork...">
-                            {assignedDesign ? (
-                              <div className="flex items-center gap-2">
-                                <img src={assignedDesign.previewUrl || ''} alt="" className="w-5 h-5 object-contain rounded" />
-                                <span className="truncate text-sm">{assignedDesign.fileName}</span>
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground">No artwork</span>
-                            )}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">
-                            <span className="text-muted-foreground">No artwork</span>
-                          </SelectItem>
-                          {designs.map(design => (
-                            <SelectItem key={design.id} value={design.id}>
-                              <div className="flex items-center gap-2">
-                                <img src={design.previewUrl || ''} alt="" className="w-6 h-6 object-contain rounded" />
-                                <span className="truncate">{design.fileName}</span>
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  );
-                })}
+                        <img 
+                          src={design.previewUrl || ''} 
+                          alt={design.fileName}
+                          className="h-14 w-14 object-contain"
+                        />
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeDesign(design.id);
+                          }}
+                          className="absolute -top-1.5 -right-1.5 bg-muted-foreground text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            </Card>
-            
-            <Button 
-              className="w-full" 
-              onClick={captureMockup}
-              disabled={isSaving || !selectedProduct || Object.keys(designAssignments).length === 0}
-            >
-              {isSaving ? "Saving..." : "Save Mockup to Proof"}
-            </Button>
-            {!selectedProduct && designs.length > 0 && (
-              <p className="text-xs text-amber-600 text-center mt-2">
-                Please select a product first
-              </p>
-            )}
-            {selectedProduct && Object.keys(designAssignments).length === 0 && (
-              <p className="text-xs text-muted-foreground text-center mt-2">
-                Assign artwork to at least one location
-              </p>
-            )}
+              
+              {/* Save Mockup Button */}
+              {hasDesignAssigned && (
+                <Button 
+                  onClick={saveMockup}
+                  disabled={isSaving}
+                  className="w-full mt-4"
+                  data-testid="button-save-mockup"
+                >
+                  {isSaving ? "Saving..." : "Save Mockup"}
+                </Button>
+              )}
+              
+              {/* Print Locations */}
+              <div className="mt-6">
+                <p className="text-xs text-muted-foreground mb-2">Print Locations</p>
+                <div className="space-y-1">
+                  {printLocations.map(loc => (
+                    <button
+                      key={loc.id}
+                      onClick={() => {
+                        toggleLocation(loc.id);
+                        if (selectedDesignId && !designAssignments[loc.id]) {
+                          assignDesignToLocation(loc.id, selectedDesignId);
+                        }
+                      }}
+                      className={`w-full text-left px-3 py-2 text-sm rounded transition-colors ${
+                        selectedLocations.includes(loc.id) 
+                          ? 'bg-primary/10 text-primary' 
+                          : 'hover:bg-muted'
+                      }`}
+                    >
+                      {loc.label}
+                      {designAssignments[loc.id] && (
+                        <span className="ml-2 text-xs opacity-60">• Has design</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+        
+        {/* Hidden file input */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,.ai,.eps,.svg,.pdf"
+          multiple
+          onChange={handleFileUpload}
+          className="hidden"
+        />
       </DialogContent>
     </Dialog>
   );
