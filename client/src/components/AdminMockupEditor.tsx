@@ -5,7 +5,8 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Plus, X, Check, Upload, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, X, Check, Upload, ChevronLeft, ChevronRight, Search, Move, Maximize2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MockupPreview } from "@/components/MockupPreview";
 import html2canvas from "html2canvas";
@@ -71,7 +72,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   
   const [selectedProductIndex, setSelectedProductIndex] = useState(0);
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
-  const [selectedLocations, setSelectedLocations] = useState<string[]>(['front-center']);
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
   const [locationSettings, setLocationSettings] = useState<Record<string, LocationSetting>>({});
   const [designAssignments, setDesignAssignments] = useState<Record<string, string>>({});
   const [artworkStates, setArtworkStates] = useState<Record<string, any>>({});
@@ -419,38 +420,69 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             <Card className="p-4">
               <Label className="text-sm font-medium mb-3 block">Print Locations</Label>
               <p className="text-xs text-muted-foreground mb-3">
-                {designs.length > 1 ? "Tap to choose which design goes where" : "Tap to add design to locations"}
+                Select artwork for each print location
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-3">
                 {printLocations.map(location => {
-                  const isActive = selectedLocations.includes(location.id);
-                  const assignedDesign = designs.find(d => d.id === designAssignments[location.id]);
+                  const assignedDesignId = designAssignments[location.id];
+                  const assignedDesign = designs.find(d => d.id === assignedDesignId);
+                  const isActive = !!assignedDesignId;
                   return (
-                    <button
-                      key={location.id}
-                      onClick={() => {
-                        if (designs.length === 0) return;
-                        toggleLocation(location.id);
-                        if (!isActive && designs.length > 0) {
-                          assignDesignToLocation(location.id, designs[0].id);
-                        } else if (isActive) {
-                          assignDesignToLocation(location.id, null);
-                        }
-                      }}
-                      className={`flex items-center gap-2 p-2 rounded-md border text-left text-sm transition-colors ${
-                        isActive ? 'border-primary bg-primary/10' : 'border-muted hover:bg-muted/50'
-                      } ${designs.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    >
-                      <div className="w-8 h-8 rounded bg-muted/50 flex items-center justify-center overflow-hidden flex-shrink-0">
-                        {assignedDesign?.previewUrl ? (
-                          <img src={assignedDesign.previewUrl} alt="" className="w-full h-full object-contain" />
-                        ) : (
-                          <Plus className="h-4 w-4 text-muted-foreground" />
+                    <div key={location.id} className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">{location.label}</span>
+                        {isActive && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-2 text-xs text-muted-foreground"
+                            onClick={() => assignDesignToLocation(location.id, null)}
+                          >
+                            <X className="h-3 w-3 mr-1" /> Remove
+                          </Button>
                         )}
                       </div>
-                      <span className={isActive ? 'font-medium' : ''}>{location.label}</span>
-                      {isActive && <Check className="h-4 w-4 text-primary ml-auto" />}
-                    </button>
+                      <Select
+                        value={assignedDesignId || "none"}
+                        onValueChange={(value) => {
+                          if (value === "none") {
+                            assignDesignToLocation(location.id, null);
+                            setSelectedLocations(prev => prev.filter(l => l !== location.id));
+                          } else {
+                            assignDesignToLocation(location.id, value);
+                            if (!selectedLocations.includes(location.id)) {
+                              setSelectedLocations(prev => [...prev, location.id]);
+                            }
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="h-9">
+                          <SelectValue placeholder="Select artwork...">
+                            {assignedDesign ? (
+                              <div className="flex items-center gap-2">
+                                <img src={assignedDesign.previewUrl || ''} alt="" className="w-5 h-5 object-contain rounded" />
+                                <span className="truncate text-sm">{assignedDesign.fileName}</span>
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">No artwork</span>
+                            )}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">
+                            <span className="text-muted-foreground">No artwork</span>
+                          </SelectItem>
+                          {designs.map(design => (
+                            <SelectItem key={design.id} value={design.id}>
+                              <div className="flex items-center gap-2">
+                                <img src={design.previewUrl || ''} alt="" className="w-6 h-6 object-contain rounded" />
+                                <span className="truncate">{design.fileName}</span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   );
                 })}
               </div>
@@ -459,10 +491,20 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             <Button 
               className="w-full" 
               onClick={captureMockup}
-              disabled={isSaving || designs.length === 0}
+              disabled={isSaving || !selectedProduct || Object.keys(designAssignments).length === 0}
             >
               {isSaving ? "Saving..." : "Save Mockup to Proof"}
             </Button>
+            {!selectedProduct && designs.length > 0 && (
+              <p className="text-xs text-amber-600 text-center mt-2">
+                Please select a product first
+              </p>
+            )}
+            {selectedProduct && Object.keys(designAssignments).length === 0 && (
+              <p className="text-xs text-muted-foreground text-center mt-2">
+                Assign artwork to at least one location
+              </p>
+            )}
           </div>
         </div>
       </DialogContent>
