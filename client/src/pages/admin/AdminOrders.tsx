@@ -98,6 +98,313 @@ function formatStatus(status: string): string {
     .join(" ");
 }
 
+interface Proof {
+  id: string;
+  orderId: string;
+  proofToken: string;
+  title: string | null;
+  instructions: string | null;
+  status: string;
+  sentAt: Date | null;
+  items: ProofItem[];
+}
+
+interface ProofItem {
+  id: string;
+  proofId: string;
+  name: string;
+  imageUrl: string;
+  notes: string | null;
+}
+
+function ProofManagementSection({ order }: { order: WholesaleOrder }) {
+  const { toast } = useToast();
+  const [isCreating, setIsCreating] = useState(false);
+  const [proofTitle, setProofTitle] = useState("");
+  const [proofInstructions, setProofInstructions] = useState("");
+  const [uploadingFiles, setUploadingFiles] = useState<File[]>([]);
+  const [uploadedItems, setUploadedItems] = useState<{ name: string; imageUrl: string; objectPath?: string; notes: string }[]>([]);
+  
+  const { data: proofsData, isLoading: proofsLoading } = useQuery<{ success: boolean; proofs: Proof[] }>({
+    queryKey: ["/api/proofs/order", order.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/proofs/order/${order.id}`, { credentials: "include" });
+      return res.json();
+    },
+  });
+  
+  const proofs = proofsData?.proofs || [];
+  
+  const createProof = useMutation({
+    mutationFn: async (data: { orderId: string; title: string; instructions: string; items: { name: string; imageUrl: string; objectPath?: string; notes: string }[] }) => {
+      const res = await apiRequest("POST", "/api/proofs", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/proofs/order", order.id] });
+      setIsCreating(false);
+      setProofTitle("");
+      setProofInstructions("");
+      setUploadedItems([]);
+      toast({ title: "Proof Created", description: "Your proof has been created and is ready to send." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create proof.", variant: "destructive" });
+    },
+  });
+  
+  const sendProof = useMutation({
+    mutationFn: async (proofId: string) => {
+      const res = await apiRequest("POST", `/api/proofs/${proofId}/send`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/proofs/order", order.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/wholesale/orders", order.id, "history"] });
+      toast({ title: "Proof Sent", description: "The proof approval email has been sent to the customer." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to send proof email.", variant: "destructive" });
+    },
+  });
+  
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    
+    const fileArray = Array.from(files);
+    setUploadingFiles(fileArray);
+    
+    for (const file of fileArray) {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("orderId", order.id);
+      formData.append("type", "proof");
+      
+      try {
+        const res = await fetch("/api/admin/upload", {
+          method: "POST",
+          body: formData,
+          credentials: "include",
+        });
+        const data = await res.json();
+        
+        if (data.success && data.url) {
+          setUploadedItems(prev => [...prev, {
+            name: file.name.replace(/\.[^/.]+$/, ''),
+            imageUrl: data.url,
+            objectPath: data.objectPath || data.path,
+            notes: "",
+          }]);
+        } else {
+          toast({ title: "Upload Failed", description: `Failed to upload ${file.name}`, variant: "destructive" });
+        }
+      } catch (error) {
+        toast({ title: "Upload Error", description: `Error uploading ${file.name}`, variant: "destructive" });
+      }
+    }
+    
+    setUploadingFiles([]);
+    e.target.value = "";
+  };
+  
+  const handleCreateProof = () => {
+    if (uploadedItems.length === 0) {
+      toast({ title: "No Images", description: "Please upload at least one mockup image.", variant: "destructive" });
+      return;
+    }
+    
+    createProof.mutate({
+      orderId: order.id,
+      title: proofTitle || `Proof for Order ${order.orderNumber}`,
+      instructions: proofInstructions,
+      items: uploadedItems,
+    });
+  };
+  
+  const removeUploadedItem = (index: number) => {
+    setUploadedItems(prev => prev.filter((_, i) => i !== index));
+  };
+  
+  return (
+    <div className="space-y-4">
+      <h4 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
+        <FileCheck className="h-4 w-4" />
+        Proof & Mockups
+      </h4>
+      
+      {proofsLoading ? (
+        <div className="flex gap-2">
+          <Skeleton className="h-20 w-full" />
+        </div>
+      ) : proofs.length > 0 ? (
+        <div className="space-y-4">
+          {proofs.map((proof) => (
+            <Card key={proof.id} className="p-4">
+              <div className="flex items-start justify-between gap-4 flex-wrap mb-3">
+                <div>
+                  <h5 className="font-medium">{proof.title || "Proof"}</h5>
+                  <p className="text-xs text-muted-foreground">
+                    Status: <Badge variant={proof.status === 'approved' ? 'default' : 'secondary'} className="ml-1">{proof.status}</Badge>
+                    {proof.sentAt && <span className="ml-2">Sent: {formatDate(proof.sentAt)}</span>}
+                  </p>
+                </div>
+                {proof.status === 'pending' && !proof.sentAt && (
+                  <Button 
+                    size="sm" 
+                    onClick={() => sendProof.mutate(proof.id)}
+                    disabled={sendProof.isPending}
+                    data-testid={`button-send-proof-${proof.id}`}
+                  >
+                    <Send className="h-4 w-4 mr-2" />
+                    {sendProof.isPending ? "Sending..." : "Send for Approval"}
+                  </Button>
+                )}
+              </div>
+              
+              {proof.instructions && (
+                <p className="text-sm text-muted-foreground mb-3">{proof.instructions}</p>
+              )}
+              
+              <div className="flex flex-wrap gap-3">
+                {proof.items?.map((item) => (
+                  <div key={item.id} className="relative group border rounded-md p-2 bg-muted/30">
+                    <a href={item.imageUrl} target="_blank" rel="noopener noreferrer" className="block">
+                      <img 
+                        src={item.imageUrl} 
+                        alt={item.name}
+                        className="h-24 w-24 object-contain rounded"
+                      />
+                    </a>
+                    <p className="text-xs text-center mt-1 truncate max-w-[96px]">{item.name}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : null}
+      
+      {!isCreating ? (
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={() => setIsCreating(true)}
+          data-testid="button-create-proof"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Create New Proof
+        </Button>
+      ) : (
+        <Card className="p-4 space-y-4">
+          <div className="flex items-center justify-between">
+            <h5 className="font-medium">Create Proof</h5>
+            <Button variant="ghost" size="sm" onClick={() => {
+              setIsCreating(false);
+              setUploadedItems([]);
+              setProofTitle("");
+              setProofInstructions("");
+            }}>
+              Cancel
+            </Button>
+          </div>
+          
+          <div className="space-y-3">
+            <div>
+              <label className="text-sm font-medium">Title (optional)</label>
+              <input 
+                type="text"
+                className="w-full mt-1 p-2 border rounded-md text-sm"
+                placeholder="Proof for Review"
+                value={proofTitle}
+                onChange={(e) => setProofTitle(e.target.value)}
+                data-testid="input-proof-title"
+              />
+            </div>
+            
+            <div>
+              <label className="text-sm font-medium">Instructions for Customer (optional)</label>
+              <Textarea 
+                placeholder="Please review the mockups below and approve if everything looks correct..."
+                value={proofInstructions}
+                onChange={(e) => setProofInstructions(e.target.value)}
+                className="mt-1"
+                rows={2}
+                data-testid="input-proof-instructions"
+              />
+            </div>
+            
+            <div>
+              <label className="text-sm font-medium mb-2 block">Mockup Images</label>
+              
+              {uploadedItems.length > 0 && (
+                <div className="flex flex-wrap gap-3 mb-3">
+                  {uploadedItems.map((item, index) => (
+                    <div key={index} className="relative group border rounded-md p-2 bg-muted/30">
+                      <img 
+                        src={item.imageUrl} 
+                        alt={item.name}
+                        className="h-20 w-20 object-contain rounded"
+                      />
+                      <button
+                        onClick={() => removeUploadedItem(index)}
+                        className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                        type="button"
+                      >
+                        <XCircle className="h-4 w-4" />
+                      </button>
+                      <input
+                        type="text"
+                        className="text-xs mt-1 w-20 p-1 border rounded text-center"
+                        placeholder="Name"
+                        value={item.name}
+                        onChange={(e) => {
+                          const updated = [...uploadedItems];
+                          updated[index].name = e.target.value;
+                          setUploadedItems(updated);
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              <div className="flex items-center gap-2">
+                <label className="cursor-pointer">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleFileUpload}
+                    className="hidden"
+                    data-testid="input-proof-files"
+                  />
+                  <Button variant="outline" size="sm" asChild disabled={uploadingFiles.length > 0}>
+                    <span>
+                      <Plus className="h-4 w-4 mr-2" />
+                      {uploadingFiles.length > 0 ? "Uploading..." : "Add Images"}
+                    </span>
+                  </Button>
+                </label>
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex justify-end gap-2 pt-2">
+            <Button 
+              onClick={handleCreateProof}
+              disabled={createProof.isPending || uploadedItems.length === 0}
+              data-testid="button-save-proof"
+            >
+              {createProof.isPending ? "Creating..." : "Create Proof"}
+            </Button>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
 function StatusTimeline({ currentStatus }: { currentStatus: string }) {
   const currentIndex = statusSteps.findIndex(s => s.status === currentStatus);
   
@@ -376,6 +683,10 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
           </div>
         )}
       </div>
+
+      <Separator />
+
+      <ProofManagementSection order={order} />
 
       <Separator />
 
