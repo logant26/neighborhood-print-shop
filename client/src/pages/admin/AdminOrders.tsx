@@ -42,6 +42,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { WholesaleOrder } from "@shared/schema";
 import { ORDER_STATUS_CONFIG, orderStatusEnum, type OrderStatus } from "@shared/schema";
+import { AdminMockupEditor } from "@/components/AdminMockupEditor";
 
 interface OrdersResponse {
   success: boolean;
@@ -344,6 +345,7 @@ function EditQuoteDialog({ order }: { order: WholesaleOrder }) {
 function ProofManagementSection({ order }: { order: WholesaleOrder }) {
   const { toast } = useToast();
   const [isCreating, setIsCreating] = useState(false);
+  const [showMockupEditor, setShowMockupEditor] = useState(false);
   const [proofTitle, setProofTitle] = useState("");
   const [proofInstructions, setProofInstructions] = useState("");
   const [uploadingFiles, setUploadingFiles] = useState<File[]>([]);
@@ -364,6 +366,7 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
     color: item.color || "",
     imageUrl: item.imageUrl || item.productImage || "",
     supplierStyleId: item.supplierStyleId || item.styleNumber || "",
+    styleNumber: item.styleNumber || item.supplierStyleId || "",
   }));
   
   const { data: proofsData, isLoading: proofsLoading } = useQuery<{ success: boolean; proofs: Proof[] }>({
@@ -577,30 +580,29 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
             
             {productImages.length > 0 && (
               <div>
-                <label className="text-sm font-medium mb-2 block">Product Images from Quote</label>
-                <div className="flex flex-wrap gap-3 mb-3 p-3 bg-muted/30 rounded-md">
-                  {productImages.map((product: any, index: number) => (
-                    <div key={index} className="text-center border rounded-md p-2 bg-background">
-                      <img 
-                        src={product.imageUrl} 
-                        alt={product.name}
-                        className="h-20 w-20 object-contain rounded mx-auto"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                      <p className="text-xs mt-1 truncate max-w-[80px]" title={product.name}>
-                        {product.name}
-                      </p>
-                      {product.color && (
-                        <p className="text-xs text-muted-foreground truncate max-w-[80px]">{product.color}</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <label className="text-sm font-medium mb-2 block">Create Mockups</label>
                 <p className="text-xs text-muted-foreground mb-3">
-                  These are the products from the quote. Upload mockups with your artwork placed on these products.
+                  Use the mockup builder to place artwork on products - same tool your customers use.
                 </p>
+                <Button 
+                  variant="outline" 
+                  onClick={() => setShowMockupEditor(true)}
+                  className="w-full"
+                  data-testid="button-open-mockup-editor"
+                >
+                  <ImageIcon className="h-4 w-4 mr-2" />
+                  Open Mockup Builder
+                </Button>
+                
+                <AdminMockupEditor
+                  isOpen={showMockupEditor}
+                  onClose={() => setShowMockupEditor(false)}
+                  productsFromOrder={productImages}
+                  orderId={order.id}
+                  onMockupCreated={(mockup) => {
+                    setUploadedItems(prev => [...prev, { ...mockup, notes: '' }]);
+                  }}
+                />
               </div>
             )}
             
