@@ -436,8 +436,8 @@ function ArtworkOverlay({
         left: `calc(50% + ${artworkState.offsetX}px)`,
         top: `calc(50% + ${artworkState.offsetY}px)`,
         transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
-        width: `${Math.min(100, widthPercent)}%`,
-        height: `${Math.min(100, heightPercent)}%`,
+        width: `${widthPercent}%`,
+        height: `${heightPercent}%`,
         touchAction: 'none',
       }}
       onClick={(e) => { e.stopPropagation(); onSelect(); }}
@@ -836,7 +836,7 @@ export function MockupPreview({
           return (
             <div
               key={`zone-${locationId}`}
-              className="absolute"
+              className="absolute overflow-visible"
               style={{
                 left: `${pos.x}%`,
                 top: `${pos.y}%`,
