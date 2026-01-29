@@ -2093,10 +2093,14 @@ Neighborhood Print Shop Team`,
       // Generate a style number if not provided
       const finalStyleNumber = styleNumber || `CUSTOM-${Date.now()}`;
       
+      // Use a unique supplier style ID that won't conflict with S&S Activewear IDs
+      // Prefix with "CUSTOM-" to prevent the Order Builder from querying S&S API
+      const customSupplierStyleId = `CUSTOM-${finalStyleNumber}-${Date.now()}`;
+      
       // Create the custom product
       const product = await storage.createSupplierProduct({
         supplierId: supplier.id,
-        supplierStyleId: finalStyleNumber,
+        supplierStyleId: customSupplierStyleId,
         styleNumber: finalStyleNumber,
         styleName,
         brandName: brandName || sourceSite || 'Custom',
@@ -2990,6 +2994,289 @@ Neighborhood Print Shop Team`,
         if (outputPath) await fsPromises.unlink(outputPath).catch(() => {});
         if (tempOutputPath) await fsPromises.unlink(tempOutputPath).catch(() => {});
       } catch {}
+    }
+  });
+
+  // Proof approval routes (admin-only for management)
+  app.get("/api/proofs/order/:orderId", requireAdmin, async (req, res) => {
+    try {
+      const proofs = await storage.getProofs(req.params.orderId);
+      const proofsWithItems = await Promise.all(
+        proofs.map(async (proof) => ({
+          ...proof,
+          items: await storage.getProofItems(proof.id)
+        }))
+      );
+      res.json({ success: true, proofs: proofsWithItems });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch proofs" });
+    }
+  });
+
+  app.post("/api/proofs", requireAdmin, async (req, res) => {
+    try {
+      const { orderId, title, instructions, items } = req.body;
+      
+      if (!orderId) {
+        return res.status(400).json({ success: false, error: "Order ID is required" });
+      }
+      
+      const proofToken = crypto.randomBytes(32).toString('hex');
+      
+      const proof = await storage.createProof({
+        orderId,
+        proofToken,
+        title: title || 'Proof for Review',
+        instructions,
+        status: 'pending'
+      });
+      
+      if (items && items.length > 0) {
+        for (let i = 0; i < items.length; i++) {
+          await storage.createProofItem({
+            proofId: proof.id,
+            name: items[i].name,
+            imageUrl: items[i].imageUrl,
+            objectPath: items[i].objectPath,
+            notes: items[i].notes,
+            sortOrder: i
+          });
+        }
+      }
+      
+      const proofWithItems = {
+        ...proof,
+        items: await storage.getProofItems(proof.id)
+      };
+      
+      res.json({ success: true, proof: proofWithItems });
+    } catch (error) {
+      console.error("Create proof error:", error);
+      res.status(500).json({ success: false, error: "Failed to create proof" });
+    }
+  });
+
+  app.get("/api/proofs/:id", requireAdmin, async (req, res) => {
+    try {
+      const proof = await storage.getProof(req.params.id);
+      if (!proof) {
+        return res.status(404).json({ success: false, error: "Proof not found" });
+      }
+      const items = await storage.getProofItems(proof.id);
+      res.json({ success: true, proof: { ...proof, items } });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch proof" });
+    }
+  });
+
+  app.patch("/api/proofs/:id", requireAdmin, async (req, res) => {
+    try {
+      const allowedFields = ['title', 'instructions', 'status', 'expiresAt'];
+      const updates: Record<string, any> = {};
+      for (const field of allowedFields) {
+        if (req.body[field] !== undefined) {
+          updates[field] = req.body[field];
+        }
+      }
+      
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ success: false, error: "No valid fields to update" });
+      }
+      
+      const proof = await storage.updateProof(req.params.id, updates);
+      if (!proof) {
+        return res.status(404).json({ success: false, error: "Proof not found" });
+      }
+      res.json({ success: true, proof });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update proof" });
+    }
+  });
+
+  app.delete("/api/proofs/:id", requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteProof(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: "Proof not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete proof" });
+    }
+  });
+
+  app.post("/api/proofs/:id/items", requireAdmin, async (req, res) => {
+    try {
+      const { name, imageUrl } = req.body;
+      if (!name || !imageUrl) {
+        return res.status(400).json({ success: false, error: "Name and image URL are required" });
+      }
+      const item = await storage.createProofItem({
+        proofId: req.params.id,
+        ...req.body
+      });
+      res.json({ success: true, item });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to add proof item" });
+    }
+  });
+
+  app.delete("/api/proofs/items/:id", requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteProofItem(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: "Item not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete item" });
+    }
+  });
+
+  // Public proof approval page - no auth required
+  app.get("/api/proof/approve/:token", async (req, res) => {
+    try {
+      const proof = await storage.getProofByToken(req.params.token);
+      if (!proof) {
+        return res.status(404).json({ success: false, error: "Proof not found" });
+      }
+      
+      // Mark as viewed
+      if (!proof.viewedAt) {
+        await storage.updateProof(proof.id, { viewedAt: new Date() });
+      }
+      
+      const items = await storage.getProofItems(proof.id);
+      const order = await storage.getWholesaleOrder(proof.orderId);
+      
+      res.json({ 
+        success: true, 
+        proof: { ...proof, items },
+        orderNumber: order?.orderNumber,
+        customerName: order?.customerName
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch proof" });
+    }
+  });
+
+  app.post("/api/proof/approve/:token", async (req, res) => {
+    try {
+      const proof = await storage.getProofByToken(req.params.token);
+      if (!proof) {
+        return res.status(404).json({ success: false, error: "Proof not found" });
+      }
+      
+      if (proof.status !== 'pending') {
+        return res.status(400).json({ success: false, error: "Proof has already been processed" });
+      }
+      
+      const { approvedByName, approvedByEmail, signatureDataUrl } = req.body;
+      
+      if (!approvedByName || !signatureDataUrl) {
+        return res.status(400).json({ success: false, error: "Name and signature required" });
+      }
+      
+      const updatedProof = await storage.updateProof(proof.id, {
+        status: 'approved',
+        approvedByName,
+        approvedByEmail,
+        signatureDataUrl,
+        approvedAt: new Date()
+      });
+      
+      // Update order status to proof_approved (valid status from orderStatusEnum)
+      await storage.updateWholesaleOrder(proof.orderId, { status: 'proof_approved' });
+      await storage.addOrderStatusHistoryEntry(proof.orderId, 'proof_approved', `Proof approved by ${approvedByName}`);
+      
+      res.json({ success: true, proof: updatedProof });
+    } catch (error) {
+      console.error("Proof approval error:", error);
+      res.status(500).json({ success: false, error: "Failed to approve proof" });
+    }
+  });
+
+  app.post("/api/proof/reject/:token", async (req, res) => {
+    try {
+      const proof = await storage.getProofByToken(req.params.token);
+      if (!proof) {
+        return res.status(404).json({ success: false, error: "Proof not found" });
+      }
+      
+      if (proof.status !== 'pending') {
+        return res.status(400).json({ success: false, error: "Proof has already been processed" });
+      }
+      
+      const { rejectionReason, customerName } = req.body;
+      
+      const updatedProof = await storage.updateProof(proof.id, {
+        status: 'rejected',
+        rejectedAt: new Date(),
+        rejectionReason
+      });
+      
+      // Update order status back to pending_proof (revision needed)
+      await storage.updateWholesaleOrder(proof.orderId, { status: 'pending_proof' });
+      await storage.addOrderStatusHistoryEntry(proof.orderId, 'pending_proof', `Revision requested: ${rejectionReason || 'No reason provided'}`);
+      
+      res.json({ success: true, proof: updatedProof });
+    } catch (error) {
+      console.error("Proof rejection error:", error);
+      res.status(500).json({ success: false, error: "Failed to reject proof" });
+    }
+  });
+
+  // Send proof approval email
+  app.post("/api/proofs/:id/send", requireAdmin, async (req, res) => {
+    try {
+      const proof = await storage.getProof(req.params.id);
+      if (!proof) {
+        return res.status(404).json({ success: false, error: "Proof not found" });
+      }
+      
+      const order = await storage.getWholesaleOrder(proof.orderId);
+      if (!order) {
+        return res.status(404).json({ success: false, error: "Order not found" });
+      }
+      
+      const items = await storage.getProofItems(proof.id);
+      const approvalUrl = `${process.env.REPLIT_DOMAINS?.split(',')[0] ? 'https://' + process.env.REPLIT_DOMAINS.split(',')[0] : 'http://localhost:5000'}/proof/${proof.proofToken}`;
+      
+      const { sendEmail } = await import('./emailService');
+      const success = await sendEmail({
+        to: order.customerEmail,
+        subject: `Proof Ready for Approval - Order ${order.orderNumber}`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #333;">Your Proof is Ready!</h2>
+            <p>Hello ${order.customerName},</p>
+            <p>Your proof for Order #${order.orderNumber} is ready for your review and approval.</p>
+            ${proof.title ? `<p><strong>${proof.title}</strong></p>` : ''}
+            ${proof.instructions ? `<p>${proof.instructions}</p>` : ''}
+            <p><strong>Items for Review:</strong></p>
+            <ul>
+              ${items.map(item => `<li>${item.name}${item.notes ? ` - ${item.notes}` : ''}</li>`).join('')}
+            </ul>
+            <div style="margin: 30px 0;">
+              <a href="${approvalUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Review & Approve Proof</a>
+            </div>
+            <p style="color: #666; font-size: 14px;">If you have any questions or need changes, please use the link above to request revisions.</p>
+            <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+            <p style="color: #999; font-size: 12px;">Neighborhood Print Shop</p>
+          </div>
+        `
+      });
+      
+      if (success) {
+        await storage.updateProof(proof.id, { sentAt: new Date() });
+        await storage.addOrderStatusHistoryEntry(proof.orderId, order.status, 'Proof approval email sent');
+        res.json({ success: true });
+      } else {
+        res.status(500).json({ success: false, error: "Failed to send email" });
+      }
+    } catch (error) {
+      console.error("Send proof email error:", error);
+      res.status(500).json({ success: false, error: "Failed to send proof email" });
     }
   });
 

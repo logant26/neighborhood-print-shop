@@ -35,8 +35,14 @@ import {
   type InsertAbandonedCart,
   type Payment,
   type InsertPayment,
+  type Proof,
+  type InsertProof,
+  type ProofItem,
+  type InsertProofItem,
   retailProducts,
   payments,
+  proofs,
+  proofItems,
   wholesaleOrders,
   customStores,
   customStoreProducts,
@@ -183,6 +189,17 @@ export interface IStorage {
   getPaymentBySessionId(sessionId: string): Promise<Payment | undefined>;
   getPayments(options?: { orderId?: string; startDate?: Date; endDate?: Date }): Promise<Payment[]>;
   getPaymentStats(): Promise<{ totalPayments: number; totalAmount: number; completedCount: number }>;
+
+  // Proof approvals
+  getProofs(orderId: string): Promise<Proof[]>;
+  getProof(id: string): Promise<Proof | undefined>;
+  getProofByToken(token: string): Promise<Proof | undefined>;
+  createProof(proof: InsertProof): Promise<Proof>;
+  updateProof(id: string, updates: Partial<InsertProof>): Promise<Proof | undefined>;
+  deleteProof(id: string): Promise<boolean>;
+  getProofItems(proofId: string): Promise<ProofItem[]>;
+  createProofItem(item: InsertProofItem): Promise<ProofItem>;
+  deleteProofItem(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -971,6 +988,53 @@ export class DatabaseStorage implements IStorage {
       totalAmount,
       completedCount: allPayments.length
     };
+  }
+
+  async getProofs(orderId: string): Promise<Proof[]> {
+    return db.select().from(proofs).where(eq(proofs.orderId, orderId)).orderBy(desc(proofs.createdAt));
+  }
+
+  async getProof(id: string): Promise<Proof | undefined> {
+    const [proof] = await db.select().from(proofs).where(eq(proofs.id, id));
+    return proof;
+  }
+
+  async getProofByToken(token: string): Promise<Proof | undefined> {
+    const [proof] = await db.select().from(proofs).where(eq(proofs.proofToken, token));
+    return proof;
+  }
+
+  async createProof(proof: InsertProof): Promise<Proof> {
+    const [created] = await db.insert(proofs).values(proof).returning();
+    return created;
+  }
+
+  async updateProof(id: string, updates: Partial<InsertProof>): Promise<Proof | undefined> {
+    const [updated] = await db.update(proofs)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(proofs.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteProof(id: string): Promise<boolean> {
+    await db.delete(proofItems).where(eq(proofItems.proofId, id));
+    const result = await db.delete(proofs).where(eq(proofs.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async getProofItems(proofId: string): Promise<ProofItem[]> {
+    return db.select().from(proofItems).where(eq(proofItems.proofId, proofId)).orderBy(proofItems.sortOrder);
+  }
+
+  async createProofItem(item: InsertProofItem): Promise<ProofItem> {
+    const [created] = await db.insert(proofItems).values(item).returning();
+    return created;
+  }
+
+  async deleteProofItem(id: string): Promise<boolean> {
+    const result = await db.delete(proofItems).where(eq(proofItems.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 }
 

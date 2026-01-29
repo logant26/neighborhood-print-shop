@@ -136,6 +136,54 @@ export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHist
 export type InsertOrderStatusHistory = z.infer<typeof insertOrderStatusHistorySchema>;
 export type OrderStatusHistory = typeof orderStatusHistory.$inferSelect;
 
+// Proof approvals for customer signature workflow
+export const proofs = pgTable("proofs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull(),
+  proofToken: varchar("proof_token").notNull().unique(),
+  title: text("title"),
+  instructions: text("instructions"),
+  status: text("status").notNull().default("pending"),
+  approvedByName: text("approved_by_name"),
+  approvedByEmail: text("approved_by_email"),
+  signatureDataUrl: text("signature_data_url"),
+  approvedAt: timestamp("approved_at"),
+  rejectedAt: timestamp("rejected_at"),
+  rejectionReason: text("rejection_reason"),
+  sentAt: timestamp("sent_at"),
+  viewedAt: timestamp("viewed_at"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertProofSchema = createInsertSchema(proofs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertProof = z.infer<typeof insertProofSchema>;
+export type Proof = typeof proofs.$inferSelect;
+
+// Proof mockup images
+export const proofItems = pgTable("proof_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  proofId: varchar("proof_id").notNull(),
+  name: text("name").notNull(),
+  imageUrl: text("image_url").notNull(),
+  objectPath: text("object_path"),
+  notes: text("notes"),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertProofItemSchema = createInsertSchema(proofItems).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertProofItem = z.infer<typeof insertProofItemSchema>;
+export type ProofItem = typeof proofItems.$inferSelect;
+
 // Payment transactions table for income tracking
 export const payments = pgTable("payments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
