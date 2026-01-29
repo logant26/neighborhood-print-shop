@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, X, Check, Upload, ChevronLeft, ChevronRight, Search, Move, Maximize2 } from "lucide-react";
+import { Plus, X, Check, Upload, ChevronLeft, ChevronRight, Move, Maximize2, Shirt } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MockupPreview } from "@/components/MockupPreview";
 import html2canvas from "html2canvas";
@@ -80,41 +80,76 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const [mockupContainerWidth, setMockupContainerWidth] = useState(400);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [productSearch, setProductSearch] = useState("");
-  const [addedProducts, setAddedProducts] = useState<ProductFromOrder[]>([]);
+  const [enrichedProducts, setEnrichedProducts] = useState<ProductFromOrder[]>([]);
   
-  const allProducts = [...productsFromOrder, ...addedProducts];
-  const selectedProduct = allProducts[selectedProductIndex];
+  // Reset all state when products change
+  useEffect(() => {
+    setSelectedProductIndex(0);
+    setEnrichedProducts([]);
+    setSelectedColor("");
+    setSelectedLocations([]);
+    setDesignAssignments({});
+    setArtworkStates({});
+    setLocationSettings({});
+  }, [productsFromOrder]);
   
-  const { data: searchResults } = useQuery<{ success: boolean; products: SupplierProduct[] }>({
-    queryKey: ['/api/supplier/products', 'search', productSearch],
-    queryFn: async () => {
-      if (!productSearch || productSearch.length < 2) return { success: true, products: [] };
-      const res = await fetch(`/api/supplier/products?search=${encodeURIComponent(productSearch)}&limit=10`);
-      return res.json();
-    },
-    enabled: productSearch.length >= 2,
-  });
-  
-  const addProductFromSearch = (product: SupplierProduct) => {
-    const newProduct: ProductFromOrder = {
-      name: product.styleName,
-      color: "",
-      imageUrl: product.imageUrl || "",
-      styleNumber: product.styleNumber,
-      supplierStyleId: product.supplierStyleId,
+  // Enrich products with fetched images if missing
+  useEffect(() => {
+    let cancelled = false;
+    
+    const fetchMissingImages = async () => {
+      const enriched = await Promise.all(
+        productsFromOrder.map(async (product) => {
+          if (product.imageUrl) return product;
+          const styleId = product.supplierStyleId || product.styleNumber;
+          if (!styleId) return product;
+          try {
+            const res = await fetch(`/api/supplier/products/${styleId}`);
+            const data = await res.json();
+            if (data.success && (data.product?.imageUrl || data.variants?.[0]?.imageUrl)) {
+              return { ...product, imageUrl: data.product?.imageUrl || data.variants?.[0]?.imageUrl };
+            }
+          } catch {}
+          return product;
+        })
+      );
+      if (!cancelled) {
+        setEnrichedProducts(enriched);
+      }
     };
-    setAddedProducts(prev => [...prev, newProduct]);
-    setSelectedProductIndex(allProducts.length);
-    setProductSearch("");
-  };
+    
+    if (productsFromOrder.length > 0) {
+      fetchMissingImages();
+    }
+    
+    return () => { cancelled = true; };
+  }, [productsFromOrder]);
+  
+  // Filter to only products with valid style IDs for proper display
+  const baseProducts = enrichedProducts.length > 0 ? enrichedProducts : productsFromOrder;
+  const allProducts = baseProducts.filter(p => p.supplierStyleId || p.styleNumber);
+  const invalidProductsCount = baseProducts.length - allProducts.length;
+  
+  // Ensure selectedProductIndex is within bounds
+  const safeIndex = allProducts.length > 0 ? Math.min(selectedProductIndex, allProducts.length - 1) : 0;
+  const selectedProduct = allProducts[safeIndex];
+  
+  // Reset all product-specific state when product changes
+  useEffect(() => {
+    setSelectedColor("");
+    setSelectedLocations([]);
+    setDesignAssignments({});
+    setLocationSettings({});
+    setArtworkStates({});
+  }, [safeIndex]);
+  
+  const styleIdForQuery = selectedProduct?.supplierStyleId || selectedProduct?.styleNumber || "";
   
   const { data: productDetail } = useQuery<{ success: boolean; product: SupplierProduct; variants: SupplierVariant[] }>({
-    queryKey: ['/api/supplier/products', selectedProduct?.supplierStyleId || selectedProduct?.styleNumber],
+    queryKey: ['/api/supplier/products', styleIdForQuery],
     queryFn: async () => {
-      const styleId = selectedProduct?.supplierStyleId || selectedProduct?.styleNumber;
-      if (!styleId) throw new Error("No style ID");
-      const res = await fetch(`/api/supplier/products/${styleId}`);
+      if (!styleIdForQuery) return { success: false, product: null, variants: [] };
+      const res = await fetch(`/api/supplier/products/${styleIdForQuery}`);
       return res.json();
     },
     enabled: !!(selectedProduct?.supplierStyleId || selectedProduct?.styleNumber),
@@ -133,9 +168,11 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     return acc;
   }, []) || [];
   
+  // Get product image - use fetched image if original is missing
+  const fetchedProductImage = productDetail?.product?.imageUrl || productDetail?.variants?.[0]?.imageUrl;
   const productImage = selectedColor 
-    ? colorVariants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl
-    : selectedProduct?.imageUrl;
+    ? colorVariants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl || fetchedProductImage
+    : selectedProduct?.imageUrl || fetchedProductImage;
   
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -292,40 +329,16 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           <div className="space-y-4">
             {allProducts.length === 0 ? (
               <Card className="p-6 text-center">
-                <Search className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="font-medium mb-2">No Products Selected</h3>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Search for a product to start creating your mockup
-                </p>
-                <div className="relative max-w-sm mx-auto">
-                  <Input
-                    placeholder="Search products by name or style..."
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    className="pr-10"
-                    data-testid="input-product-search"
-                  />
-                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <div className="h-12 w-12 mx-auto text-muted-foreground mb-4 flex items-center justify-center">
+                  <Shirt className="h-12 w-12" />
                 </div>
-                {searchResults?.products && searchResults.products.length > 0 && (
-                  <div className="mt-3 border rounded-md divide-y max-h-64 overflow-y-auto text-left">
-                    {searchResults.products.map((product) => (
-                      <button
-                        key={product.id}
-                        onClick={() => addProductFromSearch(product)}
-                        className="w-full p-3 flex items-center gap-3 hover:bg-muted/50 transition-colors"
-                      >
-                        {product.imageUrl && (
-                          <img src={product.imageUrl} alt="" className="w-12 h-12 object-contain rounded bg-white" />
-                        )}
-                        <div>
-                          <p className="font-medium text-sm">{product.styleName}</p>
-                          <p className="text-xs text-muted-foreground">{product.styleNumber} - {product.brandName}</p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <h3 className="font-medium mb-2">No Products Available</h3>
+                <p className="text-sm text-muted-foreground">
+                  {baseProducts.length === 0 
+                    ? "This order doesn't have any products. Please add products to the quote first."
+                    : `${invalidProductsCount} product(s) were skipped because they don't have catalog style numbers. Please use products from the catalog for mockup creation.`
+                  }
+                </p>
               </Card>
             ) : (
               <>
@@ -334,21 +347,21 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
                     <Button 
                       variant="ghost" 
                       size="sm" 
-                      onClick={() => setSelectedProductIndex(Math.max(0, selectedProductIndex - 1))}
-                      disabled={selectedProductIndex === 0}
+                      onClick={() => setSelectedProductIndex(Math.max(0, safeIndex - 1))}
+                      disabled={safeIndex === 0}
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <div className="text-center">
                       <p className="text-sm font-medium">{selectedProduct?.name}</p>
                       <p className="text-xs text-muted-foreground">{selectedProduct?.color}</p>
-                      <p className="text-xs text-muted-foreground">Product {selectedProductIndex + 1} of {allProducts.length}</p>
+                      <p className="text-xs text-muted-foreground">Product {safeIndex + 1} of {allProducts.length}</p>
                     </div>
                     <Button 
                       variant="ghost" 
                       size="sm" 
-                      onClick={() => setSelectedProductIndex(Math.min(allProducts.length - 1, selectedProductIndex + 1))}
-                      disabled={selectedProductIndex === allProducts.length - 1}
+                      onClick={() => setSelectedProductIndex(Math.min(allProducts.length - 1, safeIndex + 1))}
+                      disabled={safeIndex === allProducts.length - 1}
                     >
                       <ChevronRight className="h-4 w-4" />
                     </Button>

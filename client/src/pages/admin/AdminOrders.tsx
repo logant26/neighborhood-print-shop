@@ -170,8 +170,8 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
     }
   })();
   
-  // Extract product images from quote items
-  const productImages = (quoteData?.items || []).filter((item: any) => item.imageUrl || item.productImage).map((item: any) => ({
+  // Extract product images from quote items - include ALL items, even without imageUrl
+  const productImages = (quoteData?.items || []).map((item: any) => ({
     name: item.productName || item.name || "Product",
     color: item.color || "",
     imageUrl: item.imageUrl || item.productImage || "",
