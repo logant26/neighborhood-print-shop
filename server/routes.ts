@@ -1078,6 +1078,7 @@ export async function registerRoutes(
         nickname, customerNotes, productionNotes,
         items, fees, 
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice, 
+        customerDiscountPercent, customerDiscountAmount,
         sendEmail, isRush
       } = req.body;
       
@@ -1097,6 +1098,8 @@ export async function registerRoutes(
         feesTotal: feesTotal || 0,
         salesTax: salesTax || 0,
         salesTaxRate: 0.0725,
+        customerDiscountPercent: customerDiscountPercent || 0,
+        customerDiscountAmount: customerDiscountAmount || 0,
       };
       
       // Build print locations summary from items
@@ -1215,6 +1218,7 @@ export async function registerRoutes(
         nickname, customerNotes, productionNotes,
         items, fees,
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice,
+        customerDiscountPercent, customerDiscountAmount,
         isRush
       } = req.body;
       
@@ -1239,6 +1243,8 @@ export async function registerRoutes(
         feesTotal: feesTotal ?? existingQuoteData.feesTotal ?? 0,
         salesTax: salesTax ?? existingQuoteData.salesTax ?? 0,
         salesTaxRate: existingQuoteData.salesTaxRate ?? 0.0725,
+        customerDiscountPercent: customerDiscountPercent ?? existingQuoteData.customerDiscountPercent ?? 0,
+        customerDiscountAmount: customerDiscountAmount ?? existingQuoteData.customerDiscountAmount ?? 0,
       };
       
       // Build print locations summary from items
@@ -1815,6 +1821,129 @@ Neighborhood Print Shop Team`,
       res.json({ success: true, message: "Default pricing configs seeded" });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to seed pricing configs" });
+    }
+  });
+
+  // ============ CUSTOMER PRICING ROUTES ============
+
+  // Get all customer pricing (admin)
+  app.get("/api/admin/customer-pricing", requireAdmin, async (req, res) => {
+    try {
+      const pricingList = await storage.getCustomerPricingList();
+      res.json({ success: true, pricingList });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch customer pricing" });
+    }
+  });
+
+  // Get customer pricing by ID (admin)
+  app.get("/api/admin/customer-pricing/:id", requireAdmin, async (req, res) => {
+    try {
+      const pricing = await storage.getCustomerPricingById(req.params.id);
+      if (!pricing) {
+        return res.status(404).json({ success: false, error: "Customer pricing not found" });
+      }
+      res.json({ success: true, pricing });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch customer pricing" });
+    }
+  });
+
+  // Create customer pricing (admin)
+  app.post("/api/admin/customer-pricing", requireAdmin, async (req, res) => {
+    try {
+      const { userId, discountPercentage, garmentMarkupOverride, decorationMarkupOverride, notes, isActive } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ success: false, error: "User ID is required" });
+      }
+
+      // Check if pricing already exists for this user
+      const existing = await storage.getCustomerPricing(userId);
+      if (existing) {
+        return res.status(400).json({ success: false, error: "Customer pricing already exists for this user" });
+      }
+
+      const pricing = await storage.createCustomerPricing({
+        userId,
+        discountPercentage: discountPercentage ?? 0,
+        garmentMarkupOverride: garmentMarkupOverride ?? null,
+        decorationMarkupOverride: decorationMarkupOverride ?? null,
+        notes: notes ?? null,
+        isActive: isActive ?? true,
+        updatedBy: (req.user as any)?.id || null,
+      });
+
+      res.json({ success: true, pricing });
+    } catch (error) {
+      console.error("Error creating customer pricing:", error);
+      res.status(500).json({ success: false, error: "Failed to create customer pricing" });
+    }
+  });
+
+  // Update customer pricing (admin)
+  app.patch("/api/admin/customer-pricing/:id", requireAdmin, async (req, res) => {
+    try {
+      const { discountPercentage, garmentMarkupOverride, decorationMarkupOverride, notes, isActive } = req.body;
+      
+      const pricing = await storage.updateCustomerPricing(req.params.id, {
+        discountPercentage,
+        garmentMarkupOverride,
+        decorationMarkupOverride,
+        notes,
+        isActive,
+        updatedBy: (req.user as any)?.id || null,
+      });
+
+      if (!pricing) {
+        return res.status(404).json({ success: false, error: "Customer pricing not found" });
+      }
+
+      res.json({ success: true, pricing });
+    } catch (error) {
+      console.error("Error updating customer pricing:", error);
+      res.status(500).json({ success: false, error: "Failed to update customer pricing" });
+    }
+  });
+
+  // Delete customer pricing (admin)
+  app.delete("/api/admin/customer-pricing/:id", requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteCustomerPricing(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: "Customer pricing not found" });
+      }
+      res.json({ success: true, message: "Customer pricing deleted" });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete customer pricing" });
+    }
+  });
+
+  // Get customer pricing for logged-in user (public)
+  app.get("/api/my-pricing", async (req, res) => {
+    try {
+      if (!req.user) {
+        return res.json({ success: true, pricing: null });
+      }
+      const pricing = await storage.getCustomerPricing((req.user as any).id);
+      res.json({ success: true, pricing: pricing?.isActive ? pricing : null });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch pricing" });
+    }
+  });
+
+  // Get customer pricing by email (admin) - for quote creation
+  app.get("/api/admin/customer-pricing-by-email", requireAdmin, async (req, res) => {
+    try {
+      const email = req.query.email as string;
+      if (!email) {
+        return res.json({ success: true, pricing: null });
+      }
+      // Customer pricing is stored by userId which is the email
+      const pricing = await storage.getCustomerPricing(email);
+      res.json({ success: true, pricing: pricing?.isActive ? pricing : null });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch customer pricing" });
     }
   });
 

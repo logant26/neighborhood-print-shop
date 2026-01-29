@@ -292,6 +292,9 @@ export default function CreateQuote() {
   const [productionNotes, setProductionNotes] = useState("");
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   
+  // Customer pricing state
+  const [debouncedEmail, setDebouncedEmail] = useState("");
+  
   // Categories for grouping line items (for bulk pricing)
   // Use useMemo to ensure consistent ID across renders
   const defaultCategoryId = useMemo(() => crypto.randomUUID(), []);
@@ -439,6 +442,46 @@ export default function CreateQuote() {
       setIsDataLoaded(true);
     }
   }, [existingQuoteData, isDataLoaded, defaultCategoryId]);
+
+  // Debounce email for customer pricing lookup
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedEmail(customerEmail);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [customerEmail]);
+
+  // Customer pricing query
+  interface CustomerPricingData {
+    success: boolean;
+    pricing: {
+      id: string;
+      userId: string;
+      discountPercentage: number;
+      garmentMarkupOverride: number | null;
+      decorationMarkupOverride: number | null;
+      notes: string | null;
+      isActive: boolean;
+    } | null;
+  }
+  
+  const { data: customerPricingData } = useQuery<CustomerPricingData>({
+    queryKey: ["/api/admin/customer-pricing-by-email", debouncedEmail],
+    queryFn: async () => {
+      if (!debouncedEmail.trim() || !debouncedEmail.includes("@")) {
+        return { success: true, pricing: null };
+      }
+      try {
+        const res = await apiRequest("GET", `/api/admin/customer-pricing-by-email?email=${encodeURIComponent(debouncedEmail)}`);
+        return res.json();
+      } catch {
+        return { success: true, pricing: null };
+      }
+    },
+    enabled: !!debouncedEmail && debouncedEmail.includes("@"),
+  });
+
+  const customerPricing = customerPricingData?.pricing;
 
   // Filter products based on search
   const filteredProducts = useMemo(() => {
@@ -786,7 +829,12 @@ export default function CreateQuote() {
   // NC Sales Tax (7.25%)
   const NC_SALES_TAX_RATE = 0.0725;
   const salesTax = subTotal * NC_SALES_TAX_RATE;
-  const grandTotal = subTotal + salesTax;
+  const totalBeforeDiscount = subTotal + salesTax;
+  
+  // Customer discount (applies to total after tax)
+  const customerDiscountPercent = customerPricing?.discountPercentage || 0;
+  const customerDiscountAmount = totalBeforeDiscount * customerDiscountPercent;
+  const grandTotal = totalBeforeDiscount - customerDiscountAmount;
 
   // Create quote mutation
   const saveQuote = useMutation({
@@ -827,6 +875,8 @@ export default function CreateQuote() {
         itemTotal,
         feesTotal,
         salesTax,
+        customerDiscountPercent: customerDiscountPercent || 0,
+        customerDiscountAmount: customerDiscountAmount || 0,
         totalPrice: grandTotal,
         sendEmail
       };
@@ -907,6 +957,12 @@ export default function CreateQuote() {
                     placeholder="customer@example.com"
                     data-testid="input-customer-email"
                   />
+                  {customerPricing && (
+                    <p className="text-xs text-green-600 flex items-center gap-1">
+                      <Badge variant="secondary" className="text-xs">VIP</Badge>
+                      {Math.round(customerPricing.discountPercentage * 100)}% discount applied
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -1783,6 +1839,18 @@ export default function CreateQuote() {
                 <span className="text-muted-foreground">NC Sales Tax (7.25%)</span>
                 <span>${salesTax.toFixed(2)}</span>
               </div>
+              {customerDiscountAmount > 0 && (
+                <>
+                  <Separator />
+                  <div className="flex justify-between text-sm text-green-600">
+                    <span className="flex items-center gap-1">
+                      Customer Discount ({Math.round(customerDiscountPercent * 100)}%)
+                      <Badge variant="secondary" className="ml-1 text-xs">VIP</Badge>
+                    </span>
+                    <span>-${customerDiscountAmount.toFixed(2)}</span>
+                  </div>
+                </>
+              )}
               <Separator />
               <div className="flex justify-between font-bold text-lg">
                 <span>Total</span>
