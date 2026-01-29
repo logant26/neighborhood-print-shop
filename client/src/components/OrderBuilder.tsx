@@ -404,6 +404,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   interface SSProductData {
     colorName: string;
     colorCode: string;
+    colorHex?: string;
     colorFrontImage: string;
     colorBackImage: string;
     colorSideImage: string;
@@ -517,8 +518,18 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const variants = productDetail?.variants || [];
   
   // Group unique colors with their data (hex, swatch image, product image, stock status)
-  // Fall back to S&S API data when database variants are empty (production fix)
+  // Combine database variants with S&S API images for best coverage
   const colorOptions = (() => {
+    // Build S&S lookup map for filling in missing images
+    const ssLookup = new Map<string, typeof ssProducts[0]>();
+    if (ssProducts) {
+      for (const ssProd of ssProducts) {
+        if (!ssLookup.has(ssProd.colorName)) {
+          ssLookup.set(ssProd.colorName, ssProd);
+        }
+      }
+    }
+    
     // First try to build from database variants
     if (variants.length > 0) {
       return variants.reduce((acc, v) => {
@@ -532,12 +543,18 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
             existing.colorCode = v.colorCode;
           }
         } else {
+          // Try to get S&S API data for images if database variant doesn't have them
+          const ssData = ssLookup.get(v.colorName);
+          const swatchImage = v.colorSwatchImage || ssData?.colorFrontImage || null;
+          const productImage = v.imageUrl || ssData?.colorFrontImage || null;
+          const hexCode = v.colorHexCode || ssData?.colorHex || null;
+          
           acc.push({
             colorName: v.colorName,
-            colorCode: v.colorCode || null,
-            colorHexCode: v.colorHexCode || null,
-            colorSwatchImage: v.colorSwatchImage || null,
-            imageUrl: v.imageUrl || null,
+            colorCode: v.colorCode || ssData?.colorCode || null,
+            colorHexCode: hexCode,
+            colorSwatchImage: swatchImage,
+            imageUrl: productImage,
             totalInventory: v.inventory || 0,
             hasAvailableSizes: v.isAvailable ?? true,
           });
