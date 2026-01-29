@@ -395,8 +395,8 @@ function ArtworkOverlay({
       const newHeightInches = Math.round((newHeight / inchesToPixels) * 10) / 10;
       
       onResize(
-        Math.max(1, Math.min(22, newWidthInches)),
-        Math.max(1, Math.min(48, newHeightInches))
+        Math.max(0.5, newWidthInches),
+        Math.max(0.5, newHeightInches)
       );
     } else if (isRotating) {
       const currentAngle = Math.atan2(e.clientY - startPos.y, e.clientX - startPos.x) * (180 / Math.PI);
