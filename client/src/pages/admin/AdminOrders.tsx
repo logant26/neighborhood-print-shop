@@ -1174,6 +1174,15 @@ function OrderRow({
               </AlertDialog>
             )}
 
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              onClick={() => navigate(`/admin/quote/${order.id}`)}
+              data-testid={`button-edit-${order.id}`}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button 
