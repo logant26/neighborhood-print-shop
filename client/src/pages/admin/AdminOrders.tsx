@@ -381,8 +381,14 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
   
   const createProof = useMutation({
     mutationFn: async (data: { orderId: string; title: string; instructions: string; items: { name: string; imageUrl: string; objectPath?: string; notes: string }[] }) => {
+      console.log("Creating proof with data:", data);
       const res = await apiRequest("POST", "/api/proofs", data);
-      return res.json();
+      const result = await res.json();
+      console.log("Proof creation response:", result);
+      if (!result.success) {
+        throw new Error(result.error || "Failed to create proof");
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/proofs/order", order.id] });
@@ -392,8 +398,9 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
       setUploadedItems([]);
       toast({ title: "Proof Created", description: "Your proof has been created and is ready to send." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to create proof.", variant: "destructive" });
+    onError: (error: Error) => {
+      console.error("Create proof error:", error);
+      toast({ title: "Error", description: error.message || "Failed to create proof.", variant: "destructive" });
     },
   });
   

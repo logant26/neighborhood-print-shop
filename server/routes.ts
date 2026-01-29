@@ -3190,13 +3190,16 @@ Neighborhood Print Shop Team`,
 
   app.post("/api/proofs", requireAdmin, async (req, res) => {
     try {
+      console.log("[Proofs] Creating proof with body:", JSON.stringify(req.body, null, 2));
       const { orderId, title, instructions, items } = req.body;
       
       if (!orderId) {
+        console.log("[Proofs] Error: Order ID is required");
         return res.status(400).json({ success: false, error: "Order ID is required" });
       }
       
       const proofToken = crypto.randomBytes(32).toString('hex');
+      console.log("[Proofs] Generated token, creating proof for order:", orderId);
       
       const proof = await storage.createProof({
         orderId,
@@ -3205,6 +3208,7 @@ Neighborhood Print Shop Team`,
         instructions,
         status: 'pending'
       });
+      console.log("[Proofs] Proof created:", proof.id);
       
       if (items && items.length > 0) {
         for (let i = 0; i < items.length; i++) {
