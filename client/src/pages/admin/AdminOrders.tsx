@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle, Pencil } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -134,211 +135,20 @@ interface QuoteItem {
   }>;
 }
 
-function EditQuoteDialog({ order }: { order: WholesaleOrder }) {
-  const { toast } = useToast();
-  const [open, setOpen] = useState(false);
-  const [contactName, setContactName] = useState(order.contactName);
-  const [contactEmail, setContactEmail] = useState(order.contactEmail);
-  const [contactPhone, setContactPhone] = useState(order.contactPhone || "");
-  const [organization, setOrganization] = useState(order.organizationName || "");
-  const [garmentStyle, setGarmentStyle] = useState(order.garmentStyle);
-  const [garmentColor, setGarmentColor] = useState(order.garmentColor);
-  const [quantity, setQuantity] = useState(order.quantity);
-  const [totalPrice, setTotalPrice] = useState(order.totalPrice);
-  const [customerNotes, setCustomerNotes] = useState("");
-  const [productionNotes, setProductionNotes] = useState("");
-
-  useEffect(() => {
-    if (open) {
-      setContactName(order.contactName);
-      setContactEmail(order.contactEmail);
-      setContactPhone(order.contactPhone || "");
-      setOrganization(order.organizationName || "");
-      setGarmentStyle(order.garmentStyle);
-      setGarmentColor(order.garmentColor);
-      setQuantity(order.quantity);
-      setTotalPrice(order.totalPrice);
-      
-      try {
-        const quoteData = order.notes ? JSON.parse(order.notes) : {};
-        setCustomerNotes(quoteData.customerNotes || "");
-        setProductionNotes(quoteData.productionNotes || "");
-      } catch {
-        setCustomerNotes("");
-        setProductionNotes("");
-      }
-    }
-  }, [open, order]);
-
-  const updateQuote = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("PATCH", `/api/admin/quotes/${order.id}`, {
-        contactName,
-        contactEmail,
-        contactPhone: contactPhone || null,
-        organization: organization || null,
-        totalQuantity: quantity,
-        totalPrice: parseFloat(totalPrice),
-        customerNotes,
-        productionNotes,
-      });
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
-      toast({ title: "Quote Updated", description: "The quote has been updated successfully." });
-      setOpen(false);
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update quote.", variant: "destructive" });
-    },
-  });
-
+function EditQuoteButton({ order }: { order: WholesaleOrder }) {
+  const [, setLocation] = useLocation();
+  
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2" data-testid="button-edit-quote">
-          <Pencil className="h-4 w-4" />
-          Edit Quote
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Edit Quote: {order.orderNumber}</DialogTitle>
-        </DialogHeader>
-        
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="contactName">Contact Name</Label>
-              <Input
-                id="contactName"
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                data-testid="input-contact-name"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="contactEmail">Email</Label>
-              <Input
-                id="contactEmail"
-                type="email"
-                value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
-                data-testid="input-contact-email"
-              />
-            </div>
-          </div>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="contactPhone">Phone</Label>
-              <Input
-                id="contactPhone"
-                value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
-                data-testid="input-contact-phone"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="organization">Organization</Label>
-              <Input
-                id="organization"
-                value={organization}
-                onChange={(e) => setOrganization(e.target.value)}
-                data-testid="input-organization"
-              />
-            </div>
-          </div>
-          
-          <Separator />
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="garmentStyle">Product/Garment</Label>
-              <Input
-                id="garmentStyle"
-                value={garmentStyle}
-                onChange={(e) => setGarmentStyle(e.target.value)}
-                data-testid="input-garment-style"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="garmentColor">Color</Label>
-              <Input
-                id="garmentColor"
-                value={garmentColor}
-                onChange={(e) => setGarmentColor(e.target.value)}
-                data-testid="input-garment-color"
-              />
-            </div>
-          </div>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="quantity">Quantity</Label>
-              <Input
-                id="quantity"
-                type="number"
-                value={quantity}
-                onChange={(e) => setQuantity(parseInt(e.target.value) || 0)}
-                data-testid="input-quantity"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="totalPrice">Total Price ($)</Label>
-              <Input
-                id="totalPrice"
-                type="number"
-                step="0.01"
-                value={totalPrice}
-                onChange={(e) => setTotalPrice(e.target.value)}
-                data-testid="input-total-price"
-              />
-            </div>
-          </div>
-          
-          <Separator />
-          
-          <div className="space-y-2">
-            <Label htmlFor="customerNotes">Customer Notes</Label>
-            <Textarea
-              id="customerNotes"
-              value={customerNotes}
-              onChange={(e) => setCustomerNotes(e.target.value)}
-              placeholder="Notes visible to customer..."
-              rows={2}
-              data-testid="textarea-customer-notes"
-            />
-          </div>
-          
-          <div className="space-y-2">
-            <Label htmlFor="productionNotes">Production Notes</Label>
-            <Textarea
-              id="productionNotes"
-              value={productionNotes}
-              onChange={(e) => setProductionNotes(e.target.value)}
-              placeholder="Internal production notes..."
-              rows={2}
-              data-testid="textarea-production-notes"
-            />
-          </div>
-        </div>
-        
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel-edit">
-            Cancel
-          </Button>
-          <Button 
-            onClick={() => updateQuote.mutate()} 
-            disabled={updateQuote.isPending}
-            data-testid="button-save-quote"
-          >
-            {updateQuote.isPending ? "Saving..." : "Save Changes"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Button 
+      variant="outline" 
+      size="sm" 
+      className="gap-2" 
+      onClick={() => setLocation(`/admin/quote/${order.id}`)}
+      data-testid="button-edit-quote"
+    >
+      <Pencil className="h-4 w-4" />
+      Edit Quote
+    </Button>
   );
 }
 
@@ -822,7 +632,7 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
       
       {order.status === 'quote' && (
         <div className="flex justify-end">
-          <EditQuoteDialog order={order} />
+          <EditQuoteButton order={order} />
         </div>
       )}
       

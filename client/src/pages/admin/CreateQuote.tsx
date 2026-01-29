@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useRoute } from "wouter";
 import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight, ImageIcon, Upload, X } from "lucide-react";
 import { 
   SCREEN_PRINT_FACILITY_COSTS, 
@@ -275,6 +275,11 @@ function DraggableArtwork({
 export default function CreateQuote() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  
+  // Check if we're editing an existing quote
+  const [, params] = useRoute("/admin/quote/:id");
+  const editingQuoteId = params?.id;
+  const isEditMode = !!editingQuoteId;
 
   // Quote header fields
   const [nickname, setNickname] = useState("");
@@ -284,10 +289,12 @@ export default function CreateQuote() {
   const [customerOrganization, setCustomerOrganization] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
   const [productionNotes, setProductionNotes] = useState("");
+  const [isDataLoaded, setIsDataLoaded] = useState(false);
   
   // Categories for grouping line items (for bulk pricing)
-  const defaultCategoryId = crypto.randomUUID();
-  const [categories, setCategories] = useState<Category[]>([
+  // Use useMemo to ensure consistent ID across renders
+  const defaultCategoryId = useMemo(() => crypto.randomUUID(), []);
+  const [categories, setCategories] = useState<Category[]>(() => [
     { id: defaultCategoryId, name: "Category 1", isExpanded: true }
   ]);
   
@@ -295,23 +302,21 @@ export default function CreateQuote() {
   const [visibleSizes, setVisibleSizes] = useState<Set<string>>(DEFAULT_VISIBLE_SIZES);
   const [sizeSettingsOpen, setSizeSettingsOpen] = useState(false);
   
-  // Line items
-  const [lineItems, setLineItems] = useState<LineItem[]>([
-    { 
-      id: crypto.randomUUID(),
-      categoryId: defaultCategoryId,
-      productId: null,
-      supplierStyleId: null,
-      productName: "",
-      color: "",
-      availableColors: [],
-      colorData: [],
-      description: "",
-      sizeQuantities: {},
-      unitPrice: 0,
-      imprints: []
-    }
-  ]);
+  // Line items - initialize with a function to ensure we use the correct defaultCategoryId
+  const [lineItems, setLineItems] = useState<LineItem[]>(() => [{
+    id: crypto.randomUUID(),
+    categoryId: defaultCategoryId,
+    productId: null,
+    supplierStyleId: null,
+    productName: "",
+    color: "",
+    availableColors: [],
+    colorData: [],
+    description: "",
+    sizeQuantities: {},
+    unitPrice: 0,
+    imprints: []
+  }]);
   
   // Fees
   const [fees, setFees] = useState<Fee[]>([]);
@@ -330,6 +335,91 @@ export default function CreateQuote() {
   });
 
   const products = productsData?.products || [];
+
+  // Load existing quote data when in edit mode
+  const { data: existingQuoteData } = useQuery<{ success: boolean; quote: any }>({
+    queryKey: ['/api/admin/quotes', editingQuoteId],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/quotes/${editingQuoteId}`, { credentials: 'include' });
+      return res.json();
+    },
+    enabled: isEditMode && !isDataLoaded,
+  });
+  
+  // Populate form with existing quote data
+  useEffect(() => {
+    if (existingQuoteData?.quote && !isDataLoaded) {
+      const quote = existingQuoteData.quote;
+      
+      // Populate customer info
+      setNickname(quote.notes?.nickname || quote.orderNumber || "");
+      setCustomerName(quote.customerName || "");
+      setCustomerEmail(quote.customerEmail || "");
+      setCustomerPhone(quote.customerPhone || "");
+      setCustomerOrganization(quote.notes?.organization || "");
+      setCustomerNotes(quote.notes?.customerNotes || "");
+      setProductionNotes(quote.notes?.productionNotes || "");
+      
+      // Populate line items from quote
+      if (quote.notes?.items && quote.notes.items.length > 0) {
+        const existingItems: LineItem[] = quote.notes.items.map((item: any, index: number) => ({
+          id: crypto.randomUUID(),
+          categoryId: defaultCategoryId,
+          productId: item.productId || null,
+          supplierStyleId: item.supplierStyleId || item.styleNumber || null,
+          productName: item.productName || "",
+          color: item.color || "",
+          availableColors: item.availableColors || [],
+          colorData: item.colorData || [],
+          description: item.description || "",
+          sizeQuantities: item.sizeQuantities || {},
+          unitPrice: parseFloat(item.unitPrice) || 0,
+          imprints: (item.imprints || []).map((imp: any) => ({
+            id: crypto.randomUUID(),
+            location: imp.location || 'Front',
+            method: imp.method || 'screen',
+            colors: imp.colors || 1,
+            stitchCount: imp.stitchCount || 7,
+            artworkWidth: imp.artworkWidth || 4,
+            artworkHeight: imp.artworkHeight || 4,
+            artworkX: imp.artworkX || 50,
+            artworkY: imp.artworkY || 35,
+            artworkRotation: imp.artworkRotation || 0,
+            description: imp.description || "",
+            artworkUrl: imp.artworkUrl || null,
+            artworkFileName: imp.artworkFileName || null,
+          })),
+        }));
+        setLineItems(existingItems);
+        
+        // Update visible sizes based on what sizes have quantities
+        const usedSizes = new Set<string>();
+        existingItems.forEach(item => {
+          Object.keys(item.sizeQuantities).forEach(size => {
+            if (item.sizeQuantities[size] > 0) usedSizes.add(size);
+          });
+        });
+        if (usedSizes.size > 0) {
+          setVisibleSizes(new Set([...Array.from(DEFAULT_VISIBLE_SIZES), ...Array.from(usedSizes)]));
+        }
+      }
+      
+      // Populate fees
+      if (quote.notes?.fees && quote.notes.fees.length > 0) {
+        const existingFees: Fee[] = quote.notes.fees.map((fee: any) => ({
+          id: crypto.randomUUID(),
+          name: fee.name || "",
+          description: fee.description || "",
+          quantity: fee.quantity || 1,
+          amount: parseFloat(fee.amount) || 0,
+          isTaxed: fee.isTaxed || false,
+        }));
+        setFees(existingFees);
+      }
+      
+      setIsDataLoaded(true);
+    }
+  }, [existingQuoteData, isDataLoaded, defaultCategoryId]);
 
   // Filter products based on search
   const filteredProducts = useMemo(() => {
@@ -677,7 +767,7 @@ export default function CreateQuote() {
   const grandTotal = subTotal + salesTax;
 
   // Create quote mutation
-  const createQuote = useMutation({
+  const saveQuote = useMutation({
     mutationFn: async (sendEmail: boolean) => {
       const orderData = {
         contactName: customerName,
@@ -690,10 +780,13 @@ export default function CreateQuote() {
         status: "quote",
         items: lineItems.map(item => ({
           productId: item.productId,
+          supplierStyleId: item.supplierStyleId,
           productName: item.productName,
           color: item.color,
           description: item.description,
           sizeQuantities: item.sizeQuantities,
+          availableColors: item.availableColors,
+          colorData: item.colorData,
           quantity: getTotalQuantity(item),
           unitPrice: item.unitPrice,
           total: getLineItemTotal(item),
@@ -715,23 +808,29 @@ export default function CreateQuote() {
         sendEmail
       };
 
-      const res = await apiRequest("POST", "/api/admin/quotes", orderData);
-      return res.json();
+      if (isEditMode && editingQuoteId) {
+        const res = await apiRequest("PATCH", `/api/admin/quotes/${editingQuoteId}`, orderData);
+        return res.json();
+      } else {
+        const res = await apiRequest("POST", "/api/admin/quotes", orderData);
+        return res.json();
+      }
     },
     onSuccess: (data, sendEmail) => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/quotes", editingQuoteId] });
       toast({
-        title: "Quote Created",
+        title: isEditMode ? "Quote Updated" : "Quote Created",
         description: sendEmail 
-          ? `Quote ${data.order?.orderNumber} created and sent to ${customerEmail}`
-          : `Quote ${data.order?.orderNumber} created successfully`,
+          ? `Quote ${data.order?.orderNumber || existingQuoteData?.quote?.orderNumber} ${isEditMode ? 'updated' : 'created'} and sent to ${customerEmail}`
+          : `Quote ${data.order?.orderNumber || existingQuoteData?.quote?.orderNumber} ${isEditMode ? 'updated' : 'created'} successfully`,
       });
       setLocation("/admin/orders");
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to create quote. Please try again.",
+        description: `Failed to ${isEditMode ? 'update' : 'create'} quote. Please try again.`,
         variant: "destructive",
       });
     },
@@ -746,7 +845,7 @@ export default function CreateQuote() {
         <Button variant="ghost" size="icon" onClick={() => setLocation("/admin/orders")} data-testid="button-back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-2xl font-bold">New Quote</h1>
+        <h1 className="text-2xl font-bold">{isEditMode ? `Edit Quote: ${existingQuoteData?.quote?.orderNumber || ''}` : 'New Quote'}</h1>
       </div>
 
       {/* Quote Header Section */}
@@ -1683,15 +1782,15 @@ export default function CreateQuote() {
         <div className="flex gap-3">
           <Button
             variant="secondary"
-            onClick={() => createQuote.mutate(false)}
-            disabled={!isValid || createQuote.isPending}
+            onClick={() => saveQuote.mutate(false)}
+            disabled={!isValid || saveQuote.isPending}
             data-testid="button-save"
           >
             Save
           </Button>
           <Button
-            onClick={() => createQuote.mutate(true)}
-            disabled={!isValid || createQuote.isPending}
+            onClick={() => saveQuote.mutate(true)}
+            disabled={!isValid || saveQuote.isPending}
             data-testid="button-save-finish"
           >
             <Send className="h-4 w-4 mr-2" />
