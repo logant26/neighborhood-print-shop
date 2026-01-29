@@ -3230,8 +3230,9 @@ Neighborhood Print Shop Team`,
       
       res.json({ success: true, proof: proofWithItems });
     } catch (error) {
-      console.error("Create proof error:", error);
-      res.status(500).json({ success: false, error: "Failed to create proof" });
+      console.error("[Proofs] Create proof error:", error);
+      const errorMessage = error instanceof Error ? error.message : "Failed to create proof";
+      res.status(500).json({ success: false, error: errorMessage });
     }
   });
 
