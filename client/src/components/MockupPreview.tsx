@@ -869,22 +869,6 @@ export function MockupPreview({
     );
   };
 
-  // Track which location is showing its design picker
-  const [pickerLocation, setPickerLocation] = useState<string | null>(null);
-  
-  // Close picker when clicking outside
-  useEffect(() => {
-    if (!pickerLocation) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!target.closest('[data-picker]')) {
-        setPickerLocation(null);
-      }
-    };
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, [pickerLocation]);
-  
   // Simple location panel - tap a location to place your uploaded design
   const renderSimpleLocationPanel = () => {
     // Group locations by view for clarity
@@ -896,45 +880,26 @@ export function MockupPreview({
       const isActive = selectedLocations.includes(location.id);
       const assignedDesignId = designAssignments[location.id];
       const assignedDesign = designs.find(d => d.id === assignedDesignId);
-      const showPicker = pickerLocation === location.id;
       
       const handleClick = () => {
-        if (!isActive) {
-          // Activate location
+        if (isActive) {
+          // Already active - turn it off
           onToggleLocation?.(location.id);
-          // If multiple designs, show picker. Otherwise auto-assign.
-          if (designs.length > 1) {
-            setPickerLocation(location.id);
-          } else if (designs.length === 1) {
+          onAssignDesign(location.id, null);
+        } else {
+          // Activate and auto-assign first design
+          onToggleLocation?.(location.id);
+          if (designs.length > 0) {
             onAssignDesign(location.id, designs[0].id);
           }
-        } else if (designs.length > 1) {
-          // Already active - show picker to change design
-          setPickerLocation(showPicker ? null : location.id);
-        } else {
-          // Toggle off
-          onToggleLocation?.(location.id);
-          onAssignDesign(location.id, null);
-          setPickerLocation(null);
         }
-      };
-      
-      const handleSelectDesign = (designId: string | null) => {
-        if (designId) {
-          onAssignDesign(location.id, designId);
-        } else {
-          // Remove this location
-          onToggleLocation?.(location.id);
-          onAssignDesign(location.id, null);
-        }
-        setPickerLocation(null);
       };
       
       return (
         <div key={location.id} className="relative">
           <button
             onClick={handleClick}
-            className={`relative flex flex-col items-center gap-1 p-2 rounded-lg border-2 transition-all min-w-[60px] ${
+            className={`relative flex flex-col items-center gap-1 p-3 rounded-lg border-2 transition-all min-w-[70px] ${
               isActive 
                 ? 'border-primary bg-primary/10' 
                 : 'border-muted hover:border-muted-foreground/50 hover:bg-muted/50'
@@ -942,7 +907,7 @@ export function MockupPreview({
             data-testid={`location-toggle-${location.id}`}
           >
             {/* Design preview or placeholder */}
-            <div className="w-10 h-10 rounded bg-muted/50 flex items-center justify-center overflow-hidden">
+            <div className="w-12 h-12 rounded bg-muted/50 flex items-center justify-center overflow-hidden">
               {assignedDesign?.previewUrl ? (
                 <img 
                   src={assignedDesign.previewUrl} 
@@ -954,69 +919,26 @@ export function MockupPreview({
                   {getFileTypeInfo(assignedDesign.fileName).extension}
                 </div>
               ) : (
-                <Plus className="h-4 w-4 text-muted-foreground/60" />
+                <Plus className="h-5 w-5 text-muted-foreground/60" />
               )}
             </div>
-            <span className="text-[10px] text-center leading-tight">{location.label}</span>
+            <span className="text-xs text-center leading-tight font-medium">{location.label}</span>
             {isActive && (
-              <div className="absolute -top-1 -right-1 w-4 h-4 bg-primary rounded-full flex items-center justify-center">
-                <Check className="h-2.5 w-2.5 text-primary-foreground" />
+              <div className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-primary rounded-full flex items-center justify-center shadow-sm">
+                <Check className="h-3 w-3 text-primary-foreground" />
               </div>
             )}
           </button>
-          
-          {/* Design picker popup */}
-          {showPicker && (
-            <div data-picker className="absolute top-full left-0 mt-1 z-50 bg-background border rounded-lg shadow-lg p-2 min-w-[140px]">
-              <p className="text-[10px] text-muted-foreground mb-2 px-1">Choose a design:</p>
-              <div className="space-y-1">
-                {designs.map(design => (
-                  <button
-                    key={design.id}
-                    onClick={(e) => { e.stopPropagation(); handleSelectDesign(design.id); }}
-                    className={`flex items-center gap-2 w-full p-1.5 rounded hover:bg-muted/50 transition-colors ${
-                      assignedDesignId === design.id ? 'bg-primary/10 border border-primary' : ''
-                    }`}
-                    data-testid={`picker-design-${design.id}`}
-                  >
-                    <div className="w-8 h-8 rounded bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
-                      {design.previewUrl ? (
-                        <img src={design.previewUrl} alt={design.fileName} className="w-full h-full object-contain" />
-                      ) : (
-                        <div className={`${getFileTypeInfo(design.fileName).color} text-white text-[6px] font-bold px-1 rounded`}>
-                          {getFileTypeInfo(design.fileName).extension}
-                        </div>
-                      )}
-                    </div>
-                    <span className="text-xs truncate flex-1 text-left">{design.fileName}</span>
-                  </button>
-                ))}
-                {isActive && (
-                  <button
-                    onClick={(e) => { e.stopPropagation(); handleSelectDesign(null); }}
-                    className="flex items-center gap-2 w-full p-1.5 rounded hover:bg-destructive/10 text-destructive transition-colors"
-                    data-testid="picker-remove"
-                  >
-                    <X className="h-4 w-4" />
-                    <span className="text-xs">Remove</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       );
     };
     
     return (
-      <div className="space-y-3">
-        <Label className="text-sm font-medium">Where do you want your design?</Label>
-        <p className="text-xs text-muted-foreground">
-          {designs.length > 1 
-            ? "Tap a location to choose which design goes there"
-            : "Tap to add your design to a location"
-          }
-        </p>
+      <div className="space-y-4">
+        <div>
+          <Label className="text-sm font-medium">Where do you want your design?</Label>
+          <p className="text-xs text-muted-foreground mt-1">Tap to add or remove</p>
+        </div>
         
         {/* Front locations */}
         <div className="space-y-1">
