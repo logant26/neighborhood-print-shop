@@ -592,12 +592,28 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
           </div>
         )}
 
-        {order.notes && (
-          <div className="space-y-2 md:col-span-2">
-            <h4 className="text-sm font-semibold text-muted-foreground">Notes</h4>
-            <p className="text-sm">{order.notes}</p>
-          </div>
-        )}
+        {order.notes && (() => {
+          // Notes field may contain JSON quote data - extract readable notes if present
+          let displayNotes: string | null = order.notes;
+          try {
+            const parsed = JSON.parse(order.notes);
+            // If it's JSON quote data, show customerNotes or productionNotes
+            if (parsed && typeof parsed === 'object') {
+              const notes: string[] = [];
+              if (parsed.customerNotes) notes.push(`Customer: ${parsed.customerNotes}`);
+              if (parsed.productionNotes) notes.push(`Production: ${parsed.productionNotes}`);
+              displayNotes = notes.length > 0 ? notes.join('\n') : null;
+            }
+          } catch {
+            // Not JSON, show as-is
+          }
+          return displayNotes ? (
+            <div className="space-y-2 md:col-span-2">
+              <h4 className="text-sm font-semibold text-muted-foreground">Notes</h4>
+              <p className="text-sm whitespace-pre-wrap">{displayNotes}</p>
+            </div>
+          ) : null;
+        })()}
       </div>
 
       <Separator />
