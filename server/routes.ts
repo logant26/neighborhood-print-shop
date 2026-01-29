@@ -10,7 +10,7 @@ import { sendAdminOrderNotification, sendOrderConfirmation, sendQuoteConfirmatio
 import multer from "multer";
 import { exec } from "child_process";
 import { promisify } from "util";
-import { randomUUID } from "crypto";
+import { randomUUID, randomBytes } from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
@@ -3198,7 +3198,7 @@ Neighborhood Print Shop Team`,
         return res.status(400).json({ success: false, error: "Order ID is required" });
       }
       
-      const proofToken = crypto.randomBytes(32).toString('hex');
+      const proofToken = randomBytes(32).toString('hex');
       console.log("[Proofs] Generated token, creating proof for order:", orderId);
       
       const proof = await storage.createProof({
