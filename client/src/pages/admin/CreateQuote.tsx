@@ -96,6 +96,7 @@ interface LineItem {
   supplierStyleId: string | null;
   productName: string;
   color: string;
+  imageUrl: string | null;
   availableColors: string[];
   colorData: ColorData[];
   description: string;
@@ -310,6 +311,7 @@ export default function CreateQuote() {
     supplierStyleId: null,
     productName: "",
     color: "",
+    imageUrl: null,
     availableColors: [],
     colorData: [],
     description: "",
@@ -369,6 +371,7 @@ export default function CreateQuote() {
           supplierStyleId: item.supplierStyleId || item.styleNumber || null,
           productName: item.productName || "",
           color: item.color || "",
+          imageUrl: item.imageUrl || item.productImage || null,
           availableColors: item.availableColors || [],
           colorData: item.colorData || [],
           description: item.description || "",
@@ -447,6 +450,7 @@ export default function CreateQuote() {
       supplierStyleId: null,
       productName: "",
       color: "",
+      imageUrl: null,
       availableColors: [],
       colorData: [],
       description: "",
@@ -485,6 +489,7 @@ export default function CreateQuote() {
       supplierStyleId: null,
       productName: "",
       color: "",
+      imageUrl: null,
       availableColors: [],
       colorData: [],
       description: "",
@@ -534,6 +539,7 @@ export default function CreateQuote() {
             productId: product.id,
             supplierStyleId: product.supplierStyleId || null,
             productName: `${product.brandName} ${product.styleName}`,
+            imageUrl: product.imageUrl || null,
             unitPrice: price,
             description: `${product.brandName} ${product.styleName}`,
             availableColors: [], // Will be populated below
@@ -783,6 +789,7 @@ export default function CreateQuote() {
           supplierStyleId: item.supplierStyleId,
           productName: item.productName,
           color: item.color,
+          imageUrl: item.imageUrl,
           description: item.description,
           sizeQuantities: item.sizeQuantities,
           availableColors: item.availableColors,
