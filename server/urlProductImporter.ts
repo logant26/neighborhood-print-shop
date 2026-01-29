@@ -530,16 +530,36 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
     const cdnImagePattern = /cdnp\.sanmar\.com[^"'\s]+(?:1200W|624W)[^"'\s]+\.(jpg|png|webp)/gi;
     const cdnMatches = rawHtml.match(cdnImagePattern);
     if (cdnMatches && cdnMatches.length > 0) {
-      // Prefer front-facing images (ModelFront or FlatFront)
-      const frontImage = cdnMatches.find(img => img.toLowerCase().includes('front'));
-      imageUrl = 'https://' + (frontImage || cdnMatches[0]);
+      // Filter to only images that match the style number if we have one
+      let filteredMatches: string[] = [...cdnMatches];
+      if (styleNumber) {
+        const styleMatches = cdnMatches.filter(img => img.toUpperCase().includes(styleNumber.toUpperCase()));
+        if (styleMatches.length > 0) {
+          filteredMatches = styleMatches;
+          console.log('[SanMar] Filtered CDN images to style number:', styleNumber);
+        }
+      }
+      
+      // Prefer ModelFront images, then FlatFront, then any front
+      const modelFrontImage = filteredMatches.find(img => img.toLowerCase().includes('modelfront'));
+      const flatFrontImage = filteredMatches.find(img => img.toLowerCase().includes('flatfront'));
+      const anyFrontImage = filteredMatches.find(img => img.toLowerCase().includes('front'));
+      
+      imageUrl = 'https://' + (modelFrontImage || flatFrontImage || anyFrontImage || filteredMatches[0]);
       console.log('[SanMar] Found CDN image:', imageUrl);
     }
     
     // Fallback to og:image
     if (!imageUrl) {
-      imageUrl = $('meta[property="og:image"]').attr('content') || '';
-      if (imageUrl) {
+      let ogImage = $('meta[property="og:image"]').attr('content') || '';
+      // Fix malformed SanMar og:image URLs (they sometimes have double slashes)
+      if (ogImage) {
+        // Remove domain prefix if it has the double-slash issue: "https://www.sanmar.com:443//cdnp.sanmar.com/..."
+        const cdnMatch = ogImage.match(/cdnp\.sanmar\.com.+$/);
+        if (cdnMatch) {
+          ogImage = 'https://' + cdnMatch[0];
+        }
+        imageUrl = ogImage;
         console.log('[SanMar] Found og:image:', imageUrl);
       }
     }
@@ -766,35 +786,63 @@ function parseSanMarProduct($: cheerio.CheerioAPI, url: string, isAuthenticated:
     
     const sizes: string[] = [];
     
-    // First try to extract from embedded JavaScript/JSON
-    $('script').each((_: number, el: Element) => {
-      const scriptContent = $(el).html() || '';
-      const sizeArrayMatches = scriptContent.match(/sizeOptions?\s*[=:]\s*(\[[^\]]+\])/gi);
-      if (sizeArrayMatches) {
-        for (const match of sizeArrayMatches) {
-          try {
-            const jsonPart = match.replace(/sizeOptions?\s*[=:]\s*/, '');
-            const sizeData = JSON.parse(jsonPart);
-            if (Array.isArray(sizeData)) {
-              sizeData.forEach((s: any) => {
-                const size = typeof s === 'string' ? s : (s.name || s.sizeName || s.label || s.value);
-                if (size && size.length < 20 && !sizes.includes(size)) {
-                  sizes.push(size);
-                }
-              });
-            }
-          } catch {}
+    // First try to extract sizeLabel from embedded JSON (e.g., "Adult Sizes: XS-4XL")
+    const sizeLabelMatch = rawHtml.match(/"sizeLabel"\s*:\s*"([^"]+)"/i);
+    if (sizeLabelMatch) {
+      const sizeLabel = sizeLabelMatch[1];
+      console.log('[SanMar] Found sizeLabel:', sizeLabel);
+      
+      // Parse size range like "XS-4XL" or "S-3XL"
+      const rangeMatch = sizeLabel.match(/([0-9]*X*[SML])-([0-9]*X*[SML])/i);
+      if (rangeMatch) {
+        const sizeOrder = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'];
+        const startSize = rangeMatch[1].toUpperCase();
+        const endSize = rangeMatch[2].toUpperCase();
+        const startIndex = sizeOrder.indexOf(startSize);
+        const endIndex = sizeOrder.indexOf(endSize);
+        
+        if (startIndex !== -1 && endIndex !== -1 && startIndex <= endIndex) {
+          for (let i = startIndex; i <= endIndex; i++) {
+            sizes.push(sizeOrder[i]);
+          }
+          console.log('[SanMar] Parsed size range:', sizes);
         }
       }
-    });
+    }
+    
+    // Try to extract from embedded JavaScript/JSON if no sizes yet
+    if (sizes.length === 0) {
+      $('script').each((_: number, el: Element) => {
+        const scriptContent = $(el).html() || '';
+        const sizeArrayMatches = scriptContent.match(/sizeOptions?\s*[=:]\s*(\[[^\]]+\])/gi);
+        if (sizeArrayMatches) {
+          for (const match of sizeArrayMatches) {
+            try {
+              const jsonPart = match.replace(/sizeOptions?\s*[=:]\s*/, '');
+              const sizeData = JSON.parse(jsonPart);
+              if (Array.isArray(sizeData)) {
+                sizeData.forEach((s: any) => {
+                  const size = typeof s === 'string' ? s : (s.name || s.sizeName || s.label || s.value);
+                  if (size && size.length < 20 && !sizes.includes(size)) {
+                    sizes.push(size);
+                  }
+                });
+              }
+            } catch {}
+          }
+        }
+      });
+    }
     
     // Then try HTML selectors
-    $('.size-option, .pdp-size-option, [data-testid="size-option"], [data-size], select[name*="size"] option, .size-selector button, button[data-size], a[data-size]').each((_: number, el: Element) => {
-      const size = $(el).attr('data-size') || $(el).attr('value') || $(el).text().trim();
-      if (size && size.length < 20 && !sizes.includes(size) && !size.includes('Select') && size.length > 0) {
-        sizes.push(size);
-      }
-    });
+    if (sizes.length === 0) {
+      $('.size-option, .pdp-size-option, [data-testid="size-option"], [data-size], select[name*="size"] option, .size-selector button, button[data-size], a[data-size]').each((_: number, el: Element) => {
+        const size = $(el).attr('data-size') || $(el).attr('value') || $(el).text().trim();
+        if (size && size.length < 20 && !sizes.includes(size) && !size.includes('Select') && size.length > 0) {
+          sizes.push(size);
+        }
+      });
+    }
     
     // For SanMar apparel, use standard sizes if none extracted
     // Most apparel comes in XS-4XL standard sizes
