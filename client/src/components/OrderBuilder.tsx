@@ -565,14 +565,14 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
     
     // For custom products, use stored availableColors from the product itself
     if (selectedProduct?.isCustomProduct && selectedProduct?.availableColors) {
-      const productColors = selectedProduct.availableColors as Array<{ name: string; hexCode?: string; imageUrl?: string; code?: string }>;
+      const productColors = selectedProduct.availableColors as Array<{ name: string; hexCode?: string; imageUrl?: string; swatchUrl?: string; code?: string }>;
       if (Array.isArray(productColors) && productColors.length > 0) {
         return productColors.map(color => ({
           colorName: color.name,
           colorCode: color.code || null,
           colorHexCode: color.hexCode || null,
-          colorSwatchImage: color.imageUrl || null,
-          imageUrl: color.imageUrl || selectedProduct.imageUrl || null,
+          colorSwatchImage: color.swatchUrl || color.imageUrl || null,
+          imageUrl: color.swatchUrl || color.imageUrl || selectedProduct.imageUrl || null,
           totalInventory: 1000, // Assume available for custom products
           hasAvailableSizes: true,
         }));

@@ -540,7 +540,7 @@ export type PricingConfig = typeof pricingConfig.$inferSelect;
 // Customer-specific pricing (personalized discounts)
 export const customerPricing = pgTable("customer_pricing", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
+  userId: varchar("user_id").notNull(),
   discountPercentage: real("discount_percentage").notNull().default(0), // e.g., 0.10 = 10% discount
   garmentMarkupOverride: real("garment_markup_override"), // Optional override for garment markup
   decorationMarkupOverride: real("decoration_markup_override"), // Optional override for decoration markup
@@ -551,12 +551,7 @@ export const customerPricing = pgTable("customer_pricing", {
   updatedBy: varchar("updated_by"),
 });
 
-export const insertCustomerPricingSchema = createInsertSchema(customerPricing).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-export type InsertCustomerPricing = z.infer<typeof insertCustomerPricingSchema>;
+export type InsertCustomerPricing = typeof customerPricing.$inferInsert;
 export type CustomerPricing = typeof customerPricing.$inferSelect;
 
 // Blog posts for SEO content
