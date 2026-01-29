@@ -1350,6 +1350,21 @@ export async function registerRoutes(
         const { sendCustomEmail } = await import("./emailService");
         await sendCustomEmail(recipientEmail, subject, body);
         await storage.updateEmailLogStatus(log.id, "sent");
+        
+        // Log activity if linked to order
+        if (orderId) {
+          const order = await storage.getWholesaleOrder(orderId);
+          await storage.addOrderActivity({
+            orderId,
+            status: order?.status || 'quote',
+            note: `Email sent: "${subject}"`,
+            activityType: 'email_sent',
+            actorName: user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Admin',
+            actorEmail: user?.email,
+            emailId: log.id,
+            metadata: JSON.stringify({ subject, recipientEmail, recipientName }),
+          });
+        }
       } catch (emailError: any) {
         await storage.updateEmailLogStatus(log.id, "failed", emailError.message);
         throw emailError;

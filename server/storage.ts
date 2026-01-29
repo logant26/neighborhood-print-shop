@@ -83,6 +83,16 @@ export interface IStorage {
   deleteWholesaleOrder(id: string): Promise<boolean>;
   getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]>;
   addOrderStatusHistoryEntry(orderId: string, status: string, note?: string): Promise<void>;
+  addOrderActivity(entry: {
+    orderId: string;
+    status: string;
+    note?: string;
+    activityType: string;
+    actorName?: string;
+    actorEmail?: string;
+    metadata?: string;
+    emailId?: string;
+  }): Promise<OrderStatusHistory>;
   getOrderDesignFiles(orderId: string): Promise<any[]>;
   
   getCustomStores(): Promise<CustomStore[]>;
@@ -305,7 +315,22 @@ export class DatabaseStorage implements IStorage {
       orderId,
       status,
       note: note || `Status changed to ${status.replace(/_/g, ' ')}`,
+      activityType: 'status_change',
     });
+  }
+
+  async addOrderActivity(entry: {
+    orderId: string;
+    status: string;
+    note?: string;
+    activityType: string;
+    actorName?: string;
+    actorEmail?: string;
+    metadata?: string;
+    emailId?: string;
+  }): Promise<OrderStatusHistory> {
+    const [created] = await db.insert(orderStatusHistory).values(entry).returning();
+    return created;
   }
 
   async getCustomStores(): Promise<CustomStore[]> {

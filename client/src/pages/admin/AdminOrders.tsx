@@ -167,7 +167,12 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
     queryKey: ["/api/admin/orders", order.id, "files"],
   });
   
+  const { data: historyData } = useQuery<{ success: boolean; history: any[] }>({
+    queryKey: ["/api/wholesale/orders", order.id, "history"],
+  });
+  
   const artworkFiles = filesData?.files || [];
+  const activityHistory = historyData?.history || [];
   
   // Fetch email preview from server when notification is pending
   const fetchPreview = async (template: string, message?: string) => {
@@ -511,6 +516,72 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Separator />
+
+      <div className="space-y-3">
+        <h4 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
+          <Clock className="h-4 w-4" />
+          Activity History
+        </h4>
+        
+        {activityHistory.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No activity recorded yet</p>
+        ) : (
+          <div className="space-y-3 max-h-64 overflow-y-auto">
+            {activityHistory.map((activity: any, index: number) => {
+              const activityType = activity.activityType || 'status_change';
+              const isEmail = activityType === 'email_sent' || activityType === 'email_received';
+              const isPayment = activityType === 'payment_received' || activityType === 'payment_requested';
+              const isProof = activityType === 'proof_sent' || activityType === 'proof_approved' || activityType === 'proof_rejected';
+              
+              let iconColor = "text-blue-500";
+              let IconComponent = Clock;
+              
+              if (isEmail) {
+                iconColor = "text-green-500";
+                IconComponent = Mail;
+              } else if (isPayment) {
+                iconColor = activityType === 'payment_received' ? "text-green-600" : "text-amber-500";
+                IconComponent = CreditCard;
+              } else if (isProof) {
+                iconColor = activityType === 'proof_approved' ? "text-green-600" : activityType === 'proof_rejected' ? "text-red-500" : "text-indigo-500";
+                IconComponent = FileCheck;
+              } else if (activityType === 'artwork_uploaded' || activityType === 'artwork_requested') {
+                iconColor = "text-purple-500";
+                IconComponent = ImageIcon;
+              }
+              
+              return (
+                <div key={activity.id || index} className="flex gap-3 text-sm" data-testid={`activity-${activity.id}`}>
+                  <div className={`mt-0.5 ${iconColor}`}>
+                    <IconComponent className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate">
+                          {activity.note || `Status: ${activity.status?.replace(/_/g, ' ')}`}
+                        </p>
+                        {activity.actorName && (
+                          <p className="text-xs text-muted-foreground">
+                            by {activity.actorName}
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-xs text-muted-foreground whitespace-nowrap">
+                        {activity.createdAt 
+                          ? formatDate(activity.createdAt)
+                          : 'N/A'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

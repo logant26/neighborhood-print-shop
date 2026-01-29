@@ -121,11 +121,33 @@ export const insertOrderDesignFileSchema = createInsertSchema(orderDesignFiles).
 export type InsertOrderDesignFile = z.infer<typeof insertOrderDesignFileSchema>;
 export type OrderDesignFile = typeof orderDesignFiles.$inferSelect;
 
+export const activityTypeEnum = [
+  "status_change",
+  "email_sent",
+  "email_received",
+  "artwork_requested",
+  "artwork_uploaded",
+  "proof_sent",
+  "proof_approved",
+  "proof_rejected",
+  "payment_received",
+  "payment_requested",
+  "note_added",
+  "order_created",
+  "order_updated",
+] as const;
+export type ActivityType = typeof activityTypeEnum[number];
+
 export const orderStatusHistory = pgTable("order_status_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   orderId: varchar("order_id").notNull(),
   status: text("status").notNull(),
   note: text("note"),
+  activityType: text("activity_type").default("status_change"),
+  actorName: text("actor_name"),
+  actorEmail: text("actor_email"),
+  metadata: text("metadata"),
+  emailId: varchar("email_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
