@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle, Pencil } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { WholesaleOrder } from "@shared/schema";
@@ -117,6 +120,227 @@ interface ProofItem {
   notes: string | null;
 }
 
+interface QuoteItem {
+  id: string;
+  productName: string;
+  color: string;
+  sizeQuantities: Record<string, number>;
+  unitPrice: number;
+  imprints: Array<{
+    id: string;
+    location: string;
+    colors: number;
+  }>;
+}
+
+function EditQuoteDialog({ order }: { order: WholesaleOrder }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [contactName, setContactName] = useState(order.contactName);
+  const [contactEmail, setContactEmail] = useState(order.contactEmail);
+  const [contactPhone, setContactPhone] = useState(order.contactPhone || "");
+  const [organization, setOrganization] = useState(order.organizationName || "");
+  const [garmentStyle, setGarmentStyle] = useState(order.garmentStyle);
+  const [garmentColor, setGarmentColor] = useState(order.garmentColor);
+  const [quantity, setQuantity] = useState(order.quantity);
+  const [totalPrice, setTotalPrice] = useState(order.totalPrice);
+  const [customerNotes, setCustomerNotes] = useState("");
+  const [productionNotes, setProductionNotes] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setContactName(order.contactName);
+      setContactEmail(order.contactEmail);
+      setContactPhone(order.contactPhone || "");
+      setOrganization(order.organizationName || "");
+      setGarmentStyle(order.garmentStyle);
+      setGarmentColor(order.garmentColor);
+      setQuantity(order.quantity);
+      setTotalPrice(order.totalPrice);
+      
+      try {
+        const quoteData = order.notes ? JSON.parse(order.notes) : {};
+        setCustomerNotes(quoteData.customerNotes || "");
+        setProductionNotes(quoteData.productionNotes || "");
+      } catch {
+        setCustomerNotes("");
+        setProductionNotes("");
+      }
+    }
+  }, [open, order]);
+
+  const updateQuote = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("PATCH", `/api/admin/quotes/${order.id}`, {
+        contactName,
+        contactEmail,
+        contactPhone: contactPhone || null,
+        organization: organization || null,
+        totalQuantity: quantity,
+        totalPrice: parseFloat(totalPrice),
+        customerNotes,
+        productionNotes,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+      toast({ title: "Quote Updated", description: "The quote has been updated successfully." });
+      setOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update quote.", variant: "destructive" });
+    },
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-2" data-testid="button-edit-quote">
+          <Pencil className="h-4 w-4" />
+          Edit Quote
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Edit Quote: {order.orderNumber}</DialogTitle>
+        </DialogHeader>
+        
+        <div className="grid gap-4 py-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="contactName">Contact Name</Label>
+              <Input
+                id="contactName"
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                data-testid="input-contact-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="contactEmail">Email</Label>
+              <Input
+                id="contactEmail"
+                type="email"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                data-testid="input-contact-email"
+              />
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="contactPhone">Phone</Label>
+              <Input
+                id="contactPhone"
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                data-testid="input-contact-phone"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="organization">Organization</Label>
+              <Input
+                id="organization"
+                value={organization}
+                onChange={(e) => setOrganization(e.target.value)}
+                data-testid="input-organization"
+              />
+            </div>
+          </div>
+          
+          <Separator />
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="garmentStyle">Product/Garment</Label>
+              <Input
+                id="garmentStyle"
+                value={garmentStyle}
+                onChange={(e) => setGarmentStyle(e.target.value)}
+                data-testid="input-garment-style"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="garmentColor">Color</Label>
+              <Input
+                id="garmentColor"
+                value={garmentColor}
+                onChange={(e) => setGarmentColor(e.target.value)}
+                data-testid="input-garment-color"
+              />
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="quantity">Quantity</Label>
+              <Input
+                id="quantity"
+                type="number"
+                value={quantity}
+                onChange={(e) => setQuantity(parseInt(e.target.value) || 0)}
+                data-testid="input-quantity"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="totalPrice">Total Price ($)</Label>
+              <Input
+                id="totalPrice"
+                type="number"
+                step="0.01"
+                value={totalPrice}
+                onChange={(e) => setTotalPrice(e.target.value)}
+                data-testid="input-total-price"
+              />
+            </div>
+          </div>
+          
+          <Separator />
+          
+          <div className="space-y-2">
+            <Label htmlFor="customerNotes">Customer Notes</Label>
+            <Textarea
+              id="customerNotes"
+              value={customerNotes}
+              onChange={(e) => setCustomerNotes(e.target.value)}
+              placeholder="Notes visible to customer..."
+              rows={2}
+              data-testid="textarea-customer-notes"
+            />
+          </div>
+          
+          <div className="space-y-2">
+            <Label htmlFor="productionNotes">Production Notes</Label>
+            <Textarea
+              id="productionNotes"
+              value={productionNotes}
+              onChange={(e) => setProductionNotes(e.target.value)}
+              placeholder="Internal production notes..."
+              rows={2}
+              data-testid="textarea-production-notes"
+            />
+          </div>
+        </div>
+        
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel-edit">
+            Cancel
+          </Button>
+          <Button 
+            onClick={() => updateQuote.mutate()} 
+            disabled={updateQuote.isPending}
+            data-testid="button-save-quote"
+          >
+            {updateQuote.isPending ? "Saving..." : "Save Changes"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ProofManagementSection({ order }: { order: WholesaleOrder }) {
   const { toast } = useToast();
   const [isCreating, setIsCreating] = useState(false);
@@ -124,6 +348,23 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
   const [proofInstructions, setProofInstructions] = useState("");
   const [uploadingFiles, setUploadingFiles] = useState<File[]>([]);
   const [uploadedItems, setUploadedItems] = useState<{ name: string; imageUrl: string; objectPath?: string; notes: string }[]>([]);
+  
+  // Parse quote data to get product images
+  const quoteData = (() => {
+    try {
+      return order.notes ? JSON.parse(order.notes) : null;
+    } catch {
+      return null;
+    }
+  })();
+  
+  // Extract product images from quote items
+  const productImages = (quoteData?.items || []).filter((item: any) => item.imageUrl || item.productImage).map((item: any) => ({
+    name: item.productName || item.name || "Product",
+    color: item.color || "",
+    imageUrl: item.imageUrl || item.productImage || "",
+    supplierStyleId: item.supplierStyleId || item.styleNumber || "",
+  }));
   
   const { data: proofsData, isLoading: proofsLoading } = useQuery<{ success: boolean; proofs: Proof[] }>({
     queryKey: ["/api/proofs/order", order.id],
@@ -334,6 +575,35 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
               />
             </div>
             
+            {productImages.length > 0 && (
+              <div>
+                <label className="text-sm font-medium mb-2 block">Product Images from Quote</label>
+                <div className="flex flex-wrap gap-3 mb-3 p-3 bg-muted/30 rounded-md">
+                  {productImages.map((product: any, index: number) => (
+                    <div key={index} className="text-center border rounded-md p-2 bg-background">
+                      <img 
+                        src={product.imageUrl} 
+                        alt={product.name}
+                        className="h-20 w-20 object-contain rounded mx-auto"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                      <p className="text-xs mt-1 truncate max-w-[80px]" title={product.name}>
+                        {product.name}
+                      </p>
+                      {product.color && (
+                        <p className="text-xs text-muted-foreground truncate max-w-[80px]">{product.color}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground mb-3">
+                  These are the products from the quote. Upload mockups with your artwork placed on these products.
+                </p>
+              </div>
+            )}
+            
             <div>
               <label className="text-sm font-medium mb-2 block">Mockup Images</label>
               
@@ -542,6 +812,12 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
       <StatusTimeline currentStatus={order.status} />
       
       <Separator />
+      
+      {order.status === 'quote' && (
+        <div className="flex justify-end">
+          <EditQuoteDialog order={order} />
+        </div>
+      )}
       
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2">
