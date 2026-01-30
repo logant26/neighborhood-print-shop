@@ -329,12 +329,169 @@ export async function importProductFromUrl(url: string): Promise<ExtractedProduc
       return parseASColourProduct($, cleanedUrl);
     } else if (hostname.includes('alphabroder.com')) {
       return parseAlphaBroderProduct($, cleanedUrl);
+    } else if (hostname.includes('ssactivewear.com')) {
+      // Use S&S API directly for best color images
+      return parseSSActivewearProduct(url);
     } else {
       return parseGenericProduct($, cleanedUrl);
     }
   } catch (error: any) {
     console.error('URL import error:', error);
     return { success: false, error: error.message || 'Failed to import product' };
+  }
+}
+
+// S&S Activewear: Use API directly to get product data with color images
+async function parseSSActivewearProduct(url: string): Promise<ExtractedProduct> {
+  try {
+    // Extract style number from URL
+    // URL formats: /products/5000, /product/5000, /p/5000, /items/5000, or just /5000
+    const styleMatch = url.match(/\/(?:products?|p|items?)?\/(\d+)/i) || url.match(/(\d{3,})(?:\?|$|\/)/);
+    const styleNumber = styleMatch?.[1];
+    
+    if (!styleNumber) {
+      console.log('[S&S] Could not extract style number from URL:', url);
+      return { success: false, error: 'Could not extract style number from S&S Activewear URL' };
+    }
+    
+    console.log('[S&S] Extracted style number:', styleNumber);
+    
+    // Look up the style ID in our database by style number
+    const { storage } = await import('./storage');
+    const dbProduct = await storage.getSupplierProductByStyleNumber(styleNumber);
+    
+    let styleId: string | null = dbProduct?.supplierStyleId || null;
+    
+    // If not found in database, search S&S API for the style
+    if (!styleId) {
+      console.log('[S&S] Style not in database, searching S&S API...');
+      const accountNumber = process.env.SS_ACTIVEWEAR_ACCOUNT_NUMBER;
+      const apiKey = process.env.SS_ACTIVEWEAR_API_KEY;
+      
+      if (!accountNumber || !apiKey) {
+        return { success: false, error: 'S&S Activewear API credentials not configured' };
+      }
+      
+      const auth = Buffer.from(`${accountNumber}:${apiKey}`).toString('base64');
+      
+      // Search for the style by style number
+      const searchResponse = await fetch(`https://api.ssactivewear.com/v2/styles/?styleNumber=${styleNumber}`, {
+        headers: {
+          'Authorization': `Basic ${auth}`,
+          'Accept': 'application/json',
+        },
+      });
+      
+      if (searchResponse.ok) {
+        const searchData = await searchResponse.json();
+        if (Array.isArray(searchData) && searchData.length > 0) {
+          styleId = String(searchData[0].styleID);
+          console.log('[S&S] Found style ID from search:', styleId);
+        }
+      }
+    }
+    
+    if (!styleId) {
+      console.log('[S&S] Could not find style ID for:', styleNumber);
+      return { success: false, error: `Could not find S&S product with style number: ${styleNumber}` };
+    }
+    
+    // Now fetch all products for this style to get colors with images
+    const accountNumber = process.env.SS_ACTIVEWEAR_ACCOUNT_NUMBER;
+    const apiKey = process.env.SS_ACTIVEWEAR_API_KEY;
+    const auth = Buffer.from(`${accountNumber}:${apiKey}`).toString('base64');
+    const SS_IMAGE_BASE_URL = "https://cdnm.ssactivewear.com";
+    
+    const response = await fetch(`https://api.ssactivewear.com/v2/products/?styleID=${styleId}`, {
+      headers: {
+        'Authorization': `Basic ${auth}`,
+        'Accept': 'application/json',
+      },
+    });
+    
+    if (!response.ok) {
+      return { success: false, error: `S&S API error: ${response.status}` };
+    }
+    
+    const products = await response.json();
+    console.log(`[S&S] API returned ${Array.isArray(products) ? products.length : 0} products for styleID ${styleId}`);
+    
+    if (!Array.isArray(products) || products.length === 0) {
+      return { success: false, error: 'No products found for this style' };
+    }
+    
+    // Get unique colors with their images
+    const colorMap = new Map<string, ExtractedColor>();
+    const sizes = new Set<string>();
+    let brandName = '';
+    let styleName = '';
+    let description = '';
+    let basePrice = '';
+    let imageUrl = '';
+    let minPrice = Infinity;
+    
+    for (const product of products) {
+      // Get product info from first product
+      if (!brandName) {
+        brandName = product.brandName || '';
+        styleName = product.styleName || '';
+        description = product.title || `${brandName} ${styleName} - Premium quality apparel available in multiple colors and sizes.`;
+      }
+      
+      // Track minimum price
+      const price = product.customerPrice || product.salePrice || product.piecePrice || 0;
+      if (price > 0 && price < minPrice) {
+        minPrice = price;
+        basePrice = price.toFixed(2);
+      }
+      
+      // Add size
+      if (product.sizeName) {
+        sizes.add(product.sizeName);
+      }
+      
+      // Add color with its front image (only if we haven't seen this color)
+      if (product.colorName && !colorMap.has(product.colorName)) {
+        const frontImage = product.colorFrontImage 
+          ? `${SS_IMAGE_BASE_URL}${product.colorFrontImage}` 
+          : '';
+        
+        // Use the first product's image as the main product image
+        if (!imageUrl && frontImage) {
+          imageUrl = frontImage;
+        }
+        
+        colorMap.set(product.colorName, {
+          name: product.colorName,
+          hexCode: product.color1 || undefined,
+          imageUrl: frontImage || undefined,
+          swatchUrl: frontImage || undefined,
+        });
+      }
+    }
+    
+    const colors = Array.from(colorMap.values());
+    console.log(`[S&S] Extracted ${colors.length} colors with images`);
+    
+    return {
+      success: true,
+      data: {
+        brandName,
+        styleName,
+        styleNumber: styleNumber,
+        description,
+        basePrice,
+        imageUrl,
+        thumbnailUrl: imageUrl,
+        colors,
+        sizes: Array.from(sizes),
+        sourceUrl: url,
+        sourceSite: 'S&S Activewear',
+      },
+    };
+  } catch (error: any) {
+    console.error('[S&S] Import error:', error);
+    return { success: false, error: error.message || 'Failed to import from S&S Activewear' };
   }
 }
 

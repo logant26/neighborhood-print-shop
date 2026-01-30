@@ -438,6 +438,24 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
   const ssProducts = ssProductImages?.products || [];
   // allVariants contains ALL color+size combinations for proper size availability
   const ssAllVariants = ssProductImages?.allVariants || [];
+  
+  // Direct S&S image lookup by color name (bypasses all intermediate processing)
+  // This ensures we always have images when S&S API returns them
+  const ssImageByColor = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const variant of ssAllVariants) {
+      if (variant.colorFrontImage && !map.has(variant.colorName)) {
+        map.set(variant.colorName, variant.colorFrontImage);
+      }
+    }
+    // Also check products array as backup
+    for (const prod of ssProducts) {
+      if (prod.colorFrontImage && !map.has(prod.colorName)) {
+        map.set(prod.colorName, prod.colorFrontImage);
+      }
+    }
+    return map;
+  }, [ssAllVariants, ssProducts]);
 
   // Category popularity ranking (most popular first)
   // Row 1: T-Shirts, Hoodies, Long Sleeves, Sweatshirts, Youth, Activewear
@@ -1354,6 +1372,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   <div className="flex flex-wrap gap-2">
                     {colorOptions.map((color) => {
                       const isOutOfStock = !color.hasAvailableSizes;
+                      // Direct lookup from S&S API data - bypasses all intermediate processing
+                      const directSwatchImage = ssImageByColor.get(color.colorName) || color.colorSwatchImage;
                       return (
                         <button
                           key={color.colorName}
@@ -1375,9 +1395,9 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                           }}
                           data-testid={`color-swatch-${color.colorName.replace(/\s+/g, '-').toLowerCase()}`}
                         >
-                          {color.colorSwatchImage ? (
+                          {directSwatchImage ? (
                             <img 
-                              src={color.colorSwatchImage} 
+                              src={directSwatchImage} 
                               alt={color.colorName}
                               className="w-full h-full object-cover"
                             />
