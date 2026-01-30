@@ -147,8 +147,9 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           try {
             const res = await fetch(`/api/ss-activewear/products/${styleId}`);
             const data = await res.json();
-            if (data.success && data.products?.[0]?.frontImage) {
-              return { ...enrichedProduct, imageUrl: data.products[0].frontImage };
+            // API returns colorFrontImage, not frontImage
+            if (data.success && data.products?.[0]?.colorFrontImage) {
+              return { ...enrichedProduct, imageUrl: data.products[0].colorFrontImage };
             }
           } catch {}
           return enrichedProduct;
@@ -198,13 +199,15 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const colorVariants: ColorVariant[] = productDetail?.products?.reduce((acc: ColorVariant[], v: any) => {
     const existing = acc.find(c => c.colorName === v.colorName);
     if (!existing && v.colorName) {
+      // API returns colorFrontImage/colorBackImage/colorSideImage, not frontImage/backImage/sideImage
       acc.push({
         colorName: v.colorName,
-        colorHex: v.color1 || '#ccc',
-        imageUrl: v.frontImage || selectedProduct?.imageUrl || '',
-        frontImage: v.frontImage || undefined,
-        backImage: v.backImage || undefined,
-        sideImage: v.sideImage || undefined,
+        colorHex: v.colorHex || v.color1 || '#ccc',
+        imageUrl: v.colorFrontImage || selectedProduct?.imageUrl || '',
+        frontImage: v.colorFrontImage || undefined,
+        backImage: v.colorBackImage || undefined,
+        sideImage: v.colorSideImage || undefined,
+        directSideImage: v.colorDirectSideImage || undefined,
       });
     }
     return acc;
@@ -229,7 +232,8 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   }, [selectedProduct?.color, colorVariants, selectedColor]);
   
   // Get product image - use fetched image if original is missing
-  const fetchedProductImage = productDetail?.products?.[0]?.frontImage;
+  // API returns colorFrontImage, not frontImage
+  const fetchedProductImage = productDetail?.products?.[0]?.colorFrontImage;
   const productImage = selectedColor 
     ? colorVariants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl || fetchedProductImage
     : selectedProduct?.imageUrl || fetchedProductImage;
