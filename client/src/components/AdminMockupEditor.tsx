@@ -113,24 +113,25 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     const fetchMissingImages = async () => {
       const enriched = await Promise.all(
         productsFromOrder.map(async (product) => {
-          // Try to extract styleId from product name if not set
-          let styleId = product.supplierStyleId || product.styleNumber;
+          // Extract style number from product name (e.g., "Next Level 3600" -> "3600")
           const extractedStyleNumber = product.name ? extractStyleNumber(product.name) : null;
+          const searchNumber = product.styleNumber || extractedStyleNumber;
           
-          // If we only have a style number from the name (like "1717"), 
-          // look it up in our catalog to get the correct S&S API styleId
-          if (!styleId && extractedStyleNumber) {
+          // Always look up in catalog to get the correct S&S API supplierStyleId
+          // The styleNumber (like "3600") is different from supplierStyleId (like "1822")
+          let styleId = product.supplierStyleId;
+          
+          if (!styleId && searchNumber) {
             try {
               // Search catalog for the product to get correct supplierStyleId
-              const catalogRes = await fetch(`/api/catalog/products?search=${encodeURIComponent(extractedStyleNumber)}&limit=1`);
+              const catalogRes = await fetch(`/api/catalog/products?search=${encodeURIComponent(searchNumber)}&limit=1`);
               const catalogData = await catalogRes.json();
               if (catalogData.success && catalogData.products?.[0]?.supplierStyleId) {
                 styleId = catalogData.products[0].supplierStyleId;
-              } else {
-                styleId = extractedStyleNumber;
+                console.log(`[MockupEditor] Found supplierStyleId ${styleId} for style number ${searchNumber}`);
               }
-            } catch {
-              styleId = extractedStyleNumber;
+            } catch (e) {
+              console.error('[MockupEditor] Catalog lookup failed:', e);
             }
           }
           
