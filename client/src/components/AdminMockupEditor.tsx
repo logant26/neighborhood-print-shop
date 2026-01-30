@@ -111,10 +111,10 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           const styleId = product.supplierStyleId || product.styleNumber;
           if (!styleId) return product;
           try {
-            const res = await fetch(`/api/supplier/products/${styleId}`);
+            const res = await fetch(`/api/ss-activewear/products/${styleId}`);
             const data = await res.json();
-            if (data.success && (data.product?.imageUrl || data.variants?.[0]?.imageUrl)) {
-              return { ...product, imageUrl: data.product?.imageUrl || data.variants?.[0]?.imageUrl };
+            if (data.success && data.products?.[0]?.frontImage) {
+              return { ...product, imageUrl: data.products[0].frontImage };
             }
           } catch {}
           return product;
@@ -151,31 +151,51 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   
   const styleIdForQuery = selectedProduct?.supplierStyleId || selectedProduct?.styleNumber || "";
   
-  const { data: productDetail } = useQuery<{ success: boolean; product: SupplierProduct | null; variants: SupplierVariant[] }>({
-    queryKey: ['/api/supplier/products', styleIdForQuery],
+  const { data: productDetail } = useQuery<{ success: boolean; products: any[] }>({
+    queryKey: ['/api/ss-activewear/products', styleIdForQuery],
     queryFn: async () => {
-      if (!styleIdForQuery) return { success: false, product: null, variants: [] };
-      const res = await fetch(`/api/supplier/products/${styleIdForQuery}`);
+      if (!styleIdForQuery) return { success: false, products: [] };
+      const res = await fetch(`/api/ss-activewear/products/${styleIdForQuery}`);
       return res.json();
     },
     enabled: !!styleIdForQuery,
   });
   
-  const colorVariants: ColorVariant[] = productDetail?.variants?.reduce((acc: ColorVariant[], v) => {
+  const colorVariants: ColorVariant[] = productDetail?.products?.reduce((acc: ColorVariant[], v: any) => {
     const existing = acc.find(c => c.colorName === v.colorName);
     if (!existing && v.colorName) {
       acc.push({
         colorName: v.colorName,
-        colorHex: v.colorCode || '#ccc',
-        imageUrl: v.imageUrl || selectedProduct?.imageUrl || '',
-        frontImage: v.imageUrl || undefined,
+        colorHex: v.color1 || '#ccc',
+        imageUrl: v.frontImage || selectedProduct?.imageUrl || '',
+        frontImage: v.frontImage || undefined,
+        backImage: v.backImage || undefined,
+        sideImage: v.sideImage || undefined,
       });
     }
     return acc;
   }, []) || [];
   
+  // Auto-select color matching the product's color when variants load
+  useEffect(() => {
+    if (!selectedColor && selectedProduct?.color && colorVariants.length > 0) {
+      const productColor = selectedProduct.color.toLowerCase();
+      const matchingVariant = colorVariants.find(v => 
+        v.colorName?.toLowerCase() === productColor ||
+        v.colorName?.toLowerCase().includes(productColor) ||
+        productColor.includes(v.colorName?.toLowerCase())
+      );
+      if (matchingVariant?.colorName) {
+        setSelectedColor(matchingVariant.colorName);
+      } else if (colorVariants[0]?.colorName) {
+        // Default to first color if no match found
+        setSelectedColor(colorVariants[0].colorName);
+      }
+    }
+  }, [selectedProduct?.color, colorVariants, selectedColor]);
+  
   // Get product image - use fetched image if original is missing
-  const fetchedProductImage = productDetail?.product?.imageUrl || productDetail?.variants?.[0]?.imageUrl;
+  const fetchedProductImage = productDetail?.products?.[0]?.frontImage;
   const productImage = selectedColor 
     ? colorVariants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl || fetchedProductImage
     : selectedProduct?.imageUrl || fetchedProductImage;
