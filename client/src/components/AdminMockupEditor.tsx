@@ -117,20 +117,22 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           const extractedStyleNumber = product.name ? extractStyleNumber(product.name) : null;
           const searchNumber = product.styleNumber || extractedStyleNumber;
           
-          // Always look up in catalog to get the correct S&S API supplierStyleId
-          // The styleNumber (like "3600") is different from supplierStyleId (like "1822")
-          let styleId = product.supplierStyleId;
+          // ALWAYS look up in catalog - the supplierStyleId from order might be wrong
+          // (e.g., "1717" is often set as supplierStyleId but it's actually the styleName,
+          // the real supplierStyleId is "1822")
+          let styleId: string | undefined;
+          const lookupNumber = searchNumber || product.supplierStyleId;
           
-          if (!styleId && searchNumber) {
+          if (lookupNumber) {
             try {
               // Look up product by style number to get correct supplierStyleId
-              const catalogRes = await fetch(`/api/catalog/products/by-style/${encodeURIComponent(searchNumber)}`);
+              const catalogRes = await fetch(`/api/catalog/products/by-style/${encodeURIComponent(lookupNumber)}`);
               const catalogData = await catalogRes.json();
               if (catalogData.success && catalogData.products?.[0]?.supplierStyleId) {
                 styleId = catalogData.products[0].supplierStyleId;
-                console.log(`[MockupEditor] Found supplierStyleId ${styleId} for style number ${searchNumber}`);
+                console.log(`[MockupEditor] Found supplierStyleId ${styleId} for style number ${lookupNumber}`);
               } else {
-                console.log(`[MockupEditor] No product found for style number ${searchNumber}`);
+                console.log(`[MockupEditor] No product found for style number ${lookupNumber}`);
               }
             } catch (e) {
               console.error('[MockupEditor] Catalog lookup failed:', e);
