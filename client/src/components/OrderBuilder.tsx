@@ -1968,15 +1968,6 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                   <span className="font-medium">{getMaxColorCount() === 99 ? 'Full Color' : getMaxColorCount()}</span>
                 </div>
               )}
-              {designs.length > 0 && (
-                <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Locations</span>
-                  </div>
-                  <span className="font-medium">{designs.length}</span>
-                </div>
-              )}
               {rushOrder && (
                 <div className="flex items-center justify-between p-3 bg-amber-500/10 rounded-lg">
                   <div className="flex items-center gap-2">
