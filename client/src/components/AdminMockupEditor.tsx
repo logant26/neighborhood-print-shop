@@ -123,12 +123,14 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           
           if (!styleId && searchNumber) {
             try {
-              // Search catalog for the product to get correct supplierStyleId
-              const catalogRes = await fetch(`/api/catalog/products?search=${encodeURIComponent(searchNumber)}&limit=1`);
+              // Look up product by style number to get correct supplierStyleId
+              const catalogRes = await fetch(`/api/catalog/products/by-style/${encodeURIComponent(searchNumber)}`);
               const catalogData = await catalogRes.json();
               if (catalogData.success && catalogData.products?.[0]?.supplierStyleId) {
                 styleId = catalogData.products[0].supplierStyleId;
                 console.log(`[MockupEditor] Found supplierStyleId ${styleId} for style number ${searchNumber}`);
+              } else {
+                console.log(`[MockupEditor] No product found for style number ${searchNumber}`);
               }
             } catch (e) {
               console.error('[MockupEditor] Catalog lookup failed:', e);

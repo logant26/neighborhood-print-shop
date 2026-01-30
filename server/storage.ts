@@ -694,8 +694,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getSupplierProductByStyleNumber(styleNumber: string): Promise<SupplierProduct | undefined> {
-    const [product] = await db.select().from(supplierProducts)
+    // Search by styleNumber first, then by styleName (which contains display style like "3600")
+    let [product] = await db.select().from(supplierProducts)
       .where(eq(supplierProducts.styleNumber, styleNumber));
+    if (!product) {
+      // Fall back to searching by styleName (the display style number)
+      [product] = await db.select().from(supplierProducts)
+        .where(eq(supplierProducts.styleName, styleNumber));
+    }
     return product;
   }
 

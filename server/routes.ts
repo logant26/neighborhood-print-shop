@@ -2217,6 +2217,24 @@ Neighborhood Print Shop Team`,
     }
   });
 
+  // Search for product by style number - used by mockup builder to get supplierStyleId
+  app.get("/api/catalog/products/by-style/:styleNumber", async (req, res) => {
+    try {
+      const { styleNumber } = req.params;
+      const product = await storage.getSupplierProductByStyleNumber(styleNumber);
+      if (product) {
+        console.log(`[Catalog] Found product for style ${styleNumber}: supplierStyleId=${product.supplierStyleId}`);
+        res.json({ success: true, products: [product] });
+      } else {
+        console.log(`[Catalog] No product found for style ${styleNumber}`);
+        res.json({ success: true, products: [] });
+      }
+    } catch (error) {
+      console.error('Failed to fetch product by style number:', error);
+      res.status(500).json({ success: false, error: "Failed to fetch product" });
+    }
+  });
+
   // Get products by category for wholesale (public, approved only)
   // Only shows admin-curated products with proper category assignment
   app.get("/api/catalog/products", async (req, res) => {
