@@ -131,14 +131,31 @@ app.use((req, res, next) => {
   next();
 });
 
-(async () => {
-  const port = parseInt(process.env.PORT || "5000", 10);
+const port = parseInt(process.env.PORT || "5000", 10);
 
-  // Health check endpoint - responds immediately for deployment verification
-  app.get('/health', (_req, res) => {
-    res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
-  });
+// Health check endpoint - responds immediately for deployment verification
+app.get('/health', (_req, res) => {
+  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+});
 
+// Start listening IMMEDIATELY so health checks pass during deployment
+httpServer.listen(
+  {
+    port,
+    host: "0.0.0.0",
+    reusePort: true,
+  },
+  () => {
+    log(`serving on port ${port}`);
+    
+    // Initialize everything else AFTER server is listening
+    initializeApp().catch(err => {
+      console.error('App initialization error:', err);
+    });
+  },
+);
+
+async function initializeApp() {
   try {
     // Setup auth first (required for routes)
     await setupAuth(app);
@@ -164,47 +181,31 @@ app.use((req, res, next) => {
     });
   } catch (error) {
     console.error('Failed to initialize routes:', error);
-    // Don't exit - let health check work for debugging
   }
-
-  // Start listening FIRST so health checks pass
-  httpServer.listen(
-    {
-      port,
-      host: "0.0.0.0",
-      reusePort: true,
-    },
-    () => {
-      log(`serving on port ${port}`);
-      
-      // Auto-seed products AFTER server is listening (non-blocking for health checks)
-      console.log('[Startup] Initializing product catalog and blog...');
-      Promise.all([
-        autoSeedCuratedProducts(),
-        autoSeedRetailProducts(),
-        autoSeedBlogPosts()
-      ])
-        .then(() => {
-          console.log('[Startup] Product catalog and blog ready.');
-          // Sync brand names from fixture to apply any corrections
-          return syncProductBrandNames();
-        })
-        .then(() => {
-          // Sync product descriptions from S&S API for products missing descriptions
-          return syncProductDescriptions();
-        })
-        .then(() => {
-          // Start hourly SanMar inventory sync for imported products
-          if (process.env.SANMAR_USERNAME && process.env.SANMAR_PASSWORD) {
-            startHourlySanMarSync();
-          }
-        })
-        .catch(err => console.error('[Startup] Failed to seed:', err));
-      
-      // Initialize Stripe asynchronously after server is running
-      initStripe().catch(err => {
-        console.error('Stripe initialization failed (non-blocking):', err);
-      });
-    },
-  );
-})();
+  
+  // Auto-seed products (non-blocking)
+  console.log('[Startup] Initializing product catalog and blog...');
+  Promise.all([
+    autoSeedCuratedProducts(),
+    autoSeedRetailProducts(),
+    autoSeedBlogPosts()
+  ])
+    .then(() => {
+      console.log('[Startup] Product catalog and blog ready.');
+      return syncProductBrandNames();
+    })
+    .then(() => {
+      return syncProductDescriptions();
+    })
+    .then(() => {
+      if (process.env.SANMAR_USERNAME && process.env.SANMAR_PASSWORD) {
+        startHourlySanMarSync();
+      }
+    })
+    .catch(err => console.error('[Startup] Failed to seed:', err));
+  
+  // Initialize Stripe asynchronously
+  initStripe().catch(err => {
+    console.error('Stripe initialization failed (non-blocking):', err);
+  });
+}
