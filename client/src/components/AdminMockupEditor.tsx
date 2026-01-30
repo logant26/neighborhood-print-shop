@@ -115,8 +115,23 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
         productsFromOrder.map(async (product) => {
           // Try to extract styleId from product name if not set
           let styleId = product.supplierStyleId || product.styleNumber;
-          if (!styleId && product.name) {
-            styleId = extractStyleNumber(product.name) || '';
+          const extractedStyleNumber = product.name ? extractStyleNumber(product.name) : null;
+          
+          // If we only have a style number from the name (like "1717"), 
+          // look it up in our catalog to get the correct S&S API styleId
+          if (!styleId && extractedStyleNumber) {
+            try {
+              // Search catalog for the product to get correct supplierStyleId
+              const catalogRes = await fetch(`/api/catalog/products?search=${encodeURIComponent(extractedStyleNumber)}&limit=1`);
+              const catalogData = await catalogRes.json();
+              if (catalogData.success && catalogData.products?.[0]?.supplierStyleId) {
+                styleId = catalogData.products[0].supplierStyleId;
+              } else {
+                styleId = extractedStyleNumber;
+              }
+            } catch {
+              styleId = extractedStyleNumber;
+            }
           }
           
           // Update product with extracted styleId
