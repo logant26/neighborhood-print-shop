@@ -452,9 +452,15 @@ async function parseSSActivewearProduct(url: string): Promise<ExtractedProduct> 
       
       // Add color with its front image (only if we haven't seen this color)
       if (product.colorName && !colorMap.has(product.colorName)) {
-        const frontImage = product.colorFrontImage 
-          ? `${SS_IMAGE_BASE_URL}${product.colorFrontImage}` 
-          : '';
+        // S&S API returns full URLs - only add base URL if it's a relative path
+        let frontImage = '';
+        if (product.colorFrontImage) {
+          if (product.colorFrontImage.startsWith('http')) {
+            frontImage = product.colorFrontImage;
+          } else {
+            frontImage = `${SS_IMAGE_BASE_URL}${product.colorFrontImage}`;
+          }
+        }
         
         // Use the first product's image as the main product image
         if (!imageUrl && frontImage) {
@@ -463,7 +469,7 @@ async function parseSSActivewearProduct(url: string): Promise<ExtractedProduct> 
         
         colorMap.set(product.colorName, {
           name: product.colorName,
-          hexCode: product.color1 || undefined,
+          hexCode: product.color1 || product.colorHex || undefined,
           imageUrl: frontImage || undefined,
           swatchUrl: frontImage || undefined,
         });
