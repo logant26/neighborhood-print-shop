@@ -168,6 +168,8 @@ interface LocationSetting {
 interface OrderBuilderProps {
   onQuoteUpdate?: (data: {
     garment: string;
+    garmentId?: string;
+    selectedColor: string;
     garmentCost: number;
     quantity: number;
     locations: { location: string; colors: number }[];
@@ -964,6 +966,8 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       const effectiveStitchCount = getMaxStitchCount();
       const quoteData = {
         garment: selectedProduct ? `${selectedProduct.brandName} ${selectedProduct.styleName}${selectedColor ? ` - ${selectedColor}` : ''}` : '',
+        garmentId: selectedProduct?.id?.toString() || '',
+        selectedColor: selectedColor || '',
         garmentCost,
         quantity: totalQuantity,
         locations: selectedLocations.map(loc => {

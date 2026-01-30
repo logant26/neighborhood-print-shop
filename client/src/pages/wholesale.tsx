@@ -23,6 +23,7 @@ import type { PrintMethod, ShippingMethod } from "@shared/pricing";
 interface OrderData {
   garment: string;
   garmentId: string;
+  selectedColor: string;
   garmentCost: number;
   quantity: number;
   locations: { location: string; colors: number }[];
@@ -65,6 +66,7 @@ export default function Wholesale() {
   const [quoteData, setQuoteData] = useState<OrderData>({
     garment: "Select a garment",
     garmentId: "",
+    selectedColor: "",
     garmentCost: 0,
     quantity: 0,
     locations: [],
@@ -264,7 +266,7 @@ export default function Wholesale() {
 
     const orderData = {
       garmentStyle: quoteData.garment,
-      garmentColor: "To be discussed",
+      garmentColor: quoteData.selectedColor || "To be discussed",
       garmentCost: quoteData.garmentCost,
       quantity: quoteData.quantity,
       printLocations,
