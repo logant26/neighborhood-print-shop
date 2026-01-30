@@ -1042,6 +1042,70 @@ export async function registerRoutes(
         quoteData = {};
       }
       
+      // Build items array - handle both admin-created quotes (items in notes) 
+      // and customer-submitted quotes (product info at order level)
+      let items = quoteData.items || [];
+      
+      // If no items in notes but order has garmentStyle (customer-submitted quote),
+      // create an item from the order-level product info
+      if (items.length === 0 && order.garmentStyle) {
+        // Extract style number from garment style string (e.g., "Comfort Colors 1717" -> "1717")
+        const styleMatch = order.garmentStyle.match(/(\d{3,}[A-Z]?)/i);
+        const styleNumber = styleMatch ? styleMatch[1] : null;
+        
+        // Build size quantities from order's sizeBreakdown
+        let sizeQuantities: Record<string, number> = {};
+        if (order.sizeBreakdown) {
+          if (typeof order.sizeBreakdown === 'string') {
+            try {
+              sizeQuantities = JSON.parse(order.sizeBreakdown);
+            } catch {
+              // If it's a comma-separated string like "S-10, M-20, L-15"
+              const sizePattern = /([A-Z0-9]+)\s*[-:]\s*(\d+)/gi;
+              let match;
+              while ((match = sizePattern.exec(order.sizeBreakdown)) !== null) {
+                sizeQuantities[match[1].toUpperCase()] = parseInt(match[2]);
+              }
+            }
+          } else if (typeof order.sizeBreakdown === 'object') {
+            sizeQuantities = order.sizeBreakdown as Record<string, number>;
+          }
+        }
+        
+        // Build imprints from order's printLocations
+        let imprints: any[] = [];
+        if (order.printLocations && Array.isArray(order.printLocations)) {
+          imprints = order.printLocations.map((loc: any, idx: number) => ({
+            id: `imprint-${idx}`,
+            location: loc.location || 'Front',
+            method: loc.method || 'screen',
+            colors: loc.colorCount || 1,
+          }));
+        }
+        if (imprints.length === 0) {
+          // Default imprint if none specified
+          imprints = [{
+            id: 'imprint-0',
+            location: 'Front',
+            method: order.decorationMethod === 'embroidery' ? 'embroidery' : 'screen',
+            colors: order.totalPrintColors || 1,
+          }];
+        }
+        
+        items = [{
+          productId: null,
+          supplierStyleId: styleNumber,
+          styleNumber: styleNumber,
+          productName: order.garmentStyle,
+          color: order.garmentColor || '',
+          imageUrl: null,
+          description: order.garmentStyle,
+          sizeQuantities: sizeQuantities,
+          unitPrice: order.pricePerItem ? parseFloat(order.pricePerItem) : 0,
+          imprints: imprints,
+        }];
+      }
+      
       // Return order with parsed items and imprints
       res.json({
         success: true,
@@ -1053,12 +1117,12 @@ export async function registerRoutes(
         organizationName: order.organizationName,
         status: order.status,
         totalPrice: order.totalPrice,
-        items: quoteData.items || [],
+        items: items,
         fees: quoteData.fees || [],
-        nickname: quoteData.nickname,
-        customerNotes: quoteData.customerNotes,
-        productionNotes: quoteData.productionNotes,
-        totalQuantity: quoteData.totalQuantity,
+        nickname: quoteData.nickname || order.orderNumber,
+        customerNotes: quoteData.customerNotes || order.specialInstructions || '',
+        productionNotes: quoteData.productionNotes || '',
+        totalQuantity: quoteData.totalQuantity || order.quantity,
         itemTotal: quoteData.itemTotal,
         feesTotal: quoteData.feesTotal,
         salesTax: quoteData.salesTax,
