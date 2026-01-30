@@ -30,11 +30,14 @@ interface LocationSetting {
 
 interface ColorVariant {
   colorName: string;
+  colorCode?: string;
   colorHex?: string;
   imageUrl?: string;
   frontImage?: string;
   backImage?: string;
+  backImageUrl?: string;
   sideImage?: string;
+  sideImageUrl?: string;
   directSideImage?: string;
 }
 
@@ -88,6 +91,8 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const [isEnriching, setIsEnriching] = useState(true);
   const [savedMockups, setSavedMockups] = useState<SavedMockup[]>([]);
   const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null);
+  const [directImageUrl, setDirectImageUrl] = useState<string | null>(null);
+  const [directColorVariants, setDirectColorVariants] = useState<ColorVariant[]>([]);
   
   // Reset all state when products change
   useEffect(() => {
@@ -100,6 +105,8 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     setArtworkStates({});
     setLocationSettings({});
     setSavedMockups([]);
+    setDirectImageUrl(null);
+    setDirectColorVariants([]);
   }, [productsFromOrder]);
   
   // Helper to extract style number from product name (e.g., "Comfort Colors 1717" -> "1717")
@@ -192,7 +199,85 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     setDesignAssignments({});
     setLocationSettings({});
     setArtworkStates({});
+    setDirectImageUrl(null);
+    setDirectColorVariants([]);
   }, [safeIndex]);
+  
+  // DIRECT IMAGE FETCH - bypasses all complex enrichment logic
+  // This is a simple, independent path to get the product image
+  useEffect(() => {
+    if (!selectedProduct) return;
+    
+    const fetchImage = async () => {
+      // Extract style number from product name
+      const extractedStyle = selectedProduct.name ? extractStyleNumber(selectedProduct.name) : null;
+      const styleToLookup = selectedProduct.styleNumber || extractedStyle || selectedProduct.supplierStyleId;
+      
+      if (!styleToLookup) {
+        console.log('[DirectFetch] No style number to lookup');
+        return;
+      }
+      
+      console.log('[DirectFetch] Looking up style:', styleToLookup);
+      
+      try {
+        // First, get the correct supplierStyleId from catalog
+        const catalogRes = await fetch(`/api/catalog/products/by-style/${encodeURIComponent(styleToLookup)}`);
+        const catalogData = await catalogRes.json();
+        
+        let supplierStyleId = styleToLookup;
+        if (catalogData.success && catalogData.products?.[0]?.supplierStyleId) {
+          supplierStyleId = catalogData.products[0].supplierStyleId;
+          console.log('[DirectFetch] Found supplierStyleId:', supplierStyleId);
+        }
+        
+        // Now fetch from S&S API
+        const ssRes = await fetch(`/api/ss-activewear/products/${supplierStyleId}`);
+        const ssData = await ssRes.json();
+        
+        if (ssData.success && ssData.products?.length > 0) {
+          // Build color variants
+          const variants: ColorVariant[] = [];
+          ssData.products.forEach((p: any) => {
+            if (p.colorName && !variants.find(v => v.colorName === p.colorName)) {
+              variants.push({
+                colorName: p.colorName,
+                colorCode: p.colorCode || '',
+                colorHex: p.colorHex || '#ccc',
+                imageUrl: p.colorFrontImage || '',
+                backImageUrl: p.colorBackImage || '',
+                sideImageUrl: p.colorSideImage || p.colorDirectSideImage || '',
+              });
+            }
+          });
+          
+          setDirectColorVariants(variants);
+          
+          // Set the first image or match by color
+          const productColor = selectedProduct.color?.toLowerCase() || '';
+          const matchingVariant = variants.find(v => 
+            v.colorName?.toLowerCase() === productColor ||
+            v.colorName?.toLowerCase().includes(productColor) ||
+            productColor.includes(v.colorName?.toLowerCase() || '')
+          );
+          
+          const imageUrl = matchingVariant?.imageUrl || variants[0]?.imageUrl || ssData.products[0].colorFrontImage;
+          console.log('[DirectFetch] Setting image URL:', imageUrl);
+          setDirectImageUrl(imageUrl);
+          
+          if (matchingVariant) {
+            setSelectedColor(matchingVariant.colorName);
+          } else if (variants[0]) {
+            setSelectedColor(variants[0].colorName);
+          }
+        }
+      } catch (e) {
+        console.error('[DirectFetch] Error:', e);
+      }
+    };
+    
+    fetchImage();
+  }, [selectedProduct?.name, selectedProduct?.styleNumber, selectedProduct?.supplierStyleId, selectedProduct?.color]);
   
   const styleIdForQuery = selectedProduct?.supplierStyleId || selectedProduct?.styleNumber || "";
   
@@ -244,12 +329,16 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     }
   }, [selectedProduct?.color, colorVariants, selectedColor]);
   
-  // Get product image - use fetched image if original is missing
-  // API returns colorFrontImage, not frontImage
+  // Get product image - prioritize direct fetch result, then fall back to other sources
+  // Use directColorVariants if available, otherwise fall back to colorVariants from query
+  const activeColorVariants = directColorVariants.length > 0 ? directColorVariants : colorVariants;
   const fetchedProductImage = productDetail?.products?.[0]?.colorFrontImage;
-  const productImage = selectedColor 
-    ? colorVariants.find(v => v.colorName === selectedColor)?.imageUrl || selectedProduct?.imageUrl || fetchedProductImage
-    : selectedProduct?.imageUrl || fetchedProductImage;
+  
+  // Priority: directImageUrl > color variant match > selectedProduct.imageUrl > query result
+  const productImage = directImageUrl 
+    || (selectedColor && activeColorVariants.find(v => v.colorName === selectedColor)?.imageUrl)
+    || selectedProduct?.imageUrl 
+    || fetchedProductImage;
   
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -521,7 +610,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
                       onUpdateLocationSettings={updateLocationSetting}
                       designAssignments={designAssignments}
                       onAssignDesign={assignDesignToLocation}
-                      colorVariants={colorVariants}
+                      colorVariants={activeColorVariants}
                       onColorChange={setSelectedColor}
                       selectedColor={selectedColor}
                       onToggleLocation={toggleLocation}
