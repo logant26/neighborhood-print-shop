@@ -100,6 +100,12 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     setSavedMockups([]);
   }, [productsFromOrder]);
   
+  // Helper to extract style number from product name (e.g., "Comfort Colors 1717" -> "1717")
+  const extractStyleNumber = (name: string): string | null => {
+    const match = name.match(/(\d{3,}[A-Z]?)/i);
+    return match ? match[1] : null;
+  };
+  
   // Enrich products with fetched images if missing
   useEffect(() => {
     let cancelled = false;
@@ -107,17 +113,30 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     const fetchMissingImages = async () => {
       const enriched = await Promise.all(
         productsFromOrder.map(async (product) => {
-          if (product.imageUrl) return product;
-          const styleId = product.supplierStyleId || product.styleNumber;
-          if (!styleId) return product;
+          // Try to extract styleId from product name if not set
+          let styleId = product.supplierStyleId || product.styleNumber;
+          if (!styleId && product.name) {
+            styleId = extractStyleNumber(product.name) || '';
+          }
+          
+          // Update product with extracted styleId
+          const enrichedProduct = { 
+            ...product, 
+            styleNumber: styleId || product.styleNumber,
+            supplierStyleId: styleId || product.supplierStyleId 
+          };
+          
+          if (enrichedProduct.imageUrl) return enrichedProduct;
+          if (!styleId) return enrichedProduct;
+          
           try {
             const res = await fetch(`/api/ss-activewear/products/${styleId}`);
             const data = await res.json();
             if (data.success && data.products?.[0]?.frontImage) {
-              return { ...product, imageUrl: data.products[0].frontImage };
+              return { ...enrichedProduct, imageUrl: data.products[0].frontImage };
             }
           } catch {}
-          return product;
+          return enrichedProduct;
         })
       );
       if (!cancelled) {
@@ -132,9 +151,9 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     return () => { cancelled = true; };
   }, [productsFromOrder]);
   
-  // Filter to only products with valid style IDs for proper display
+  // Use all products - don't filter out those without style IDs
   const baseProducts = enrichedProducts.length > 0 ? enrichedProducts : productsFromOrder;
-  const allProducts = baseProducts.filter(p => p.supplierStyleId || p.styleNumber);
+  const allProducts = baseProducts.length > 0 ? baseProducts : productsFromOrder;
   
   // Ensure selectedProductIndex is within bounds
   const safeIndex = allProducts.length > 0 ? Math.min(selectedProductIndex, allProducts.length - 1) : 0;
