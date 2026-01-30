@@ -383,14 +383,9 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
         <div className="flex flex-col h-full">
           {/* Header */}
           <div className="p-4 border-b bg-background">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-semibold">Mockup Creator</h2>
-                <p className="text-sm text-muted-foreground">Help clients visualize your quote with a product mockup.</p>
-              </div>
-              <Button variant="ghost" size="icon" onClick={onClose} data-testid="button-close-mockup">
-                <X className="h-5 w-5" />
-              </Button>
+            <div>
+              <h2 className="text-xl font-semibold">Mockup Creator</h2>
+              <p className="text-sm text-muted-foreground">Help clients visualize your quote with a product mockup.</p>
             </div>
           </div>
           
