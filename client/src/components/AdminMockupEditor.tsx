@@ -85,6 +85,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [enrichedProducts, setEnrichedProducts] = useState<ProductFromOrder[]>([]);
+  const [isEnriching, setIsEnriching] = useState(true);
   const [savedMockups, setSavedMockups] = useState<SavedMockup[]>([]);
   const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null);
   
@@ -92,6 +93,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   useEffect(() => {
     setSelectedProductIndex(0);
     setEnrichedProducts([]);
+    setIsEnriching(true);
     setSelectedColor("");
     setSelectedLocations(['front-center']);
     setDesignAssignments({});
@@ -162,11 +164,14 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
       );
       if (!cancelled) {
         setEnrichedProducts(enriched);
+        setIsEnriching(false);
       }
     };
     
     if (productsFromOrder.length > 0) {
       fetchMissingImages();
+    } else {
+      setIsEnriching(false);
     }
     
     return () => { cancelled = true; };
@@ -195,10 +200,13 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     queryKey: ['/api/ss-activewear/products', styleIdForQuery],
     queryFn: async () => {
       if (!styleIdForQuery) return { success: false, products: [] };
+      console.log(`[MockupEditor] Fetching S&S API for styleId: ${styleIdForQuery}`);
       const res = await fetch(`/api/ss-activewear/products/${styleIdForQuery}`);
-      return res.json();
+      const data = await res.json();
+      console.log(`[MockupEditor] S&S API result:`, data.success, data.products?.length || 0, 'products');
+      return data;
     },
-    enabled: !!styleIdForQuery,
+    enabled: !!styleIdForQuery && !isEnriching,
   });
   
   const colorVariants: ColorVariant[] = productDetail?.products?.reduce((acc: ColorVariant[], v: any) => {
