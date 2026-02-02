@@ -306,11 +306,18 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     
     console.log('[AdminMockup] Using catalog availableColors:', availableColors.length);
     
+    // Helper to ensure full URL for S&S images
+    const toFullUrl = (path: string | undefined) => {
+      if (!path) return '';
+      if (path.startsWith('http')) return path;
+      return `https://www.ssactivewear.com/${path}`;
+    };
+    
     return availableColors.map((c: any) => ({
       colorName: c.name || c.colorName || '',
       colorCode: '',
       colorHex: c.hexCode || c.colorHex || '#ccc',
-      imageUrl: c.imageUrl || c.image || catalogProduct?.imageUrl || '',
+      imageUrl: toFullUrl(c.imageUrl || c.image || catalogProduct?.imageUrl),
       backImage: '',
       backImageUrl: '',
       sideImage: '',
