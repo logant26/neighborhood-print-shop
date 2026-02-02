@@ -229,7 +229,24 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     enabled: !!correctSupplierStyleId,
   });
   
-  // Build color variants from S&S data (EXACTLY like customer OrderBuilder)
+  // Check if this is a custom product (URL-imported like SanMar)
+  const catalogProduct = catalogLookup?.products?.[0];
+  const isCustomProduct = catalogProduct?.isCustomProduct || false;
+  
+  // Step 3: Try SanMar API as fallback (when S&S returns nothing)
+  const ssHasNoProducts = ssProductImages?.success && (!ssProductImages?.products || ssProductImages.products.length === 0);
+  const { data: sanmarProductImages } = useQuery<{ success: boolean; products: any[] }>({
+    queryKey: ['/api/sanmar/products', productStyleNumber, selectedProduct?.color],
+    queryFn: async () => {
+      console.log('[AdminMockup] SanMar fallback fetch for style:', productStyleNumber);
+      const colorParam = selectedProduct?.color ? `?color=${encodeURIComponent(selectedProduct.color)}` : '';
+      const res = await fetch(`/api/sanmar/products/${productStyleNumber}${colorParam}`);
+      return res.json();
+    },
+    enabled: !!productStyleNumber && ssHasNoProducts,
+  });
+  
+  // Build color variants from S&S data (for S&S products)
   const ssColorVariants = useMemo(() => {
     const products = ssProductImages?.products || [];
     const variantMap = new Map<string, ColorVariant>();
@@ -252,30 +269,76 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     return Array.from(variantMap.values());
   }, [ssProductImages?.products]);
   
-  // Get direct image from S&S data
+  // Build color variants from SanMar data (fallback for SanMar products)
+  const sanmarColorVariants = useMemo(() => {
+    const products = sanmarProductImages?.products || [];
+    if (products.length === 0) return [];
+    
+    console.log('[AdminMockup] Using SanMar products:', products.length);
+    
+    return products.map((p: any) => ({
+      colorName: p.colorName || '',
+      colorCode: '',
+      colorHex: p.colorHex || '#ccc',
+      imageUrl: p.colorFrontImage || '',
+      backImage: p.colorBackImage || '',
+      backImageUrl: p.colorBackImage || '',
+      sideImage: p.colorSideImage || '',
+      sideImageUrl: p.colorSideImage || '',
+    })).filter((v: ColorVariant) => v.colorName);
+  }, [sanmarProductImages?.products]);
+  
+  // Build color variants from catalog availableColors (for custom/URL-imported products)
+  const catalogColorVariants = useMemo(() => {
+    const availableColors = catalogProduct?.availableColors as any[] || [];
+    if (!Array.isArray(availableColors) || availableColors.length === 0) return [];
+    
+    console.log('[AdminMockup] Using catalog availableColors:', availableColors.length);
+    
+    return availableColors.map((c: any) => ({
+      colorName: c.name || c.colorName || '',
+      colorCode: '',
+      colorHex: c.hexCode || c.colorHex || '#ccc',
+      imageUrl: c.imageUrl || c.image || catalogProduct?.imageUrl || '',
+      backImage: '',
+      backImageUrl: '',
+      sideImage: '',
+      sideImageUrl: '',
+    })).filter((v: ColorVariant) => v.colorName);
+  }, [catalogProduct?.availableColors, catalogProduct?.imageUrl]);
+  
+  // Use S&S variants if available, then SanMar, then catalog
+  const finalColorVariants = ssColorVariants.length > 0 
+    ? ssColorVariants 
+    : (sanmarColorVariants.length > 0 ? sanmarColorVariants : catalogColorVariants);
+  
+  // Get direct image - prioritize S&S, then SanMar, then catalog
   const ssDirectImage = ssProductImages?.products?.[0]?.colorFrontImage || null;
+  const sanmarDirectImage = sanmarProductImages?.products?.[0]?.colorFrontImage || null;
+  const catalogDirectImage = catalogProduct?.imageUrl || null;
   
   // Set selected color when we get data
   useEffect(() => {
-    if (ssColorVariants.length > 0 && !selectedColor) {
+    if (finalColorVariants.length > 0 && !selectedColor) {
       // Try to match product color
       const productColor = selectedProduct?.color?.toLowerCase() || '';
-      const matchingVariant = ssColorVariants.find(v => 
+      const matchingVariant = finalColorVariants.find((v: ColorVariant) => 
         v.colorName?.toLowerCase() === productColor ||
         v.colorName?.toLowerCase().includes(productColor) ||
         productColor.includes(v.colorName?.toLowerCase() || '')
       );
-      setSelectedColor(matchingVariant?.colorName || ssColorVariants[0]?.colorName || '');
+      setSelectedColor(matchingVariant?.colorName || finalColorVariants[0]?.colorName || '');
     }
-  }, [ssColorVariants, selectedColor, selectedProduct?.color]);
+  }, [finalColorVariants, selectedColor, selectedProduct?.color]);
   
-  // Use ssColorVariants from our React Query approach
-  const colorVariants = ssColorVariants;
+  // Use finalColorVariants (S&S or catalog fallback)
+  const colorVariants = finalColorVariants;
   
-  // Get product image from ssColorVariants or ssDirectImage
-  // Priority: selected color variant > first SS image > product imageUrl fallback
-  const productImage = (selectedColor && ssColorVariants.find(v => v.colorName === selectedColor)?.imageUrl)
+  // Get product image - prioritize S&S, then SanMar, then catalog, then product imageUrl
+  const productImage = (selectedColor && finalColorVariants.find((v: ColorVariant) => v.colorName === selectedColor)?.imageUrl)
     || ssDirectImage
+    || sanmarDirectImage
+    || catalogDirectImage
     || selectedProduct?.imageUrl 
     || null;
   

@@ -597,6 +597,63 @@ export async function registerRoutes(
     }
   });
 
+  // SanMar product fetch by style number - scrapes product page for images
+  app.get("/api/sanmar/products/:styleNumber", async (req, res) => {
+    try {
+      const { styleNumber } = req.params;
+      const { color } = req.query;
+      
+      console.log('[SanMar API] Fetching product:', styleNumber, color ? `color: ${color}` : '');
+      
+      // Build SanMar URL - if color is provided, use color-specific URL
+      let sanmarUrl = `https://www.sanmar.com/p/${styleNumber}`;
+      if (color) {
+        sanmarUrl = `https://www.sanmar.com/p/${styleNumber}_${color}/checkInventory?doScrollToGrid=true`;
+      }
+      
+      // Use the URL importer to scrape product data
+      const { importProductFromUrl } = await import('./urlProductImporter');
+      const result = await importProductFromUrl(sanmarUrl);
+      
+      if (result.success && result.data) {
+        // Build color variants with images
+        const products = result.data.colors.map((c: any) => ({
+          styleID: styleNumber,
+          styleName: styleNumber,
+          colorName: c.name,
+          colorHex: c.hexCode || '#ccc',
+          colorFrontImage: c.imageUrl || result.data?.imageUrl || '',
+          colorBackImage: '',
+          colorSideImage: '',
+          colorDirectSideImage: '',
+        }));
+        
+        // If no colors extracted, create a default entry with the main image
+        if (products.length === 0) {
+          products.push({
+            styleID: styleNumber,
+            styleName: styleNumber,
+            colorName: color?.toString() || 'Default',
+            colorHex: '#ccc',
+            colorFrontImage: result.data.imageUrl || '',
+            colorBackImage: '',
+            colorSideImage: '',
+            colorDirectSideImage: '',
+          });
+        }
+        
+        console.log('[SanMar API] Found', products.length, 'colors for style', styleNumber);
+        res.json({ success: true, products, source: 'sanmar' });
+      } else {
+        console.log('[SanMar API] Failed to fetch product:', result.error);
+        res.json({ success: false, error: result.error || 'Failed to fetch SanMar product', products: [] });
+      }
+    } catch (error: any) {
+      console.error('[SanMar API] Error:', error.message);
+      res.status(500).json({ success: false, error: error.message, products: [] });
+    }
+  });
+
   app.get("/api/ss-activewear/products/:styleId", async (req, res) => {
     try {
       const { styleId } = req.params;
