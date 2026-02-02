@@ -1054,60 +1054,56 @@ export function MockupPreview({
     );
   };
 
-  if (designs.length === 0) {
-    return (
-      <div className="text-center py-8 text-muted-foreground border rounded-lg">
-        <ImageIcon className="h-12 w-12 mx-auto mb-3 opacity-50" />
-        <p>Upload designs in the previous step to see the mockup preview</p>
-      </div>
-    );
-  }
+  // Show product preview even without designs - just hide design-specific controls
+  const hasDesigns = designs.length > 0;
 
   return (
     <div className="space-y-4">
-      {/* Top toolbar */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant={colorEraseMode ? "default" : "outline"}
-            onClick={() => setColorEraseMode(!colorEraseMode)}
-            data-testid="button-color-erase"
-          >
-            <Eraser className="h-4 w-4 mr-1" />
-            Color Erase
-          </Button>
+      {/* Top toolbar - only show when designs exist */}
+      {hasDesigns && (
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant={colorEraseMode ? "default" : "outline"}
+              onClick={() => setColorEraseMode(!colorEraseMode)}
+              data-testid="button-color-erase"
+            >
+              <Eraser className="h-4 w-4 mr-1" />
+              Color Erase
+            </Button>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              size="icon"
+              variant="outline"
+              onClick={() => setZoom(z => Math.max(0.5, z - 0.1))}
+              data-testid="button-zoom-out"
+            >
+              <ZoomOut className="h-4 w-4" />
+            </Button>
+            <Button
+              size="icon"
+              variant="outline"
+              onClick={() => setZoom(z => Math.min(2, z + 0.1))}
+              data-testid="button-zoom-in"
+            >
+              <ZoomIn className="h-4 w-4" />
+            </Button>
+            <Button
+              size="icon"
+              variant="outline"
+              onClick={resetAll}
+              data-testid="button-reset-mockup"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          <Button
-            size="icon"
-            variant="outline"
-            onClick={() => setZoom(z => Math.max(0.5, z - 0.1))}
-            data-testid="button-zoom-out"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </Button>
-          <Button
-            size="icon"
-            variant="outline"
-            onClick={() => setZoom(z => Math.min(2, z + 0.1))}
-            data-testid="button-zoom-in"
-          >
-            <ZoomIn className="h-4 w-4" />
-          </Button>
-          <Button
-            size="icon"
-            variant="outline"
-            onClick={resetAll}
-            data-testid="button-reset-mockup"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
+      )}
 
-      {/* Color erase mode info */}
-      {colorEraseMode && (
+      {/* Color erase mode info - only when designs exist */}
+      {hasDesigns && colorEraseMode && (
         <div className="bg-primary/10 border border-primary/20 rounded-lg p-3 text-sm space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="font-medium">Color Erase Mode Active</p>
