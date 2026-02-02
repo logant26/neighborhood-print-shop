@@ -92,6 +92,13 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const [savedMockups, setSavedMockups] = useState<SavedMockup[]>([]);
   const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null);
   
+  // Debug: Log products received (dev only)
+  useEffect(() => {
+    if (isOpen && import.meta.env.DEV) {
+      console.log('[MockupEditor] Opened with products:', productsFromOrder.length, productsFromOrder.map(p => ({ name: p.name, styleNumber: p.styleNumber })));
+    }
+  }, [isOpen, productsFromOrder]);
+  
   // Reset all state when products change
   useEffect(() => {
     setSelectedProductIndex(0);
@@ -116,11 +123,12 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     let cancelled = false;
     
     const fetchMissingImages = async () => {
+      if (import.meta.env.DEV) console.log('[MockupEditor] Enriching products:', productsFromOrder.length);
       const enriched = await Promise.all(
         productsFromOrder.map(async (product) => {
-          // Extract style number from product name (e.g., "Next Level 3600" -> "3600")
+          // Use styleNumber prop first (already extracted in CreateQuote), then extract from name
           const extractedStyleNumber = product.name ? extractStyleNumber(product.name) : null;
-          const searchNumber = product.styleNumber || extractedStyleNumber;
+          const searchNumber = product.styleNumber || extractedStyleNumber || product.supplierStyleId;
           
           // ALWAYS look up in catalog - the supplierStyleId from order might be wrong
           // (e.g., "1717" is often set as supplierStyleId but it's actually the styleName,

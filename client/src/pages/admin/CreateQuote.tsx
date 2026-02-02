@@ -144,136 +144,6 @@ interface Category {
   isExpanded: boolean;
 }
 
-interface DraggableArtworkProps {
-  artworkUrl: string;
-  widthPx: number;
-  heightPx: number;
-  posX: number;
-  posY: number;
-  containerWidth: number;
-  containerHeight: number;
-  pixelsPerInch: number;
-  onUpdate: (newWidth: number, newHeight: number, newX: number, newY: number) => void;
-}
-
-function DraggableArtwork({ 
-  artworkUrl, widthPx, heightPx, posX, posY, 
-  containerWidth, containerHeight, pixelsPerInch, onUpdate 
-}: DraggableArtworkProps) {
-  const [isDragging, setIsDragging] = useState(false);
-  const [isResizing, setIsResizing] = useState<string | null>(null);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [startPos, setStartPos] = useState({ x: posX, y: posY });
-  const [startSize, setStartSize] = useState({ w: widthPx, h: heightPx });
-  const artRef = useRef<HTMLDivElement>(null);
-
-  const handleMouseDown = (e: React.MouseEvent, action: 'drag' | 'resize', corner?: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (action === 'drag') {
-      setIsDragging(true);
-      setDragStart({ x: e.clientX, y: e.clientY });
-      setStartPos({ x: posX, y: posY });
-    } else if (action === 'resize' && corner) {
-      setIsResizing(corner);
-      setDragStart({ x: e.clientX, y: e.clientY });
-      setStartSize({ w: widthPx, h: heightPx });
-      setStartPos({ x: posX, y: posY });
-    }
-  };
-
-  useEffect(() => {
-    if (!isDragging && !isResizing) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const dx = e.clientX - dragStart.x;
-      const dy = e.clientY - dragStart.y;
-
-      if (isDragging) {
-        const newX = startPos.x + (dx / containerWidth) * 100;
-        const newY = startPos.y + (dy / containerHeight) * 100;
-        onUpdate(widthPx, heightPx, 
-          Math.max(10, Math.min(90, newX)), 
-          Math.max(10, Math.min(90, newY))
-        );
-      } else if (isResizing) {
-        let newW = startSize.w;
-        let newH = startSize.h;
-        const aspectRatio = startSize.w / startSize.h;
-        
-        if (isResizing.includes('e')) newW = Math.max(20, startSize.w + dx);
-        if (isResizing.includes('w')) newW = Math.max(20, startSize.w - dx);
-        if (isResizing.includes('s')) newH = Math.max(20, startSize.h + dy);
-        if (isResizing.includes('n')) newH = Math.max(20, startSize.h - dy);
-        
-        // Maintain aspect ratio on corner resize
-        if (isResizing.length === 2) {
-          newH = newW / aspectRatio;
-        }
-        
-        onUpdate(newW, newH, posX, posY);
-      }
-    };
-
-    const handleMouseUp = () => {
-      setIsDragging(false);
-      setIsResizing(null);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isDragging, isResizing, dragStart, startPos, startSize, widthPx, heightPx, posX, posY, containerWidth, containerHeight, onUpdate]);
-
-  const leftPx = (posX / 100) * containerWidth - widthPx / 2;
-  const topPx = (posY / 100) * containerHeight - heightPx / 2;
-
-  return (
-    <div
-      ref={artRef}
-      className={`absolute cursor-move select-none ${isDragging ? 'opacity-80' : ''}`}
-      style={{
-        left: leftPx,
-        top: topPx,
-        width: widthPx,
-        height: heightPx,
-      }}
-      onMouseDown={(e) => handleMouseDown(e, 'drag')}
-      data-testid="draggable-artwork"
-    >
-      <img 
-        src={artworkUrl} 
-        alt="Design" 
-        className="w-full h-full object-contain pointer-events-none"
-        style={{ opacity: 0.9 }}
-        draggable={false}
-      />
-      {/* Resize handles */}
-      <div 
-        className="absolute -top-1 -left-1 w-3 h-3 bg-primary rounded-full cursor-nw-resize"
-        onMouseDown={(e) => handleMouseDown(e, 'resize', 'nw')}
-      />
-      <div 
-        className="absolute -top-1 -right-1 w-3 h-3 bg-primary rounded-full cursor-ne-resize"
-        onMouseDown={(e) => handleMouseDown(e, 'resize', 'ne')}
-      />
-      <div 
-        className="absolute -bottom-1 -left-1 w-3 h-3 bg-primary rounded-full cursor-sw-resize"
-        onMouseDown={(e) => handleMouseDown(e, 'resize', 'sw')}
-      />
-      <div 
-        className="absolute -bottom-1 -right-1 w-3 h-3 bg-primary rounded-full cursor-se-resize"
-        onMouseDown={(e) => handleMouseDown(e, 'resize', 'se')}
-      />
-      {/* Border indicator */}
-      <div className="absolute inset-0 border-2 border-dashed border-primary/50 rounded pointer-events-none" />
-    </div>
-  );
-}
-
 export default function CreateQuote() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -333,9 +203,6 @@ export default function CreateQuote() {
   // Product search state
   const [searchOpen, setSearchOpen] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  
-  // Mockup view state per imprint - tracks which view (front/back/left/right) is shown
-  const [mockupViews, setMockupViews] = useState<Record<string, 'front' | 'back' | 'left' | 'right'>>({});
   
   // Mockup builder state
   const [mockupBuilderOpen, setMockupBuilderOpen] = useState(false);
@@ -1568,173 +1435,6 @@ export default function CreateQuote() {
                           </label>
                         )}
                       </div>
-                      
-                      {/* Mockup Preview - shows product with artwork overlay */}
-                      {item.productId && (
-                        <div className="flex-1">
-                          <div className="flex flex-wrap items-center gap-2 mb-2">
-                            <p className="text-xs text-muted-foreground">Mockup Preview</p>
-                            {/* Artwork Size Controls */}
-                            <div className="flex items-center gap-1 ml-auto text-xs text-muted-foreground">
-                              <span>Size:</span>
-                              <Input
-                                type="text"
-                                inputMode="decimal"
-                                value={imprint.artworkWidth}
-                                onChange={(e) => {
-                                  const val = parseFloat(e.target.value.replace(/[^0-9.]/g, '')) || 1;
-                                  updateImprint(item.id, imprint.id, "artworkWidth", val);
-                                }}
-                                className="w-14 text-center"
-                                data-testid={`input-art-width-${imprint.id}`}
-                              />
-                              <span>×</span>
-                              <Input
-                                type="text"
-                                inputMode="decimal"
-                                value={imprint.artworkHeight}
-                                onChange={(e) => {
-                                  const val = parseFloat(e.target.value.replace(/[^0-9.]/g, '')) || 1;
-                                  updateImprint(item.id, imprint.id, "artworkHeight", val);
-                                }}
-                                className="w-14 text-center"
-                                data-testid={`input-art-height-${imprint.id}`}
-                              />
-                              <span>in</span>
-                            </div>
-                          </div>
-                          {/* View Tabs */}
-                          <div className="flex gap-1 mb-2">
-                            {(['front', 'back', 'left', 'right'] as const).map(view => {
-                              const currentView = mockupViews[imprint.id] || 'front';
-                              const isActive = currentView === view;
-                              const selectedColorData = item.colorData.find(c => c.colorName === item.color);
-                              
-                              // Check if view-specific image exists
-                              const hasImage = view === 'front' ? true : 
-                                view === 'back' ? !!selectedColorData?.colorBackImage :
-                                (view === 'left' || view === 'right') ? !!selectedColorData?.colorSideImage : true;
-                              
-                              return (
-                                <Button
-                                  key={view}
-                                  type="button"
-                                  size="sm"
-                                  variant={isActive ? 'default' : 'outline'}
-                                  disabled={!hasImage && view !== 'front'}
-                                  onClick={() => setMockupViews(prev => ({ ...prev, [imprint.id]: view }))}
-                                  data-testid={`view-tab-${view}-${imprint.id}`}
-                                >
-                                  {view.charAt(0).toUpperCase() + view.slice(1)}
-                                  {!hasImage && view !== 'front' && <span className="ml-1 text-xs opacity-50">*</span>}
-                                </Button>
-                              );
-                            })}
-                          </div>
-                          <div className="relative w-48 h-56 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden border">
-                            {/* Product Image - use selected color's image for current view */}
-                            {(() => {
-                              const currentView = mockupViews[imprint.id] || 'front';
-                              const selectedColorData = item.colorData.find(c => c.colorName === item.color);
-                              let imgUrl: string | undefined;
-                              let shouldMirror = false;
-                              
-                              // Select image based on view
-                              if (currentView === 'front') {
-                                imgUrl = selectedColorData?.colorFrontImage;
-                              } else if (currentView === 'back') {
-                                imgUrl = selectedColorData?.colorBackImage || selectedColorData?.colorFrontImage;
-                              } else if (currentView === 'left') {
-                                imgUrl = selectedColorData?.colorSideImage || selectedColorData?.colorFrontImage;
-                              } else if (currentView === 'right') {
-                                imgUrl = selectedColorData?.colorSideImage || selectedColorData?.colorFrontImage;
-                                shouldMirror = !!selectedColorData?.colorSideImage;
-                              }
-                              
-                              // Fallback to default product image
-                              if (!imgUrl) {
-                                const prod = products.find(p => p.id === item.productId);
-                                imgUrl = prod?.imageUrl;
-                              }
-                              
-                              if (!imgUrl) return null;
-                              // Ensure S&S URLs are fully qualified
-                              const fullUrl = imgUrl.startsWith('http') ? imgUrl : 
-                                (imgUrl.startsWith('Images/') || imgUrl.startsWith('/Images/') || imgUrl.startsWith('dw/')) 
-                                  ? `https://www.ssactivewear.com/${imgUrl.startsWith('/') ? imgUrl.slice(1) : imgUrl}`
-                                  : imgUrl;
-                              return (
-                                <img 
-                                  src={fullUrl}
-                                  alt={item.productName}
-                                  className="w-full h-full object-contain"
-                                  style={shouldMirror ? { transform: 'scaleX(-1)' } : undefined}
-                                />
-                              );
-                            })()}
-                            {/* Interactive Artwork Overlay - drag to move, corners to resize */}
-                            {imprint.artworkUrl && imprint.artworkUrl.startsWith('data:image/') && (() => {
-                              const currentView = mockupViews[imprint.id] || 'front';
-                              const locationViewMap: Record<string, string> = {
-                                'Front': 'front',
-                                'Back': 'back',
-                                'Left Chest': 'front',
-                                'Right Chest': 'front',
-                                'Left Sleeve': 'left',
-                                'Right Sleeve': 'right',
-                              };
-                              const artworkView = locationViewMap[imprint.location] || 'front';
-                              if (artworkView !== currentView) return null;
-                              
-                              const containerWidth = 192;
-                              const containerHeight = 224;
-                              const garmentWidthInches = 20;
-                              const pixelsPerInch = (containerWidth * 0.8) / garmentWidthInches;
-                              const artWidthPx = imprint.artworkWidth * pixelsPerInch;
-                              const artHeightPx = imprint.artworkHeight * pixelsPerInch;
-                              
-                              const posX = (imprint.artworkX ?? 50);
-                              const posY = (imprint.artworkY ?? 48);
-                              
-                              return (
-                                <DraggableArtwork
-                                  artworkUrl={imprint.artworkUrl}
-                                  widthPx={artWidthPx}
-                                  heightPx={artHeightPx}
-                                  posX={posX}
-                                  posY={posY}
-                                  containerWidth={containerWidth}
-                                  containerHeight={containerHeight}
-                                  pixelsPerInch={pixelsPerInch}
-                                  onUpdate={(newWidth, newHeight, newX, newY) => {
-                                    const widthInches = newWidth / pixelsPerInch;
-                                    const heightInches = newHeight / pixelsPerInch;
-                                    updateImprint(item.id, imprint.id, "artworkWidth", Math.round(widthInches * 10) / 10);
-                                    updateImprint(item.id, imprint.id, "artworkHeight", Math.round(heightInches * 10) / 10);
-                                    updateImprint(item.id, imprint.id, "artworkX", Math.round(newX * 10) / 10);
-                                    updateImprint(item.id, imprint.id, "artworkY", Math.round(newY * 10) / 10);
-                                  }}
-                                />
-                              );
-                            })()}
-                            {/* Show indicator for vector files since they can't be overlaid */}
-                            {imprint.artworkUrl && !imprint.artworkUrl.startsWith('data:image/') && (
-                              <div className="absolute inset-0 flex items-center justify-center">
-                                <div className="bg-white/80 dark:bg-gray-800/80 rounded px-2 py-1 text-xs text-center">
-                                  Vector artwork uploaded
-                                </div>
-                              </div>
-                            )}
-                            {/* View & Location indicator */}
-                            <Badge 
-                              variant="secondary" 
-                              className="absolute bottom-1 left-1 text-xs py-0 px-1"
-                            >
-                              {imprint.location}
-                            </Badge>
-                          </div>
-                        </div>
-                      )}
                     </div>
                     </div>
                     );
@@ -1959,14 +1659,20 @@ export default function CreateQuote() {
         onClose={() => setMockupBuilderOpen(false)}
         productsFromOrder={lineItems
           .filter(li => li.productId || li.productName || li.description)
-          .map(li => ({
-            name: li.productName || li.description || `Product ${li.supplierStyleId || ''}`,
-            color: li.color,
-            imageUrl: li.imageUrl || '',
-            styleNumber: li.supplierStyleId || undefined,
-            supplierStyleId: li.supplierStyleId || undefined,
-            quantity: getTotalQuantity(li),
-          }))}
+          .map(li => {
+            // Extract style number from product name (e.g., "Comfort Colors 1717" -> "1717")
+            const nameMatch = li.productName?.match(/(\d{3,}[A-Z]?)/i);
+            const styleFromName = nameMatch ? nameMatch[1] : undefined;
+            return {
+              name: li.productName || li.description || `Product ${li.supplierStyleId || ''}`,
+              color: li.color,
+              imageUrl: li.imageUrl || '',
+              // Use style number from name for catalog lookup, supplierStyleId as backup
+              styleNumber: styleFromName || li.supplierStyleId || undefined,
+              supplierStyleId: li.supplierStyleId || undefined,
+              quantity: getTotalQuantity(li),
+            };
+          })}
         orderId={editingQuoteId || tempQuoteId}
         onMockupCreated={(mockup) => {
           setSavedMockups(prev => [...prev, mockup]);
