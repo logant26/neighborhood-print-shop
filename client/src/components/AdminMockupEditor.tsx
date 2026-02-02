@@ -559,6 +559,8 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             {/* Left Sidebar - Product Selection */}
             <div className="w-64 border-r bg-muted/20 p-4 overflow-y-auto">
               <h3 className="font-medium mb-1">Choose a line item product</h3>
+              {/* Debug: show target color */}
+              <p className="text-xs text-orange-500 mb-1">Target: {targetColor || 'none'} | Selected: {selectedColor || 'none'}</p>
               <p className="text-xs text-muted-foreground mb-4">
                 Start by picking a line item product to create a mockup for.
               </p>
