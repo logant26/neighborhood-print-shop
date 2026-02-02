@@ -215,18 +215,21 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     enabled: !!productStyleNumber,
   });
   
-  // Get the correct supplierStyleId from catalog
-  const correctSupplierStyleId = catalogLookup?.products?.[0]?.supplierStyleId || productStyleNumber;
+  // Get the correct supplierStyleId from catalog - ONLY use catalog result, don't fallback to productStyleNumber yet
+  const catalogSupplierStyleId = catalogLookup?.products?.[0]?.supplierStyleId;
+  const catalogLookupComplete = catalogLookup !== undefined;
   
   // Step 2: Fetch from S&S API with correct ID (EXACTLY like customer OrderBuilder lines 431-438)
-  const { data: ssProductImages } = useQuery<{ success: boolean; products: any[] }>({
-    queryKey: ['/api/ss-activewear/products', correctSupplierStyleId],
+  // Only enable after catalog lookup completes to ensure we have the correct ID
+  const { data: ssProductImages, isLoading: ssLoading } = useQuery<{ success: boolean; products: any[] }>({
+    queryKey: ['/api/ss-activewear/products', catalogSupplierStyleId || productStyleNumber],
     queryFn: async () => {
-      console.log('[AdminMockup] S&S API fetch for ID:', correctSupplierStyleId);
-      const res = await fetch(`/api/ss-activewear/products/${correctSupplierStyleId}`);
+      const styleId = catalogSupplierStyleId || productStyleNumber;
+      console.log('[AdminMockup] S&S API fetch for ID:', styleId, '(catalog found:', !!catalogSupplierStyleId, ')');
+      const res = await fetch(`/api/ss-activewear/products/${styleId}`);
       return res.json();
     },
-    enabled: !!correctSupplierStyleId,
+    enabled: !!productStyleNumber && catalogLookupComplete,
   });
   
   // Check if this is a custom product (URL-imported like SanMar)
