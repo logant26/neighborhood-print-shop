@@ -587,7 +587,12 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
                       data-testid={`button-select-product-${index}`}
                     >
                       <p className="font-medium text-sm truncate">
-                        {product.styleNumber || 'Product'} - {product.color || 'Default'}
+                        {product.styleNumber || 'Product'} - {
+                          // Extract color from name if color field is empty/placeholder
+                          (product.color && product.color.toLowerCase() !== 'to be discussed')
+                            ? product.color
+                            : (product.name?.match(/\s-\s+([^-]+?)$/)?.[1] || 'Default')
+                        }
                       </p>
                       <p className="text-xs text-muted-foreground truncate">{product.name}</p>
                       {product.quantity && (
