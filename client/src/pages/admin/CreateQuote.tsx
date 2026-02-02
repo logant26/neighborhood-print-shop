@@ -1660,9 +1660,25 @@ export default function CreateQuote() {
         productsFromOrder={lineItems
           .filter(li => li.productId || li.productName || li.description)
           .map(li => {
-            // Extract style number from product name (e.g., "Comfort Colors 1717" -> "1717")
+            // Extract style number from product name or description
+            // Try description first (e.g., "Comfort Colors 1717" -> "1717")
+            // Then try product name (e.g., "1822 - Ice Blue" -> "1822")
+            const descMatch = li.description?.match(/(\d{3,}[A-Z]?)/i);
             const nameMatch = li.productName?.match(/(\d{3,}[A-Z]?)/i);
+            // Prefer description style (usually the actual style like "1717") over name (often supplier ID like "1822")
+            const styleFromDesc = descMatch ? descMatch[1] : undefined;
             const styleFromName = nameMatch ? nameMatch[1] : undefined;
+            
+            if (import.meta.env.DEV) {
+              console.log('[CreateQuote] Line item mapping:', {
+                productName: li.productName,
+                description: li.description,
+                color: li.color,
+                styleFromDesc,
+                styleFromName,
+                supplierStyleId: li.supplierStyleId
+              });
+            }
             
             // Extract color from product name if color field is empty/placeholder
             // Pattern: "Brand Style# - ColorName" or just "- ColorName"
@@ -1678,8 +1694,8 @@ export default function CreateQuote() {
               name: li.productName || li.description || `Product ${li.supplierStyleId || ''}`,
               color: effectiveColor,
               imageUrl: li.imageUrl || '',
-              // Use style number from name for catalog lookup, supplierStyleId as backup
-              styleNumber: styleFromName || li.supplierStyleId || undefined,
+              // Use style from description first (actual style), then name, then supplierStyleId
+              styleNumber: styleFromDesc || styleFromName || li.supplierStyleId || undefined,
               supplierStyleId: li.supplierStyleId || undefined,
               quantity: getTotalQuantity(li),
             };

@@ -340,25 +340,35 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     if (finalColorVariants.length > 0) {
       // Try to match product color from order
       const productColor = selectedProduct?.color?.toLowerCase().trim() || '';
-      if (import.meta.env.DEV) console.log('[MockupEditor] Matching color:', productColor, 'from variants:', finalColorVariants.map(v => v.colorName));
+      if (import.meta.env.DEV) {
+        console.log('[MockupEditor] Product color to match:', productColor);
+        console.log('[MockupEditor] Available variants:', finalColorVariants.map(v => v.colorName).join(', '));
+      }
       
       if (productColor) {
         const matchingVariant = finalColorVariants.find((v: ColorVariant) => {
           const variantColor = v.colorName?.toLowerCase().trim() || '';
-          return variantColor === productColor ||
+          const isMatch = variantColor === productColor ||
             variantColor.includes(productColor) ||
             productColor.includes(variantColor);
+          if (import.meta.env.DEV && isMatch) {
+            console.log('[MockupEditor] Match found:', v.colorName, 'for', productColor);
+          }
+          return isMatch;
         });
         
         if (matchingVariant) {
-          if (import.meta.env.DEV) console.log('[MockupEditor] Found matching color:', matchingVariant.colorName);
+          if (import.meta.env.DEV) console.log('[MockupEditor] Setting selected color:', matchingVariant.colorName);
           setSelectedColor(matchingVariant.colorName);
           return;
+        } else {
+          if (import.meta.env.DEV) console.log('[MockupEditor] No match found for:', productColor);
         }
       }
       
       // Only use first color if no match found and no color currently selected
       if (!selectedColor) {
+        if (import.meta.env.DEV) console.log('[MockupEditor] Defaulting to first color:', finalColorVariants[0]?.colorName);
         setSelectedColor(finalColorVariants[0]?.colorName || '');
       }
     }
