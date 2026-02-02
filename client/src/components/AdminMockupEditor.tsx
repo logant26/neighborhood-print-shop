@@ -203,57 +203,82 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     setDirectColorVariants([]);
   }, [safeIndex]);
   
-  // DIRECT IMAGE FETCH - bypasses all complex enrichment logic
-  // This is a simple, independent path to get the product image
+  // DIRECT IMAGE FETCH - simple approach that mirrors customer OrderBuilder
+  // Uses safeIndex as key dependency to ensure it runs when product changes
+  const [fetchKey, setFetchKey] = useState(0);
+  
+  // Force refetch when safeIndex changes
+  useEffect(() => {
+    setFetchKey(prev => prev + 1);
+  }, [safeIndex]);
+  
   useEffect(() => {
     if (!selectedProduct) return;
     
+    let cancelled = false;
+    
     const fetchImage = async () => {
-      // Extract style number from product name
-      const extractedStyle = selectedProduct.name ? extractStyleNumber(selectedProduct.name) : null;
-      const styleToLookup = selectedProduct.styleNumber || extractedStyle || selectedProduct.supplierStyleId;
+      // Extract style number from product name (e.g., "Comfort Colors 1717" -> "1717")
+      const nameMatch = selectedProduct.name?.match(/(\d{3,}[A-Z]?)/i);
+      const extractedStyle = nameMatch ? nameMatch[1] : null;
+      const styleToLookup = extractedStyle || selectedProduct.styleNumber || selectedProduct.supplierStyleId;
       
       if (!styleToLookup) {
-        console.log('[DirectFetch] No style number to lookup');
+        console.log('[DirectFetch] No style to lookup from:', selectedProduct.name);
         return;
       }
       
-      console.log('[DirectFetch] Looking up style:', styleToLookup);
+      console.log('[DirectFetch] Starting fetch for style:', styleToLookup, 'from product:', selectedProduct.name);
       
       try {
-        // First, get the correct supplierStyleId from catalog
+        // Step 1: Get the correct supplierStyleId from catalog
         const catalogRes = await fetch(`/api/catalog/products/by-style/${encodeURIComponent(styleToLookup)}`);
         const catalogData = await catalogRes.json();
+        
+        if (cancelled) return;
         
         let supplierStyleId = styleToLookup;
         if (catalogData.success && catalogData.products?.[0]?.supplierStyleId) {
           supplierStyleId = catalogData.products[0].supplierStyleId;
-          console.log('[DirectFetch] Found supplierStyleId:', supplierStyleId);
+          console.log('[DirectFetch] Catalog lookup: display style', styleToLookup, '-> API ID', supplierStyleId);
+        } else {
+          console.log('[DirectFetch] No catalog match, using raw style:', styleToLookup);
         }
         
-        // Now fetch from S&S API
+        // Step 2: Fetch from S&S API with correct ID
         const ssRes = await fetch(`/api/ss-activewear/products/${supplierStyleId}`);
         const ssData = await ssRes.json();
         
+        if (cancelled) return;
+        
+        console.log('[DirectFetch] S&S API response:', ssData.success, ssData.products?.length || 0, 'products');
+        
         if (ssData.success && ssData.products?.length > 0) {
-          // Build color variants
-          const variants: ColorVariant[] = [];
+          // Build color variants from S&S data
+          const variantMap = new Map<string, ColorVariant>();
           ssData.products.forEach((p: any) => {
-            if (p.colorName && !variants.find(v => v.colorName === p.colorName)) {
-              variants.push({
+            if (p.colorName && !variantMap.has(p.colorName)) {
+              variantMap.set(p.colorName, {
                 colorName: p.colorName,
                 colorCode: p.colorCode || '',
                 colorHex: p.colorHex || '#ccc',
                 imageUrl: p.colorFrontImage || '',
+                backImage: p.colorBackImage || '',
                 backImageUrl: p.colorBackImage || '',
+                sideImage: p.colorSideImage || p.colorDirectSideImage || '',
                 sideImageUrl: p.colorSideImage || p.colorDirectSideImage || '',
               });
             }
           });
           
+          const variants = Array.from(variantMap.values());
+          console.log('[DirectFetch] Built', variants.length, 'color variants');
+          
+          if (cancelled) return;
+          
           setDirectColorVariants(variants);
           
-          // Set the first image or match by color
+          // Find matching color or use first
           const productColor = selectedProduct.color?.toLowerCase() || '';
           const matchingVariant = variants.find(v => 
             v.colorName?.toLowerCase() === productColor ||
@@ -262,7 +287,8 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           );
           
           const imageUrl = matchingVariant?.imageUrl || variants[0]?.imageUrl || ssData.products[0].colorFrontImage;
-          console.log('[DirectFetch] Setting image URL:', imageUrl);
+          console.log('[DirectFetch] Final image URL:', imageUrl, 'for color:', matchingVariant?.colorName || variants[0]?.colorName);
+          
           setDirectImageUrl(imageUrl);
           
           if (matchingVariant) {
@@ -270,6 +296,8 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           } else if (variants[0]) {
             setSelectedColor(variants[0].colorName);
           }
+        } else {
+          console.log('[DirectFetch] No products returned from S&S API');
         }
       } catch (e) {
         console.error('[DirectFetch] Error:', e);
@@ -277,7 +305,9 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     };
     
     fetchImage();
-  }, [selectedProduct?.name, selectedProduct?.styleNumber, selectedProduct?.supplierStyleId, selectedProduct?.color]);
+    
+    return () => { cancelled = true; };
+  }, [fetchKey, selectedProduct]);
   
   const styleIdForQuery = selectedProduct?.supplierStyleId || selectedProduct?.styleNumber || "";
   
