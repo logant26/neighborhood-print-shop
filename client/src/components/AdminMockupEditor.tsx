@@ -328,19 +328,34 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const sanmarDirectImage = sanmarProductImages?.products?.[0]?.colorFrontImage || null;
   const catalogDirectImage = catalogProduct?.imageUrl || null;
   
-  // Set selected color when we get data
+  // Set selected color when we get data - auto-match to product's color from order
   useEffect(() => {
-    if (finalColorVariants.length > 0 && !selectedColor) {
-      // Try to match product color
-      const productColor = selectedProduct?.color?.toLowerCase() || '';
-      const matchingVariant = finalColorVariants.find((v: ColorVariant) => 
-        v.colorName?.toLowerCase() === productColor ||
-        v.colorName?.toLowerCase().includes(productColor) ||
-        productColor.includes(v.colorName?.toLowerCase() || '')
-      );
-      setSelectedColor(matchingVariant?.colorName || finalColorVariants[0]?.colorName || '');
+    if (finalColorVariants.length > 0) {
+      // Try to match product color from order
+      const productColor = selectedProduct?.color?.toLowerCase().trim() || '';
+      if (import.meta.env.DEV) console.log('[MockupEditor] Matching color:', productColor, 'from variants:', finalColorVariants.map(v => v.colorName));
+      
+      if (productColor) {
+        const matchingVariant = finalColorVariants.find((v: ColorVariant) => {
+          const variantColor = v.colorName?.toLowerCase().trim() || '';
+          return variantColor === productColor ||
+            variantColor.includes(productColor) ||
+            productColor.includes(variantColor);
+        });
+        
+        if (matchingVariant) {
+          if (import.meta.env.DEV) console.log('[MockupEditor] Found matching color:', matchingVariant.colorName);
+          setSelectedColor(matchingVariant.colorName);
+          return;
+        }
+      }
+      
+      // Only use first color if no match found and no color currently selected
+      if (!selectedColor) {
+        setSelectedColor(finalColorVariants[0]?.colorName || '');
+      }
     }
-  }, [finalColorVariants, selectedColor, selectedProduct?.color]);
+  }, [finalColorVariants, selectedProduct?.color, safeIndex]);
   
   // Use finalColorVariants (S&S or catalog fallback)
   const colorVariants = finalColorVariants;
