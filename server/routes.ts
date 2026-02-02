@@ -1176,6 +1176,7 @@ export async function registerRoutes(
         totalPrice: order.totalPrice,
         items: items,
         fees: quoteData.fees || [],
+        mockups: quoteData.mockups || [],
         nickname: quoteData.nickname || order.orderNumber,
         customerNotes: quoteData.customerNotes || order.specialInstructions || '',
         productionNotes: quoteData.productionNotes || '',
@@ -1197,7 +1198,7 @@ export async function registerRoutes(
       const { 
         contactName, contactEmail, contactPhone, organization, 
         nickname, customerNotes, productionNotes,
-        items, fees, 
+        items, fees, mockups,
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice, 
         customerDiscountPercent, customerDiscountAmount,
         sendEmail, isRush
@@ -1214,6 +1215,7 @@ export async function registerRoutes(
         productionNotes: productionNotes || null,
         items: items || [],
         fees: fees || [],
+        mockups: mockups || [],
         totalQuantity: totalQuantity || 0,
         itemTotal: itemTotal || 0,
         feesTotal: feesTotal || 0,
@@ -1337,7 +1339,7 @@ export async function registerRoutes(
       const { 
         contactName, contactEmail, contactPhone, organization,
         nickname, customerNotes, productionNotes,
-        items, fees,
+        items, fees, mockups,
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice,
         customerDiscountPercent, customerDiscountAmount,
         isRush
@@ -1359,6 +1361,7 @@ export async function registerRoutes(
         productionNotes: productionNotes ?? existingQuoteData.productionNotes ?? null,
         items: items ?? existingQuoteData.items ?? [],
         fees: fees ?? existingQuoteData.fees ?? [],
+        mockups: mockups ?? existingQuoteData.mockups ?? [],
         totalQuantity: totalQuantity ?? existingQuoteData.totalQuantity ?? 0,
         itemTotal: itemTotal ?? existingQuoteData.itemTotal ?? 0,
         feesTotal: feesTotal ?? existingQuoteData.feesTotal ?? 0,

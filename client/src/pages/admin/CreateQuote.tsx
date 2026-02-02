@@ -1,7 +1,8 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation, useRoute } from "wouter";
-import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight, ImageIcon, Upload, X } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight, ImageIcon, Upload, X, Wand2 } from "lucide-react";
+import { AdminMockupEditor } from "@/components/AdminMockupEditor";
 import { 
   SCREEN_PRINT_FACILITY_COSTS, 
   EMBROIDERY_FACILITY_COSTS,
@@ -281,6 +282,9 @@ export default function CreateQuote() {
   const [, params] = useRoute("/admin/quote/:id");
   const editingQuoteId = params?.id;
   const isEditMode = !!editingQuoteId;
+  
+  // Generate a temporary ID for new quotes (used for mockup uploads)
+  const tempQuoteId = useMemo(() => `temp-${crypto.randomUUID()}`, []);
 
   // Quote header fields
   const [nickname, setNickname] = useState("");
@@ -332,6 +336,10 @@ export default function CreateQuote() {
   
   // Mockup view state per imprint - tracks which view (front/back/left/right) is shown
   const [mockupViews, setMockupViews] = useState<Record<string, 'front' | 'back' | 'left' | 'right'>>({});
+  
+  // Mockup builder state
+  const [mockupBuilderOpen, setMockupBuilderOpen] = useState(false);
+  const [savedMockups, setSavedMockups] = useState<{ name: string; imageUrl: string }[]>([]);
 
   // Fetch all products for autocomplete
   const { data: productsData } = useQuery<{ products: SupplierProduct[] }>({
@@ -354,6 +362,7 @@ export default function CreateQuote() {
     totalPrice: string;
     items: any[];
     fees: any[];
+    mockups?: { name: string; imageUrl: string }[];
     nickname: string;
     customerNotes: string;
     productionNotes: string;
@@ -439,6 +448,11 @@ export default function CreateQuote() {
           isTaxed: fee.isTaxed || false,
         }));
         setFees(existingFees);
+      }
+      
+      // Populate mockups
+      if (data.mockups && data.mockups.length > 0) {
+        setSavedMockups(data.mockups);
       }
       
       setIsDataLoaded(true);
@@ -880,7 +894,9 @@ export default function CreateQuote() {
         customerDiscountPercent: customerDiscountPercent || 0,
         customerDiscountAmount: customerDiscountAmount || 0,
         totalPrice: grandTotal,
-        sendEmail
+        sendEmail,
+        mockups: savedMockups,
+        tempQuoteId: isEditMode ? undefined : tempQuoteId,
       };
 
       if (isEditMode && editingQuoteId) {
@@ -1041,6 +1057,16 @@ export default function CreateQuote() {
             >
               <FolderPlus className="h-4 w-4 mr-1" />
               New Category
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setMockupBuilderOpen(true)}
+              disabled={lineItems.filter(li => li.productId || li.productName).length === 0}
+              data-testid="button-mockup-builder"
+            >
+              <Wand2 className="h-4 w-4 mr-1" />
+              Mockup Builder
             </Button>
             <Popover open={sizeSettingsOpen} onOpenChange={setSizeSettingsOpen}>
               <PopoverTrigger asChild>
@@ -1811,6 +1837,41 @@ export default function CreateQuote() {
         </CardContent>
       </Card>
 
+      {/* Saved Mockups Section */}
+      {savedMockups.length > 0 && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-4 pb-4">
+            <CardTitle className="text-lg">Saved Mockups</CardTitle>
+            <Badge variant="secondary">{savedMockups.length} mockup(s)</Badge>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              {savedMockups.map((mockup, index) => (
+                <div key={index} className="relative group">
+                  <img 
+                    src={mockup.imageUrl} 
+                    alt={mockup.name}
+                    className="w-full aspect-square object-contain rounded-md border bg-background"
+                  />
+                  <div className="absolute bottom-0 left-0 right-0 bg-background/80 px-2 py-1 text-xs truncate">
+                    {mockup.name}
+                  </div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                    onClick={() => setSavedMockups(prev => prev.filter((_, i) => i !== index))}
+                    data-testid={`button-remove-mockup-${index}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Summary Section */}
       <Card>
         <CardContent className="pt-6">
@@ -1891,6 +1952,30 @@ export default function CreateQuote() {
           </Button>
         </div>
       </div>
+
+      {/* Mockup Builder Dialog */}
+      <AdminMockupEditor
+        isOpen={mockupBuilderOpen}
+        onClose={() => setMockupBuilderOpen(false)}
+        productsFromOrder={lineItems
+          .filter(li => li.productId || li.productName || li.description)
+          .map(li => ({
+            name: li.productName || li.description || `Product ${li.supplierStyleId || ''}`,
+            color: li.color,
+            imageUrl: li.imageUrl || '',
+            styleNumber: li.supplierStyleId || undefined,
+            supplierStyleId: li.supplierStyleId || undefined,
+            quantity: getTotalQuantity(li),
+          }))}
+        orderId={editingQuoteId || tempQuoteId}
+        onMockupCreated={(mockup) => {
+          setSavedMockups(prev => [...prev, mockup]);
+          toast({
+            title: "Mockup Created",
+            description: `${mockup.name} has been saved to the quote.`,
+          });
+        }}
+      />
     </div>
   );
 }
