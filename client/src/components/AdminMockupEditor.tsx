@@ -335,6 +335,11 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     ? ssColorVariants 
     : (sanmarColorVariants.length > 0 ? sanmarColorVariants : catalogColorVariants);
   
+  console.log('[AdminMockup] Final variants source:', 
+    ssColorVariants.length > 0 ? 'S&S' : (sanmarColorVariants.length > 0 ? 'SanMar' : 'Catalog'),
+    'count:', finalColorVariants.length,
+    'colors:', finalColorVariants.slice(0, 5).map(v => v.colorName).join(', '));
+  
   // Get direct image - prioritize S&S, then SanMar, then catalog
   const ssDirectImage = ssProductImages?.products?.[0]?.colorFrontImage || null;
   const sanmarDirectImage = sanmarProductImages?.products?.[0]?.colorFrontImage || null;
