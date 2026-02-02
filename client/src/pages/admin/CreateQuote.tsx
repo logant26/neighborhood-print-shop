@@ -1669,16 +1669,15 @@ export default function CreateQuote() {
             const styleFromDesc = descMatch ? descMatch[1] : undefined;
             const styleFromName = nameMatch ? nameMatch[1] : undefined;
             
-            if (import.meta.env.DEV) {
-              console.log('[CreateQuote] Line item mapping:', {
-                productName: li.productName,
-                description: li.description,
-                color: li.color,
-                styleFromDesc,
-                styleFromName,
-                supplierStyleId: li.supplierStyleId
-              });
-            }
+            // Force log to debug
+            console.log('[CreateQuote] Line item mapping:', {
+              productName: li.productName,
+              description: li.description,
+              color: li.color,
+              styleFromDesc,
+              styleFromName,
+              supplierStyleId: li.supplierStyleId
+            });
             
             // Extract color from product name or description if color field is empty/placeholder
             // Pattern: "Brand Style# - ColorName" or just "- ColorName"
