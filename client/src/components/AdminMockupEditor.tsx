@@ -286,6 +286,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     if (products.length === 0) return [];
     
     console.log('[AdminMockup] Using SanMar products:', products.length);
+    console.log('[AdminMockup] SanMar colors available:', products.map((p: any) => p.colorName).join(', '));
     
     return products.map((p: any) => ({
       colorName: p.colorName || '',
