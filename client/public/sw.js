@@ -1,6 +1,6 @@
-const CACHE_NAME = 'nps-admin-v2';
-const STATIC_CACHE = 'nps-static-v2';
-const DYNAMIC_CACHE = 'nps-dynamic-v2';
+const CACHE_NAME = 'nps-admin-v3';
+const STATIC_CACHE = 'nps-static-v3';
+const DYNAMIC_CACHE = 'nps-dynamic-v3';
 
 const STATIC_ASSETS = [
   '/',
@@ -52,7 +52,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   
-  if (url.pathname.match(/\.(js|css|png|jpg|jpeg|svg|woff2?)$/)) {
+  // Use networkFirst for JS/CSS to ensure updates are picked up
+  if (url.pathname.match(/\.(js|css)$/)) {
+    event.respondWith(networkFirst(request));
+    return;
+  }
+  
+  // Cache images and fonts
+  if (url.pathname.match(/\.(png|jpg|jpeg|svg|woff2?)$/)) {
     event.respondWith(cacheFirst(request));
     return;
   }
