@@ -1663,9 +1663,20 @@ export default function CreateQuote() {
             // Extract style number from product name (e.g., "Comfort Colors 1717" -> "1717")
             const nameMatch = li.productName?.match(/(\d{3,}[A-Z]?)/i);
             const styleFromName = nameMatch ? nameMatch[1] : undefined;
+            
+            // Extract color from product name if color field is empty/placeholder
+            // Pattern: "Brand Style# - ColorName" or just "- ColorName"
+            let effectiveColor = li.color;
+            if (!effectiveColor || effectiveColor === 'To be discussed' || effectiveColor === '') {
+              const colorMatch = li.productName?.match(/\s-\s+(.+?)$/i);
+              if (colorMatch) {
+                effectiveColor = colorMatch[1].trim();
+              }
+            }
+            
             return {
               name: li.productName || li.description || `Product ${li.supplierStyleId || ''}`,
-              color: li.color,
+              color: effectiveColor,
               imageUrl: li.imageUrl || '',
               // Use style number from name for catalog lookup, supplierStyleId as backup
               styleNumber: styleFromName || li.supplierStyleId || undefined,
