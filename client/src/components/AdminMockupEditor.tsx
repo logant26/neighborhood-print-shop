@@ -345,53 +345,48 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const sanmarDirectImage = sanmarProductImages?.products?.[0]?.colorFrontImage || null;
   const catalogDirectImage = catalogProduct?.imageUrl || null;
   
-  // Set selected color when we get data - auto-match to product's color from order
-  useEffect(() => {
-    if (finalColorVariants.length > 0) {
-      // Get product color - first try the color field, then extract from product name
-      let productColor = selectedProduct?.color?.toLowerCase().trim() || '';
-      
-      // If color is empty or "to be discussed", try to extract from product name
-      // Pattern: "Brand Style# - ColorName" (e.g., "Comfort Colors 1717 - Ivory")
-      if (!productColor || productColor === 'to be discussed') {
-        const nameColorMatch = selectedProduct?.name?.match(/\s-\s+([^-]+?)$/i);
-        if (nameColorMatch) {
-          productColor = nameColorMatch[1].trim().toLowerCase();
-          console.log('[MockupEditor] Extracted color from name:', productColor);
-        }
-      }
-      
-      console.log('[MockupEditor] Product color to match:', productColor);
-      console.log('[MockupEditor] Available variants:', finalColorVariants.map(v => v.colorName).join(', '));
-      
-      if (productColor && productColor !== 'to be discussed') {
-        const matchingVariant = finalColorVariants.find((v: ColorVariant) => {
-          const variantColor = v.colorName?.toLowerCase().trim() || '';
-          const isMatch = variantColor === productColor ||
-            variantColor.includes(productColor) ||
-            productColor.includes(variantColor);
-          if (isMatch) {
-            console.log('[MockupEditor] Match found:', v.colorName, 'for', productColor);
-          }
-          return isMatch;
-        });
-        
-        if (matchingVariant) {
-          console.log('[MockupEditor] Setting selected color:', matchingVariant.colorName);
-          setSelectedColor(matchingVariant.colorName);
-          return;
-        } else {
-          console.log('[MockupEditor] No match found for:', productColor);
-        }
-      }
-      
-      // Only use first color if no match found and no color currently selected
-      if (!selectedColor) {
-        console.log('[MockupEditor] Defaulting to first color:', finalColorVariants[0]?.colorName);
-        setSelectedColor(finalColorVariants[0]?.colorName || '');
+  // Compute the target color to match (memoized to avoid re-computation)
+  const targetColor = useMemo(() => {
+    let color = selectedProduct?.color?.toLowerCase().trim() || '';
+    
+    // If color is empty or "to be discussed", extract from product name
+    if (!color || color === 'to be discussed') {
+      const nameColorMatch = selectedProduct?.name?.match(/\s-\s+([^-]+?)$/i);
+      if (nameColorMatch) {
+        color = nameColorMatch[1].trim().toLowerCase();
       }
     }
-  }, [finalColorVariants, selectedProduct?.color, selectedProduct?.name, safeIndex]);
+    
+    return color;
+  }, [selectedProduct?.color, selectedProduct?.name]);
+  
+  // Set selected color when we get data - auto-match to product's color from order
+  useEffect(() => {
+    if (finalColorVariants.length > 0 && targetColor && targetColor !== 'to be discussed') {
+      // Find matching variant
+      const matchingVariant = finalColorVariants.find((v: ColorVariant) => {
+        const variantColor = v.colorName?.toLowerCase().trim() || '';
+        return variantColor === targetColor ||
+          variantColor.includes(targetColor) ||
+          targetColor.includes(variantColor);
+      });
+      
+      if (matchingVariant) {
+        // Only update if different from current selection
+        if (selectedColor !== matchingVariant.colorName) {
+          console.log('[MockupEditor] Auto-selecting color:', matchingVariant.colorName, 'for target:', targetColor);
+          setSelectedColor(matchingVariant.colorName);
+        }
+        return;
+      }
+    }
+    
+    // Default to first color only if no color selected yet
+    if (finalColorVariants.length > 0 && !selectedColor) {
+      console.log('[MockupEditor] Defaulting to first color:', finalColorVariants[0]?.colorName);
+      setSelectedColor(finalColorVariants[0]?.colorName || '');
+    }
+  }, [finalColorVariants, targetColor, safeIndex]);
   
   // Use finalColorVariants (S&S or catalog fallback)
   const colorVariants = finalColorVariants;
