@@ -263,6 +263,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   // Build color variants from S&S data (for S&S products)
   const ssColorVariants = useMemo(() => {
     const products = ssProductImages?.products || [];
+    console.log('[AdminMockup] S&S products count:', products.length);
     const variantMap = new Map<string, ColorVariant>();
     
     products.forEach((p: any) => {
