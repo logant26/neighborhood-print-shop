@@ -92,10 +92,13 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const [savedMockups, setSavedMockups] = useState<SavedMockup[]>([]);
   const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null);
   
-  // Debug: Log products received (dev only)
+  // Debug: Log products received
   useEffect(() => {
-    if (isOpen && import.meta.env.DEV) {
-      console.log('[MockupEditor] Opened with products:', productsFromOrder.length, productsFromOrder.map(p => ({ name: p.name, styleNumber: p.styleNumber })));
+    if (isOpen) {
+      console.log('[MockupEditor] Opened with products:', productsFromOrder.length);
+      productsFromOrder.forEach((p, i) => {
+        console.log(`[MockupEditor] Product ${i}:`, { name: p.name, color: p.color, styleNumber: p.styleNumber });
+      });
     }
   }, [isOpen, productsFromOrder]);
   
