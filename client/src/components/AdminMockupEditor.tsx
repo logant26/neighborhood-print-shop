@@ -342,41 +342,50 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   // Set selected color when we get data - auto-match to product's color from order
   useEffect(() => {
     if (finalColorVariants.length > 0) {
-      // Try to match product color from order
-      const productColor = selectedProduct?.color?.toLowerCase().trim() || '';
-      if (import.meta.env.DEV) {
-        console.log('[MockupEditor] Product color to match:', productColor);
-        console.log('[MockupEditor] Available variants:', finalColorVariants.map(v => v.colorName).join(', '));
+      // Get product color - first try the color field, then extract from product name
+      let productColor = selectedProduct?.color?.toLowerCase().trim() || '';
+      
+      // If color is empty or "to be discussed", try to extract from product name
+      // Pattern: "Brand Style# - ColorName" (e.g., "Comfort Colors 1717 - Ivory")
+      if (!productColor || productColor === 'to be discussed') {
+        const nameColorMatch = selectedProduct?.name?.match(/\s-\s+([^-]+?)$/i);
+        if (nameColorMatch) {
+          productColor = nameColorMatch[1].trim().toLowerCase();
+          console.log('[MockupEditor] Extracted color from name:', productColor);
+        }
       }
       
-      if (productColor) {
+      console.log('[MockupEditor] Product color to match:', productColor);
+      console.log('[MockupEditor] Available variants:', finalColorVariants.map(v => v.colorName).join(', '));
+      
+      if (productColor && productColor !== 'to be discussed') {
         const matchingVariant = finalColorVariants.find((v: ColorVariant) => {
           const variantColor = v.colorName?.toLowerCase().trim() || '';
           const isMatch = variantColor === productColor ||
             variantColor.includes(productColor) ||
             productColor.includes(variantColor);
-          if (import.meta.env.DEV && isMatch) {
+          if (isMatch) {
             console.log('[MockupEditor] Match found:', v.colorName, 'for', productColor);
           }
           return isMatch;
         });
         
         if (matchingVariant) {
-          if (import.meta.env.DEV) console.log('[MockupEditor] Setting selected color:', matchingVariant.colorName);
+          console.log('[MockupEditor] Setting selected color:', matchingVariant.colorName);
           setSelectedColor(matchingVariant.colorName);
           return;
         } else {
-          if (import.meta.env.DEV) console.log('[MockupEditor] No match found for:', productColor);
+          console.log('[MockupEditor] No match found for:', productColor);
         }
       }
       
       // Only use first color if no match found and no color currently selected
       if (!selectedColor) {
-        if (import.meta.env.DEV) console.log('[MockupEditor] Defaulting to first color:', finalColorVariants[0]?.colorName);
+        console.log('[MockupEditor] Defaulting to first color:', finalColorVariants[0]?.colorName);
         setSelectedColor(finalColorVariants[0]?.colorName || '');
       }
     }
-  }, [finalColorVariants, selectedProduct?.color, safeIndex]);
+  }, [finalColorVariants, selectedProduct?.color, selectedProduct?.name, safeIndex]);
   
   // Use finalColorVariants (S&S or catalog fallback)
   const colorVariants = finalColorVariants;
