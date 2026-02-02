@@ -676,7 +676,14 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
           <h4 className="text-sm font-semibold text-muted-foreground">Order Details</h4>
           <div className="space-y-1 text-sm">
             <p><span className="text-muted-foreground">Garment:</span> {order.garmentStyle}</p>
-            <p><span className="text-muted-foreground">Color:</span> {order.garmentColor}</p>
+            <p><span className="text-muted-foreground">Color:</span> {(() => {
+              // Extract color from garmentStyle if garmentColor is placeholder
+              if (!order.garmentColor || order.garmentColor === 'To be discussed' || order.garmentColor === '') {
+                const colorMatch = order.garmentStyle?.match(/\s-\s+(.+?)$/i);
+                if (colorMatch) return colorMatch[1].trim();
+              }
+              return order.garmentColor;
+            })()}</p>
             <p><span className="text-muted-foreground">Quantity:</span> {order.quantity}</p>
             <p><span className="text-muted-foreground">Print Colors:</span> {order.totalPrintColors}</p>
           </div>
