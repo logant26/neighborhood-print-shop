@@ -1680,13 +1680,28 @@ export default function CreateQuote() {
               });
             }
             
-            // Extract color from product name if color field is empty/placeholder
+            // Extract color from product name or description if color field is empty/placeholder
             // Pattern: "Brand Style# - ColorName" or just "- ColorName"
             let effectiveColor = li.color;
             if (!effectiveColor || effectiveColor === 'To be discussed' || effectiveColor === '') {
-              const colorMatch = li.productName?.match(/\s-\s+(.+?)$/i);
-              if (colorMatch) {
-                effectiveColor = colorMatch[1].trim();
+              // Try product name first (e.g., "1822 - Ice Blue")
+              const nameColorMatch = li.productName?.match(/\s-\s+(.+?)$/i);
+              // Try description second (e.g., "Comfort Colors 1717 - Ivory")
+              const descColorMatch = li.description?.match(/\s-\s+(.+?)$/i);
+              
+              if (nameColorMatch && nameColorMatch[1].toLowerCase() !== 'to be discussed') {
+                effectiveColor = nameColorMatch[1].trim();
+              } else if (descColorMatch) {
+                effectiveColor = descColorMatch[1].trim();
+              }
+              
+              if (import.meta.env.DEV) {
+                console.log('[CreateQuote] Color extraction:', {
+                  originalColor: li.color,
+                  nameColorMatch: nameColorMatch?.[1],
+                  descColorMatch: descColorMatch?.[1],
+                  finalColor: effectiveColor
+                });
               }
             }
             
