@@ -208,12 +208,24 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     setArtworkStates({});
   }, [safeIndex]);
   
-  // EXACTLY LIKE CUSTOMER ORDERBUILDER: Extract style from product name
+  // Use styleNumber prop first (passed from CreateQuote with description extraction),
+  // then try extracting from name as fallback
   const productStyleNumber = useMemo(() => {
-    if (!selectedProduct?.name) return null;
-    const match = selectedProduct.name.match(/(\d{3,}[A-Z]?)/i);
-    return match ? match[1] : null;
-  }, [selectedProduct?.name]);
+    // Priority 1: Use styleNumber prop (already extracted correctly in CreateQuote)
+    if (selectedProduct?.styleNumber) {
+      console.log('[AdminMockup] Using styleNumber prop:', selectedProduct.styleNumber);
+      return selectedProduct.styleNumber;
+    }
+    // Priority 2: Extract from product name
+    if (selectedProduct?.name) {
+      const match = selectedProduct.name.match(/(\d{3,}[A-Z]?)/i);
+      if (match) {
+        console.log('[AdminMockup] Extracted style from name:', match[1]);
+        return match[1];
+      }
+    }
+    return null;
+  }, [selectedProduct?.styleNumber, selectedProduct?.name]);
   
   // Step 1: Look up catalog to get correct supplierStyleId (like customer builder)
   const { data: catalogLookup } = useQuery<{ success: boolean; products: any[] }>({
