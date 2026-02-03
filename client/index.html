@@ -35,12 +35,25 @@
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
+      // Skip service worker in development to prevent caching issues
+      const isDev = window.location.hostname.includes('replit') || 
+                   window.location.hostname === 'localhost' ||
+                   window.location.hostname === '127.0.0.1';
+      
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.log('SW registered'))
-            .catch(err => console.log('SW registration failed:', err));
-        });
+        if (isDev) {
+          // Unregister any existing service workers in development
+          navigator.serviceWorker.getRegistrations().then(registrations => {
+            registrations.forEach(reg => reg.unregister());
+          });
+          console.log('SW disabled in development');
+        } else {
+          window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js')
+              .then(reg => console.log('SW registered'))
+              .catch(err => console.log('SW registration failed:', err));
+          });
+        }
       }
     </script>
   </body>
