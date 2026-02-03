@@ -1,6 +1,6 @@
-const CACHE_NAME = 'nps-admin-v3';
-const STATIC_CACHE = 'nps-static-v3';
-const DYNAMIC_CACHE = 'nps-dynamic-v3';
+const CACHE_NAME = 'nps-admin-v4';
+const STATIC_CACHE = 'nps-static-v4';
+const DYNAMIC_CACHE = 'nps-dynamic-v4';
 
 const STATIC_ASSETS = [
   '/',
