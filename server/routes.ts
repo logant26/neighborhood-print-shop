@@ -1413,9 +1413,7 @@ export async function registerRoutes(
       const updatedOrder = await storage.updateWholesaleOrder(order.id, updateData);
       
       // Add status history entry
-      await storage.addOrderStatusHistoryEntry(order.id, order.status, "Quote updated by admin", {
-        activityType: "order_updated",
-      });
+      await storage.addOrderStatusHistoryEntry(order.id, order.status, "Quote updated by admin");
       
       res.json({ success: true, order: updatedOrder });
     } catch (error: any) {
