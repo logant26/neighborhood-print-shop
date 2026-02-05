@@ -243,24 +243,28 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const catalogLookupComplete = catalogLookup !== undefined;
   
   // Step 2: Fetch from S&S API with correct ID (EXACTLY like customer OrderBuilder lines 431-438)
-  // Only enable after catalog lookup completes to ensure we have the correct ID
+  // CRITICAL: Only enable when we have a valid supplierStyleId from catalog - do NOT fallback to raw style number
+  // The S&S API requires the numeric ID (like "1822") not the display style (like "1717")
   const { data: ssProductImages, isLoading: ssLoading } = useQuery<{ success: boolean; products: any[] }>({
-    queryKey: ['/api/ss-activewear/products', catalogSupplierStyleId || productStyleNumber],
+    queryKey: ['/api/ss-activewear/products', catalogSupplierStyleId],
     queryFn: async () => {
-      const styleId = catalogSupplierStyleId || productStyleNumber;
-      console.log('[AdminMockup] S&S API fetch for ID:', styleId, '(catalog found:', !!catalogSupplierStyleId, ')');
-      const res = await fetch(`/api/ss-activewear/products/${styleId}`);
+      console.log('[AdminMockup] S&S API fetch for supplierStyleId:', catalogSupplierStyleId);
+      const res = await fetch(`/api/ss-activewear/products/${catalogSupplierStyleId}`);
       return res.json();
     },
-    enabled: !!productStyleNumber && catalogLookupComplete,
+    // Only call S&S API when we have a valid catalog-lookup supplierStyleId
+    enabled: !!catalogSupplierStyleId,
   });
   
   // Check if this is a custom product (URL-imported like SanMar)
   const catalogProduct = catalogLookup?.products?.[0];
   const isCustomProduct = catalogProduct?.isCustomProduct || false;
   
-  // Step 3: Try SanMar API as fallback (when S&S returns nothing)
-  const ssHasNoProducts = ssProductImages?.success && (!ssProductImages?.products || ssProductImages.products.length === 0);
+  // Step 3: Try SanMar API as fallback (when S&S returns nothing or catalog found no S&S product)
+  // This handles SanMar products that aren't in the S&S catalog
+  const ssHasNoProducts = catalogSupplierStyleId 
+    ? (ssProductImages?.success && (!ssProductImages?.products || ssProductImages.products.length === 0))
+    : catalogLookupComplete; // No S&S product found in catalog
   const { data: sanmarProductImages } = useQuery<{ success: boolean; products: any[] }>({
     queryKey: ['/api/sanmar/products', productStyleNumber, selectedProduct?.color],
     queryFn: async () => {
