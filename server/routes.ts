@@ -2302,6 +2302,142 @@ Neighborhood Print Shop Team`,
     }
   });
 
+  // Consolidated product lookup for admin mockup builder
+  // Takes a style number (like "1717") and returns full product data with all color variants
+  // This handles: catalog lookup -> S&S API fetch -> SanMar fallback in one call
+  app.get("/api/admin/mockup-product/:styleNumber", async (req, res) => {
+    try {
+      const { styleNumber } = req.params;
+      const { color } = req.query;
+      console.log(`[MockupProduct] Looking up style: ${styleNumber}, color hint: ${color || 'none'}`);
+      
+      // Step 1: Look up in catalog to get supplierStyleId
+      const catalogProduct = await storage.getSupplierProductByStyleNumber(styleNumber);
+      const supplierStyleId = catalogProduct?.supplierStyleId;
+      
+      if (!supplierStyleId) {
+        console.log(`[MockupProduct] No catalog product found for ${styleNumber}, trying SanMar directly`);
+        // Try SanMar by scraping the product page (same as /api/sanmar/products endpoint)
+        try {
+          const sanmarUrl = `https://www.sanmar.com/p/${styleNumber}`;
+          const { importProductFromUrl } = await import('./urlProductImporter');
+          const result = await importProductFromUrl(sanmarUrl);
+          
+          if (result.success && result.data) {
+            const products = (result.data.colors || []).map((c: any) => ({
+              styleID: styleNumber,
+              styleName: styleNumber,
+              colorName: c.name || 'Default',
+              colorHex: c.hexCode || '#ccc',
+              colorFrontImage: c.imageUrl || result.data?.imageUrl || '',
+              colorBackImage: '',
+              colorSideImage: '',
+              colorDirectSideImage: '',
+            }));
+            
+            if (products.length === 0 && result.data.imageUrl) {
+              products.push({
+                styleID: styleNumber,
+                styleName: styleNumber,
+                colorName: color?.toString() || 'Default',
+                colorHex: '#ccc',
+                colorFrontImage: result.data.imageUrl,
+                colorBackImage: '',
+                colorSideImage: '',
+                colorDirectSideImage: '',
+              });
+            }
+            
+            console.log(`[MockupProduct] SanMar returned ${products.length} colors`);
+            return res.json({ success: true, products, source: 'sanmar', catalogProduct: null });
+          }
+        } catch (e: any) {
+          console.log(`[MockupProduct] SanMar lookup failed: ${e.message}`);
+        }
+        
+        return res.json({ success: true, products: [], source: 'none', catalogProduct: null });
+      }
+      
+      // Step 2: Fetch from S&S API with the correct supplierStyleId
+      console.log(`[MockupProduct] Found supplierStyleId ${supplierStyleId} for style ${styleNumber}`);
+      
+      const accountNumber = process.env.SS_ACTIVEWEAR_ACCOUNT_NUMBER;
+      const apiKey = process.env.SS_ACTIVEWEAR_API_KEY;
+      
+      if (!accountNumber || !apiKey) {
+        return res.json({ 
+          success: true, 
+          products: [], 
+          source: 'catalog_only',
+          catalogProduct,
+          error: "S&S credentials not configured"
+        });
+      }
+      
+      const auth = Buffer.from(`${accountNumber}:${apiKey}`).toString('base64');
+      const ssResponse = await fetch(`https://api.ssactivewear.com/v2/products/?styleID=${supplierStyleId}`, {
+        headers: {
+          'Authorization': `Basic ${auth}`,
+          'Accept': 'application/json',
+        },
+      });
+      
+      if (!ssResponse.ok) {
+        console.log(`[MockupProduct] S&S API returned ${ssResponse.status}`);
+        // Return catalog product data as fallback
+        return res.json({ 
+          success: true, 
+          products: [], 
+          source: 'catalog_only',
+          catalogProduct 
+        });
+      }
+      
+      const ssData = await ssResponse.json();
+      const ssProducts = Array.isArray(ssData) ? ssData : [];
+      
+      // Helper to ensure full S&S image URLs
+      const toFullUrl = (path: string | undefined) => {
+        if (!path || path.trim() === '') return '';
+        if (path.startsWith('http')) return path;
+        return `https://www.ssactivewear.com/${path}`;
+      };
+      
+      // Build color variants from S&S data
+      const colorMap = new Map<string, any>();
+      for (const p of ssProducts) {
+        if (p.colorName && !colorMap.has(p.colorName)) {
+          colorMap.set(p.colorName, {
+            styleID: p.styleID,
+            styleName: p.styleName,
+            colorName: p.colorName,
+            colorCode: p.colorCode || '',
+            colorHex: p.colorHex || '#ccc',
+            colorFrontImage: toFullUrl(p.colorFrontImage),
+            colorBackImage: toFullUrl(p.colorBackImage),
+            colorSideImage: toFullUrl(p.colorSideImage),
+            colorDirectSideImage: toFullUrl(p.colorDirectSideImage),
+          });
+        }
+      }
+      
+      const products = Array.from(colorMap.values());
+      console.log(`[MockupProduct] S&S returned ${products.length} unique colors for ${styleNumber}`);
+      
+      res.json({ 
+        success: true, 
+        products, 
+        source: 'ssactivewear',
+        catalogProduct,
+        supplierStyleId 
+      });
+      
+    } catch (error: any) {
+      console.error('[MockupProduct] Error:', error.message);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Get products by category for wholesale (public, approved only)
   // Only shows admin-curated products with proper category assignment
   app.get("/api/catalog/products", async (req, res) => {

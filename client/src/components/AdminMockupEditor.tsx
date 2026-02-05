@@ -213,75 +213,45 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const productStyleNumber = useMemo(() => {
     // Priority 1: Use styleNumber prop (already extracted correctly in CreateQuote)
     if (selectedProduct?.styleNumber) {
-      console.log('[AdminMockup] Using styleNumber prop:', selectedProduct.styleNumber);
       return selectedProduct.styleNumber;
     }
     // Priority 2: Extract from product name
     if (selectedProduct?.name) {
       const match = selectedProduct.name.match(/(\d{3,}[A-Z]?)/i);
       if (match) {
-        console.log('[AdminMockup] Extracted style from name:', match[1]);
         return match[1];
       }
     }
     return null;
   }, [selectedProduct?.styleNumber, selectedProduct?.name]);
   
-  // Step 1: Look up catalog to get correct supplierStyleId (like customer builder)
-  const { data: catalogLookup } = useQuery<{ success: boolean; products: any[] }>({
-    queryKey: ['/api/catalog/products/by-style', productStyleNumber],
+  // CONSOLIDATED: Single API call that handles catalog lookup + S&S/SanMar fetch
+  // This eliminates the race conditions from multi-step queries
+  const { data: mockupProductData, isLoading: productLoading } = useQuery<{ 
+    success: boolean; 
+    products: any[]; 
+    source: string;
+    catalogProduct: any;
+  }>({
+    queryKey: ['/api/admin/mockup-product', productStyleNumber, selectedProduct?.color],
     queryFn: async () => {
-      console.log('[AdminMockup] Catalog lookup for style:', productStyleNumber);
-      const res = await fetch(`/api/catalog/products/by-style/${encodeURIComponent(productStyleNumber!)}`);
+      const colorParam = selectedProduct?.color ? `?color=${encodeURIComponent(selectedProduct.color)}` : '';
+      console.log('[AdminMockup] Fetching product data for style:', productStyleNumber);
+      const res = await fetch(`/api/admin/mockup-product/${encodeURIComponent(productStyleNumber!)}${colorParam}`);
       return res.json();
     },
     enabled: !!productStyleNumber,
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes to prevent flicker
   });
   
-  // Get the correct supplierStyleId from catalog - ONLY use catalog result, don't fallback to productStyleNumber yet
-  const catalogSupplierStyleId = catalogLookup?.products?.[0]?.supplierStyleId;
-  const catalogLookupComplete = catalogLookup !== undefined;
-  
-  // Step 2: Fetch from S&S API with correct ID (EXACTLY like customer OrderBuilder lines 431-438)
-  // CRITICAL: Only enable when we have a valid supplierStyleId from catalog - do NOT fallback to raw style number
-  // The S&S API requires the numeric ID (like "1822") not the display style (like "1717")
-  const { data: ssProductImages, isLoading: ssLoading } = useQuery<{ success: boolean; products: any[] }>({
-    queryKey: ['/api/ss-activewear/products', catalogSupplierStyleId],
-    queryFn: async () => {
-      console.log('[AdminMockup] S&S API fetch for supplierStyleId:', catalogSupplierStyleId);
-      const res = await fetch(`/api/ss-activewear/products/${catalogSupplierStyleId}`);
-      return res.json();
-    },
-    // Only call S&S API when we have a valid catalog-lookup supplierStyleId
-    enabled: !!catalogSupplierStyleId,
-  });
-  
-  // Check if this is a custom product (URL-imported like SanMar)
-  const catalogProduct = catalogLookup?.products?.[0];
-  const isCustomProduct = catalogProduct?.isCustomProduct || false;
-  
-  // Step 3: Try SanMar API as fallback (when S&S returns nothing or catalog found no S&S product)
-  // This handles SanMar products that aren't in the S&S catalog
-  const ssHasNoProducts = catalogSupplierStyleId 
-    ? (ssProductImages?.success && (!ssProductImages?.products || ssProductImages.products.length === 0))
-    : catalogLookupComplete; // No S&S product found in catalog
-  const { data: sanmarProductImages } = useQuery<{ success: boolean; products: any[] }>({
-    queryKey: ['/api/sanmar/products', productStyleNumber, selectedProduct?.color],
-    queryFn: async () => {
-      console.log('[AdminMockup] SanMar fallback fetch for style:', productStyleNumber);
-      const colorParam = selectedProduct?.color ? `?color=${encodeURIComponent(selectedProduct.color)}` : '';
-      const res = await fetch(`/api/sanmar/products/${productStyleNumber}${colorParam}`);
-      return res.json();
-    },
-    enabled: !!productStyleNumber && ssHasNoProducts,
-  });
-  
-  // Build color variants from S&S data (for S&S products)
-  const ssColorVariants = useMemo(() => {
-    const products = ssProductImages?.products || [];
-    console.log('[AdminMockup] S&S products count:', products.length);
-    const variantMap = new Map<string, ColorVariant>();
+  // Build color variants from consolidated API response
+  const finalColorVariants = useMemo(() => {
+    const products = mockupProductData?.products || [];
+    if (products.length === 0) return [];
     
+    console.log('[AdminMockup] Building variants from', mockupProductData?.source, '- count:', products.length);
+    
+    const variantMap = new Map<string, ColorVariant>();
     products.forEach((p: any) => {
       if (p.colorName && !variantMap.has(p.colorName)) {
         variantMap.set(p.colorName, {
@@ -298,68 +268,11 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     });
     
     return Array.from(variantMap.values());
-  }, [ssProductImages?.products]);
+  }, [mockupProductData?.products, mockupProductData?.source]);
   
-  // Build color variants from SanMar data (fallback for SanMar products)
-  const sanmarColorVariants = useMemo(() => {
-    const products = sanmarProductImages?.products || [];
-    if (products.length === 0) return [];
-    
-    console.log('[AdminMockup] Using SanMar products:', products.length);
-    console.log('[AdminMockup] SanMar colors available:', products.map((p: any) => p.colorName).join(', '));
-    
-    return products.map((p: any) => ({
-      colorName: p.colorName || '',
-      colorCode: '',
-      colorHex: p.colorHex || '#ccc',
-      imageUrl: p.colorFrontImage || '',
-      backImage: p.colorBackImage || '',
-      backImageUrl: p.colorBackImage || '',
-      sideImage: p.colorSideImage || '',
-      sideImageUrl: p.colorSideImage || '',
-    })).filter((v: ColorVariant) => v.colorName);
-  }, [sanmarProductImages?.products]);
-  
-  // Build color variants from catalog availableColors (for custom/URL-imported products)
-  const catalogColorVariants = useMemo(() => {
-    const availableColors = catalogProduct?.availableColors as any[] || [];
-    if (!Array.isArray(availableColors) || availableColors.length === 0) return [];
-    
-    console.log('[AdminMockup] Using catalog availableColors:', availableColors.length);
-    
-    // Helper to ensure full URL for S&S images
-    const toFullUrl = (path: string | undefined) => {
-      if (!path) return '';
-      if (path.startsWith('http')) return path;
-      return `https://www.ssactivewear.com/${path}`;
-    };
-    
-    return availableColors.map((c: any) => ({
-      colorName: c.name || c.colorName || '',
-      colorCode: '',
-      colorHex: c.hexCode || c.colorHex || '#ccc',
-      imageUrl: toFullUrl(c.imageUrl || c.image || catalogProduct?.imageUrl),
-      backImage: '',
-      backImageUrl: '',
-      sideImage: '',
-      sideImageUrl: '',
-    })).filter((v: ColorVariant) => v.colorName);
-  }, [catalogProduct?.availableColors, catalogProduct?.imageUrl]);
-  
-  // Use S&S variants if available, then SanMar, then catalog
-  const finalColorVariants = ssColorVariants.length > 0 
-    ? ssColorVariants 
-    : (sanmarColorVariants.length > 0 ? sanmarColorVariants : catalogColorVariants);
-  
-  console.log('[AdminMockup] Final variants source:', 
-    ssColorVariants.length > 0 ? 'S&S' : (sanmarColorVariants.length > 0 ? 'SanMar' : 'Catalog'),
-    'count:', finalColorVariants.length,
-    'colors:', finalColorVariants.slice(0, 5).map(v => v.colorName).join(', '));
-  
-  // Get direct image - prioritize S&S, then SanMar, then catalog
-  const ssDirectImage = ssProductImages?.products?.[0]?.colorFrontImage || null;
-  const sanmarDirectImage = sanmarProductImages?.products?.[0]?.colorFrontImage || null;
-  const catalogDirectImage = catalogProduct?.imageUrl || null;
+  // Get direct image from the first product
+  const directImage = mockupProductData?.products?.[0]?.colorFrontImage || 
+    mockupProductData?.catalogProduct?.imageUrl || null;
   
   // Compute the target color to match (memoized to avoid re-computation)
   const targetColor = useMemo(() => {
@@ -404,14 +317,12 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     }
   }, [finalColorVariants, targetColor, safeIndex]);
   
-  // Use finalColorVariants (S&S or catalog fallback)
+  // Use finalColorVariants
   const colorVariants = finalColorVariants;
   
-  // Get product image - prioritize S&S, then SanMar, then catalog, then product imageUrl
+  // Get product image - prioritize selected color variant, then first product image, then product imageUrl
   const productImage = (selectedColor && finalColorVariants.find((v: ColorVariant) => v.colorName === selectedColor)?.imageUrl)
-    || ssDirectImage
-    || sanmarDirectImage
-    || catalogDirectImage
+    || directImage
     || selectedProduct?.imageUrl 
     || null;
   
