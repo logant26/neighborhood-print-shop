@@ -441,6 +441,11 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           // Auto-assign to front-center if it's the first design
           if (designs.length === 0) {
             setDesignAssignments(prev => ({ ...prev, 'front-center': newDesign.id }));
+            // Also create default locationSettings for front-center so artwork overlay renders
+            setLocationSettings(prev => ({
+              ...prev,
+              'front-center': prev['front-center'] || { artworkPreset: 'custom', artworkWidth: 10, artworkHeight: 10, colorCount: 1 }
+            }));
           }
           setSelectedDesignId(newDesign.id);
         }
@@ -475,6 +480,14 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     if (!selectedLocations.includes(locationId)) {
       setSelectedLocations(prev => [...prev, locationId]);
     }
+    // Create default locationSettings if not already present - required for artwork overlay to render
+    setLocationSettings(prev => {
+      if (prev[locationId]) return prev;
+      return {
+        ...prev,
+        [locationId]: { artworkPreset: 'custom', artworkWidth: 10, artworkHeight: 10, colorCount: 1 }
+      };
+    });
   };
   
   const toggleLocation = (locationId: string) => {
