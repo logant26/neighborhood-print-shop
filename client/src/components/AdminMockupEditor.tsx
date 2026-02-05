@@ -341,8 +341,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   // Use finalColorVariants
   const colorVariants = finalColorVariants;
   
-  // Get product image - prioritize selected color variant
-  // DON'T fall back to directImage (first color) when we have variants but no selection yet
+  // Get product image - prioritize selected color variant, with smart fallback to targetColor match
   // This prevents showing wrong color before the matching effect runs
   const productImage = useMemo(() => {
     // First priority: selected color's image
@@ -351,16 +350,28 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
       if (variant?.imageUrl) return variant.imageUrl;
     }
     
-    // If we have variants but no selectedColor, wait for color matching effect
-    // Only use directImage if we truly have no variants to choose from
+    // If we have variants but no selectedColor, compute what the color SHOULD be based on targetColor
+    // This avoids the flash of wrong color while still showing something
     if (finalColorVariants.length > 0 && !selectedColor) {
-      // Don't show anything yet - let the color matching effect run first
-      return null;
+      // Try to find the matching variant for targetColor (same logic as the effect)
+      const matchingVariant = finalColorVariants.find((v: ColorVariant) => {
+        const variantColor = v.colorName?.toLowerCase().trim() || '';
+        const target = targetColor?.toLowerCase().trim() || '';
+        return target && (
+          variantColor === target ||
+          variantColor.includes(target) ||
+          target.includes(variantColor)
+        );
+      });
+      
+      // Use matching variant image, or first variant as fallback
+      const bestVariant = matchingVariant || finalColorVariants[0];
+      if (bestVariant?.imageUrl) return bestVariant.imageUrl;
     }
     
     // Fallback chain for when we have no variants
     return directImage || selectedProduct?.imageUrl || null;
-  }, [selectedColor, finalColorVariants, directImage, selectedProduct?.imageUrl]);
+  }, [selectedColor, finalColorVariants, directImage, selectedProduct?.imageUrl, targetColor]);
   
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
