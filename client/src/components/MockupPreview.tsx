@@ -422,11 +422,16 @@ function ArtworkOverlay({
     }
   }, [isDragging, isResizing, isRotating, handlePointerMove, handlePointerUp]);
 
-  // Check if the file has a preview AND is a renderable image type
-  // AI, EPS, PDF can't be displayed as <img> tags - browsers don't support them
+  // Check if the design has a renderable preview
+  // Raw vector files (AI, EPS, PDF) can't be displayed as <img> tags
+  // BUT if a vector was converted to PNG (data:image/ URI or image URL), it CAN be rendered
   const fileInfo = design ? getFileTypeInfo(design.fileName) : null;
-  const isRenderableImage = fileInfo && !fileInfo.isVector;
-  const hasPreview = design?.previewUrl && isRenderableImage;
+  const previewIsRenderable = design?.previewUrl && (
+    design.previewUrl.startsWith('data:image/') ||
+    /\.(png|jpg|jpeg|gif|webp|svg)(\?|$)/i.test(design.previewUrl) ||
+    (fileInfo && !fileInfo.isVector)
+  );
+  const hasPreview = !!previewIsRenderable;
 
   if (!design) {
     return null;

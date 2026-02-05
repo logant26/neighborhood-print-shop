@@ -410,25 +410,42 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     
     setIsUploading(true);
     
+    const vectorExtensions = ['.ai', '.eps', '.pdf'];
+    
     for (const file of Array.from(files)) {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("orderId", orderId);
-      formData.append("type", "artwork");
+      const ext = file.name.toLowerCase().substring(file.name.lastIndexOf('.'));
+      const isVector = vectorExtensions.includes(ext);
+      const isImage = file.type.startsWith('image/') || ext === '.svg';
+      
+      const designId = `design-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       
       try {
-        const res = await fetch("/api/admin/upload", {
+        const uploadFormData = new FormData();
+        uploadFormData.append("file", file);
+        uploadFormData.append("orderId", orderId);
+        uploadFormData.append("type", "artwork");
+        
+        const uploadRes = await fetch("/api/admin/upload", {
           method: "POST",
-          body: formData,
+          body: uploadFormData,
           credentials: "include",
         });
-        const data = await res.json();
+        const uploadData = await uploadRes.json();
         
-        if (data.success && data.url) {
+        if (!uploadData.success || !uploadData.url) {
+          toast({ title: "Upload Failed", description: "Could not upload artwork file", variant: "destructive" });
+          continue;
+        }
+        
+        let previewUrl: string | null = null;
+        
+        if (isVector) {
+          previewUrl = null;
+          
           const newDesign: DesignUpload = {
-            id: `design-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            id: designId,
             fileName: file.name,
-            previewUrl: data.url,
+            previewUrl: null,
             notes: "",
             location: "front-center",
             artworkPreset: "custom",
@@ -437,10 +454,72 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             colorCount: 1,
           };
           setDesigns(prev => [...prev, newDesign]);
-          // Auto-assign to front-center if it's the first design
           if (designs.length === 0) {
             setDesignAssignments(prev => ({ ...prev, 'front-center': newDesign.id }));
-            // Also create default locationSettings for front-center so artwork overlay renders
+            setLocationSettings(prev => ({
+              ...prev,
+              'front-center': prev['front-center'] || getDefaultLocationSetting('front-center')
+            }));
+          }
+          setSelectedDesignId(newDesign.id);
+          
+          const convertFormData = new FormData();
+          convertFormData.append("file", file);
+          
+          try {
+            const convertRes = await fetch("/api/convert-vector", {
+              method: "POST",
+              body: convertFormData,
+            });
+            if (convertRes.ok) {
+              const convertData = await convertRes.json();
+              if (convertData.success && convertData.previewUrl) {
+                setDesigns(prev => prev.map(d => 
+                  d.id === designId ? { ...d, previewUrl: convertData.previewUrl } : d
+                ));
+              }
+            }
+          } catch {
+            // Vector conversion failed - design stays with badge fallback
+          }
+        } else if (isImage) {
+          previewUrl = uploadData.url;
+          
+          const newDesign: DesignUpload = {
+            id: designId,
+            fileName: file.name,
+            previewUrl,
+            notes: "",
+            location: "front-center",
+            artworkPreset: "custom",
+            artworkWidth: 10,
+            artworkHeight: 10,
+            colorCount: 1,
+          };
+          setDesigns(prev => [...prev, newDesign]);
+          if (designs.length === 0) {
+            setDesignAssignments(prev => ({ ...prev, 'front-center': newDesign.id }));
+            setLocationSettings(prev => ({
+              ...prev,
+              'front-center': prev['front-center'] || getDefaultLocationSetting('front-center')
+            }));
+          }
+          setSelectedDesignId(newDesign.id);
+        } else {
+          const newDesign: DesignUpload = {
+            id: designId,
+            fileName: file.name,
+            previewUrl: null,
+            notes: "",
+            location: "front-center",
+            artworkPreset: "custom",
+            artworkWidth: 10,
+            artworkHeight: 10,
+            colorCount: 1,
+          };
+          setDesigns(prev => [...prev, newDesign]);
+          if (designs.length === 0) {
+            setDesignAssignments(prev => ({ ...prev, 'front-center': newDesign.id }));
             setLocationSettings(prev => ({
               ...prev,
               'front-center': prev['front-center'] || getDefaultLocationSetting('front-center')
@@ -827,7 +906,11 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
                       >
                         {(() => {
                           const fileInfo = getFileTypeInfo(design.fileName);
-                          const isRenderableImage = !fileInfo.isVector && design.previewUrl;
+                          const isRenderableImage = design.previewUrl && (
+                            design.previewUrl.startsWith('data:image/') ||
+                            /\.(png|jpg|jpeg|gif|webp|svg)(\?|$)/i.test(design.previewUrl) ||
+                            !fileInfo.isVector
+                          );
                           return isRenderableImage ? (
                             <img 
                               src={design.previewUrl || ''} 
