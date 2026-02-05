@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { MockupPreview } from "@/components/MockupPreview";
 import html2canvas from "html2canvas";
 import type { SupplierProduct, SupplierVariant } from "@shared/schema";
+import { PRINT_LOCATION_SPECS } from "@shared/pricing";
 
 const getFileTypeInfo = (fileName: string): { extension: string; label: string; color: string; isVector: boolean } => {
   const ext = fileName.split('.').pop()?.toLowerCase() || '';
@@ -92,6 +93,24 @@ const printLocations = [
   { id: 'left-sleeve', label: 'Left Sleeve', maxWidth: 3, maxHeight: 4 },
   { id: 'right-sleeve', label: 'Right Sleeve', maxWidth: 3, maxHeight: 4 },
 ];
+
+const getDefaultLocationSetting = (locationId: string): LocationSetting => {
+  const locationSpec = PRINT_LOCATION_SPECS[locationId];
+  if (locationSpec) {
+    return {
+      artworkPreset: 'custom',
+      artworkWidth: locationSpec.defaultWidth,
+      artworkHeight: locationSpec.defaultHeight,
+      colorCount: 1,
+    };
+  }
+  return {
+    artworkPreset: 'full-front',
+    artworkWidth: 11,
+    artworkHeight: 13,
+    colorCount: 1,
+  };
+};
 
 export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId, onMockupCreated }: AdminMockupEditorProps) {
   const { toast } = useToast();
@@ -444,7 +463,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             // Also create default locationSettings for front-center so artwork overlay renders
             setLocationSettings(prev => ({
               ...prev,
-              'front-center': prev['front-center'] || { artworkPreset: 'custom', artworkWidth: 10, artworkHeight: 10, colorCount: 1 }
+              'front-center': prev['front-center'] || getDefaultLocationSetting('front-center')
             }));
           }
           setSelectedDesignId(newDesign.id);
@@ -472,41 +491,62 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   };
   
   const assignDesignToLocation = (locationId: string, designId: string | null) => {
-    if (!designId) return;
+    if (designId === null) {
+      // Remove design assignment
+      setDesignAssignments(prev => {
+        const updated = { ...prev };
+        delete updated[locationId];
+        return updated;
+      });
+      return;
+    }
+    
+    // Add design assignment
     setDesignAssignments(prev => ({
       ...prev,
       [locationId]: designId
     }));
+    
+    // Add to selected locations if not already
     if (!selectedLocations.includes(locationId)) {
       setSelectedLocations(prev => [...prev, locationId]);
     }
-    // Create default locationSettings if not already present - required for artwork overlay to render
-    setLocationSettings(prev => {
-      if (prev[locationId]) return prev;
-      return {
-        ...prev,
-        [locationId]: { artworkPreset: 'custom', artworkWidth: 10, artworkHeight: 10, colorCount: 1 }
-      };
-    });
+    
+    // Initialize locationSettings with proper defaults - required for artwork overlay to render
+    setLocationSettings(prev => ({
+      ...prev,
+      [locationId]: prev[locationId] || getDefaultLocationSetting(locationId)
+    }));
   };
   
   const toggleLocation = (locationId: string) => {
     if (selectedLocations.includes(locationId)) {
+      // Remove location
       setSelectedLocations(prev => prev.filter(l => l !== locationId));
       setDesignAssignments(prev => {
         const updated = { ...prev };
         delete updated[locationId];
         return updated;
       });
+      setLocationSettings(prev => {
+        const updated = { ...prev };
+        delete updated[locationId];
+        return updated;
+      });
     } else {
+      // Add location with default settings
       setSelectedLocations(prev => [...prev, locationId]);
+      setLocationSettings(prev => ({
+        ...prev,
+        [locationId]: getDefaultLocationSetting(locationId),
+      }));
     }
   };
   
   const updateLocationSetting = (locationId: string, setting: Partial<LocationSetting>) => {
     setLocationSettings(prev => ({
       ...prev,
-      [locationId]: { ...(prev[locationId] || { artworkPreset: 'custom', artworkWidth: 10, artworkHeight: 10, colorCount: 1 }), ...setting }
+      [locationId]: { ...(prev[locationId] || getDefaultLocationSetting(locationId)), ...setting }
     }));
   };
   
