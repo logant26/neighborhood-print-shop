@@ -289,33 +289,49 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     return color;
   }, [selectedProduct?.color, selectedProduct?.name]);
   
+  // Track previous product index to detect product switches
+  const prevIndexRef = useRef<number>(-1);
+  
   // Set selected color when we get data - auto-match to product's color from order
   useEffect(() => {
-    if (finalColorVariants.length > 0 && targetColor && targetColor !== 'to be discussed') {
-      // Find matching variant
-      const matchingVariant = finalColorVariants.find((v: ColorVariant) => {
+    if (finalColorVariants.length === 0) return;
+    
+    const productChanged = prevIndexRef.current !== safeIndex;
+    prevIndexRef.current = safeIndex;
+    
+    // Check if current selectedColor is valid in the new variants
+    const selectedColorIsValid = selectedColor && 
+      finalColorVariants.some((v: ColorVariant) => v.colorName === selectedColor);
+    
+    // Find matching variant for target color
+    let matchingVariant: ColorVariant | undefined;
+    if (targetColor && targetColor !== 'to be discussed') {
+      matchingVariant = finalColorVariants.find((v: ColorVariant) => {
         const variantColor = v.colorName?.toLowerCase().trim() || '';
         return variantColor === targetColor ||
           variantColor.includes(targetColor) ||
           targetColor.includes(variantColor);
       });
-      
-      if (matchingVariant) {
-        // Only update if different from current selection
-        if (selectedColor !== matchingVariant.colorName) {
-          console.log('[MockupEditor] Auto-selecting color:', matchingVariant.colorName, 'for target:', targetColor);
-          setSelectedColor(matchingVariant.colorName);
-        }
-        return;
-      }
     }
     
-    // Default to first color only if no color selected yet
-    if (finalColorVariants.length > 0 && !selectedColor) {
-      console.log('[MockupEditor] Defaulting to first color:', finalColorVariants[0]?.colorName);
-      setSelectedColor(finalColorVariants[0]?.colorName || '');
+    // Determine what color to set
+    if (productChanged) {
+      // Product switched - always set to matching color or first available
+      const newColor = matchingVariant?.colorName || finalColorVariants[0]?.colorName || '';
+      console.log('[MockupEditor] Product changed - setting color:', newColor, 'for target:', targetColor);
+      setSelectedColor(newColor);
+    } else if (!selectedColorIsValid) {
+      // Selected color is not valid for current variants - reset to matching or first
+      const newColor = matchingVariant?.colorName || finalColorVariants[0]?.colorName || '';
+      console.log('[MockupEditor] Invalid color selection - resetting to:', newColor);
+      setSelectedColor(newColor);
+    } else if (matchingVariant && matchingVariant.colorName !== selectedColor) {
+      // We have a better match for targetColor - use it (handles async variant loading)
+      console.log('[MockupEditor] Found better match for target:', targetColor, '- switching to:', matchingVariant.colorName);
+      setSelectedColor(matchingVariant.colorName);
     }
-  }, [finalColorVariants, targetColor, safeIndex]);
+    // If product hasn't changed, selection is valid, and matches target - keep it
+  }, [finalColorVariants, targetColor, safeIndex, selectedColor]);
   
   // Use finalColorVariants
   const colorVariants = finalColorVariants;
