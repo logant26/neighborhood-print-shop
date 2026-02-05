@@ -342,8 +342,14 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const colorVariants = finalColorVariants;
   
   // Get product image - prioritize selected color variant, with smart fallback to targetColor match
-  // This prevents showing wrong color before the matching effect runs
+  // Show loading state while API is fetching to prevent wrong cached image flash
   const productImage = useMemo(() => {
+    // While API is loading, return null to show loading state
+    // This prevents the wrong cached image from flashing
+    if (productLoading && finalColorVariants.length === 0) {
+      return null;
+    }
+    
     // First priority: selected color's image
     if (selectedColor) {
       const variant = finalColorVariants.find((v: ColorVariant) => v.colorName === selectedColor);
@@ -369,9 +375,14 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
       if (bestVariant?.imageUrl) return bestVariant.imageUrl;
     }
     
-    // Fallback chain for when we have no variants
-    return directImage || selectedProduct?.imageUrl || null;
-  }, [selectedColor, finalColorVariants, directImage, selectedProduct?.imageUrl, targetColor]);
+    // Fallback chain for when we have no variants AND not loading
+    // (e.g., product not found in S&S catalog)
+    if (!productLoading) {
+      return directImage || selectedProduct?.imageUrl || null;
+    }
+    
+    return null;
+  }, [selectedColor, finalColorVariants, directImage, selectedProduct?.imageUrl, targetColor, productLoading]);
   
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
