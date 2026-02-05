@@ -350,6 +350,7 @@ function ArtworkOverlay({
   const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
 
   const handlePointerDown = (e: React.PointerEvent, action: 'drag' | 'resize' | 'rotate') => {
+    console.log('[ArtworkOverlay] pointerdown', action, { widthPx, heightPx, containerWidth });
     e.preventDefault();
     e.stopPropagation();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -365,6 +366,7 @@ function ArtworkOverlay({
         rotation: artworkState.rotation 
       });
     } else if (action === 'resize') {
+      console.log('[ArtworkOverlay] starting resize', { widthPx, heightPx });
       setIsResizing(true);
       setStartPos({ x: e.clientX, y: e.clientY, width: widthPx, height: heightPx, rotation: artworkState.rotation });
     } else if (action === 'rotate') {
@@ -383,6 +385,7 @@ function ArtworkOverlay({
     if (isDragging) {
       onMove(e.clientX - startPos.x, e.clientY - startPos.y);
     } else if (isResizing) {
+      console.log('[ArtworkOverlay] pointermove resize', { x: e.clientX, y: e.clientY });
       const dx = e.clientX - startPos.x;
       const dy = e.clientY - startPos.y;
       const aspectRatio = startPos.width / startPos.height;
@@ -450,11 +453,12 @@ function ArtworkOverlay({
       {/* Rotation handle - top center */}
       {isSelected && (
         <div
-          className="absolute -top-8 left-1/2 -translate-x-1/2 w-6 h-6 bg-background border-2 border-primary rounded-full cursor-grab flex items-center justify-center shadow-sm"
+          className="absolute -top-8 left-1/2 -translate-x-1/2 w-6 h-6 bg-background border-2 border-primary rounded-full cursor-grab flex items-center justify-center shadow-sm z-[100]"
+          style={{ touchAction: 'none' }}
           onPointerDown={(e) => handlePointerDown(e, 'rotate')}
           data-testid={`rotate-handle-${locationId}`}
         >
-          <RotateCw className="h-3 w-3 text-primary" />
+          <RotateCw className="h-3 w-3 text-primary pointer-events-none" />
         </div>
       )}
       
@@ -495,20 +499,21 @@ function ArtworkOverlay({
         <>
           {/* Delete button - left side */}
           <div
-            className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-destructive text-destructive-foreground rounded-full cursor-pointer flex items-center justify-center shadow-sm"
+            className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-destructive text-destructive-foreground rounded-full cursor-pointer flex items-center justify-center shadow-sm z-[100]"
             onClick={(e) => { e.stopPropagation(); onRemove(); }}
             data-testid={`delete-handle-${locationId}`}
           >
-            <X className="h-3 w-3" />
+            <X className="h-3 w-3 pointer-events-none" />
           </div>
 
           {/* Resize handle - bottom right */}
           <div
-            className="absolute -bottom-3 -right-3 w-6 h-6 bg-primary text-primary-foreground rounded-full cursor-se-resize flex items-center justify-center shadow-sm"
+            className="absolute -bottom-3 -right-3 w-6 h-6 bg-primary text-primary-foreground rounded-full cursor-se-resize flex items-center justify-center shadow-sm z-[100]"
+            style={{ touchAction: 'none' }}
             onPointerDown={(e) => handlePointerDown(e, 'resize')}
             data-testid={`resize-handle-${locationId}`}
           >
-            <Maximize2 className="h-3 w-3" />
+            <Maximize2 className="h-3 w-3 pointer-events-none" />
           </div>
         </>
       )}

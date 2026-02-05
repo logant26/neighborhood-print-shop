@@ -544,6 +544,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   };
   
   const updateLocationSetting = (locationId: string, setting: Partial<LocationSetting>) => {
+    console.log('[AdminMockup] updateLocationSetting', locationId, setting);
     setLocationSettings(prev => ({
       ...prev,
       [locationId]: { ...(prev[locationId] || getDefaultLocationSetting(locationId)), ...setting }
@@ -603,7 +604,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[90vh] p-0 gap-0 overflow-hidden">
+      <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[90vh] p-0 gap-0">
         <div className="flex flex-col h-full">
           {/* Header */}
           <div className="p-4 border-b bg-background">
@@ -614,7 +615,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           </div>
           
           {/* Main Content - 3 Column Layout */}
-          <div className="flex flex-1 overflow-hidden">
+          <div className="flex flex-1 min-h-0">
             {/* Left Sidebar - Product Selection */}
             <div className="w-64 border-r bg-muted/20 p-4 overflow-y-auto">
               <h3 className="font-medium mb-1">Choose a line item product</h3>
@@ -685,7 +686,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             </div>
             
             {/* Center - Product Preview */}
-            <div className="flex-1 flex flex-col bg-muted/10 overflow-hidden">
+            <div className="flex-1 flex flex-col bg-muted/10 overflow-visible">
               {/* View Controls - Empty placeholder boxes for custom garments */}
               <div className="flex items-center justify-center gap-2 p-3 border-b bg-background/50">
                 {/* These are empty slots - not connected to product colors */}
@@ -704,7 +705,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
               )}
               
               {/* Product Mockup */}
-              <div className="flex-1 flex items-center justify-center p-6 overflow-auto">
+              <div className="flex-1 flex items-center justify-center p-6 overflow-visible">
                 <div ref={mockupRef} className="max-w-2xl w-full">
                   {productImage ? (
                     <MockupPreview
