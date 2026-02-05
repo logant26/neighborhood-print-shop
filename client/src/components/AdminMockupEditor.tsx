@@ -477,10 +477,18 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
                 setDesigns(prev => prev.map(d => 
                   d.id === designId ? { ...d, previewUrl: convertData.previewUrl } : d
                 ));
+              } else {
+                console.warn('Vector conversion response:', convertData);
+                toast({ title: "Preview Unavailable", description: `Could not generate preview for ${file.name}. The file is saved and can still be used.` });
               }
+            } else {
+              const errText = await convertRes.text().catch(() => 'Unknown error');
+              console.warn('Vector conversion failed:', convertRes.status, errText);
+              toast({ title: "Preview Unavailable", description: `Could not generate preview for ${file.name}. The file is saved and can still be used.` });
             }
-          } catch {
-            // Vector conversion failed - design stays with badge fallback
+          } catch (err) {
+            console.error('Vector conversion error:', err);
+            toast({ title: "Preview Unavailable", description: `Could not generate preview for ${file.name}. The file is saved and can still be used.` });
           }
         } else if (isImage) {
           previewUrl = uploadData.url;

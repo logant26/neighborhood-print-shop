@@ -3551,9 +3551,14 @@ Neighborhood Print Shop Team`,
       
       await new Promise<void>((resolve, reject) => {
         const proc = spawn(command, args, { timeout: 30000 });
+        let stderr = '';
+        proc.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
         proc.on('close', (code) => {
           if (code === 0) resolve();
-          else reject(new Error(`Process exited with code ${code}`));
+          else {
+            console.error(`Vector conversion ${command} stderr:`, stderr);
+            reject(new Error(`Process exited with code ${code}: ${stderr.slice(0, 200)}`));
+          }
         });
         proc.on('error', reject);
       });

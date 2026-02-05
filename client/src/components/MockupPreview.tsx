@@ -323,8 +323,10 @@ function ArtworkOverlay({
     }
   };
 
-  const artworkWidth = design?.artworkWidth || settings.artworkWidth;
-  const artworkHeight = design?.artworkHeight || settings.artworkHeight;
+  // Always use settings dimensions - these get updated by the resize handler
+  // design.artworkWidth is only used as initial value when no settings exist
+  const artworkWidth = settings.artworkWidth ?? design?.artworkWidth ?? 10;
+  const artworkHeight = settings.artworkHeight ?? design?.artworkHeight ?? 10;
 
   // Get the zone specs for this location to size artwork relative to zone
   const zoneSpec = PRINT_ZONE_SPECS[locationId];
