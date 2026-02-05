@@ -92,6 +92,9 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const [savedMockups, setSavedMockups] = useState<SavedMockup[]>([]);
   const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null);
   
+  // Track previous product index - declared early so it can be reset on dialog open
+  const prevIndexRef = useRef<number>(-1);
+  
   // Debug: Log products received
   useEffect(() => {
     if (isOpen) {
@@ -102,18 +105,23 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     }
   }, [isOpen, productsFromOrder]);
   
-  // Reset all state when products change
+  // Reset all state when dialog opens or products change
   useEffect(() => {
-    setSelectedProductIndex(0);
-    setEnrichedProducts([]);
-    setIsEnriching(true);
-    setSelectedColor("");
-    setSelectedLocations(['front-center']);
-    setDesignAssignments({});
-    setArtworkStates({});
-    setLocationSettings({});
-    setSavedMockups([]);
-  }, [productsFromOrder]);
+    if (isOpen) {
+      console.log('[MockupEditor] Dialog opened - resetting state');
+      setSelectedProductIndex(0);
+      setEnrichedProducts([]);
+      setIsEnriching(true);
+      setSelectedColor("");
+      setSelectedLocations(['front-center']);
+      setDesignAssignments({});
+      setArtworkStates({});
+      setLocationSettings({});
+      setSavedMockups([]);
+      // Reset the ref so color matching detects as "product changed"
+      prevIndexRef.current = -1;
+    }
+  }, [isOpen, productsFromOrder]);
   
   // Helper to extract style number from product name (e.g., "Comfort Colors 1717" -> "1717")
   const extractStyleNumber = (name: string): string | null => {
@@ -288,9 +296,6 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     
     return color;
   }, [selectedProduct?.color, selectedProduct?.name]);
-  
-  // Track previous product index to detect product switches
-  const prevIndexRef = useRef<number>(-1);
   
   // Set selected color when we get data - auto-match to product's color from order
   useEffect(() => {
