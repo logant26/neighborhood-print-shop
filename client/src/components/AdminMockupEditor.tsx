@@ -571,8 +571,6 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             {/* Left Sidebar - Product Selection */}
             <div className="w-64 border-r bg-muted/20 p-4 overflow-y-auto">
               <h3 className="font-medium mb-1">Choose a line item product</h3>
-              {/* Temporary debug - will remove after confirming fix */}
-              <p className="text-xs text-green-600 mb-1">Style: {productStyleNumber || 'none'} | Color: {selectedColor || 'none'}</p>
               <p className="text-xs text-muted-foreground mb-4">
                 Start by picking a line item product to create a mockup for.
               </p>
@@ -641,25 +639,9 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             
             {/* Center - Product Preview */}
             <div className="flex-1 flex flex-col bg-muted/10 overflow-hidden">
-              {/* View Controls */}
+              {/* View Controls - Empty placeholder boxes for custom garments */}
               <div className="flex items-center justify-center gap-2 p-3 border-b bg-background/50">
-                {colorVariants.length > 0 && colorVariants.slice(0, 4).map((variant) => (
-                  <button
-                    key={variant.colorName}
-                    onClick={() => setSelectedColor(variant.colorName)}
-                    className={`w-10 h-10 rounded border-2 overflow-hidden transition-all ${
-                      selectedColor === variant.colorName ? 'border-primary ring-2 ring-primary/30' : 'border-border'
-                    }`}
-                    title={variant.colorName}
-                  >
-                    {variant.imageUrl ? (
-                      <img src={variant.imageUrl} alt={variant.colorName} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full" style={{ backgroundColor: variant.colorHex }} />
-                    )}
-                  </button>
-                ))}
-                
+                {/* These are empty slots - not connected to product colors */}
               </div>
               
               {/* Rotate Controls - Only show when design is placed */}
