@@ -341,11 +341,26 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   // Use finalColorVariants
   const colorVariants = finalColorVariants;
   
-  // Get product image - prioritize selected color variant, then first product image, then product imageUrl
-  const productImage = (selectedColor && finalColorVariants.find((v: ColorVariant) => v.colorName === selectedColor)?.imageUrl)
-    || directImage
-    || selectedProduct?.imageUrl 
-    || null;
+  // Get product image - prioritize selected color variant
+  // DON'T fall back to directImage (first color) when we have variants but no selection yet
+  // This prevents showing wrong color before the matching effect runs
+  const productImage = useMemo(() => {
+    // First priority: selected color's image
+    if (selectedColor) {
+      const variant = finalColorVariants.find((v: ColorVariant) => v.colorName === selectedColor);
+      if (variant?.imageUrl) return variant.imageUrl;
+    }
+    
+    // If we have variants but no selectedColor, wait for color matching effect
+    // Only use directImage if we truly have no variants to choose from
+    if (finalColorVariants.length > 0 && !selectedColor) {
+      // Don't show anything yet - let the color matching effect run first
+      return null;
+    }
+    
+    // Fallback chain for when we have no variants
+    return directImage || selectedProduct?.imageUrl || null;
+  }, [selectedColor, finalColorVariants, directImage, selectedProduct?.imageUrl]);
   
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
