@@ -45,6 +45,22 @@ const imageUpload = multer({
   }
 });
 
+const artworkUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+    const vectorMimeTypes = ['application/pdf', 'application/postscript', 'application/illustrator'];
+    const vectorExtensions = ['.ai', '.eps', '.pdf', '.svg'];
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (imageTypes.includes(file.mimetype) || vectorMimeTypes.includes(file.mimetype) || vectorExtensions.includes(ext)) {
+      cb(null, true);
+    } else {
+      cb(null, false);
+    }
+  }
+});
+
 // Admin middleware - works with local auth
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated || !req.isAuthenticated()) {
@@ -1552,7 +1568,7 @@ export async function registerRoutes(
   });
 
   // Admin: Upload file (for proofs, mockups, etc.)
-  app.post("/api/admin/upload", requireAdmin, imageUpload.single("file"), async (req: Request, res: Response) => {
+  app.post("/api/admin/upload", requireAdmin, artworkUpload.single("file"), async (req: Request, res: Response) => {
     try {
       if (!req.file) {
         return res.status(400).json({ success: false, error: "No file provided" });
