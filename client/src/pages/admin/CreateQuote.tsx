@@ -200,6 +200,11 @@ export default function CreateQuote() {
   // Fees
   const [fees, setFees] = useState<Fee[]>([]);
   
+  // Tax and shipping
+  const [taxExempt, setTaxExempt] = useState(false);
+  const [shippingCost, setShippingCost] = useState(0);
+  const [shippingMethod, setShippingMethod] = useState("");
+  
   // Product search state
   const [searchOpen, setSearchOpen] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -233,6 +238,9 @@ export default function CreateQuote() {
     nickname: string;
     customerNotes: string;
     productionNotes: string;
+    taxExempt?: boolean;
+    shippingCost?: number;
+    shippingMethod?: string;
   }>({
     queryKey: ['/api/admin/quotes', editingQuoteId],
     queryFn: async () => {
@@ -320,6 +328,17 @@ export default function CreateQuote() {
       // Populate mockups
       if (data.mockups && data.mockups.length > 0) {
         setSavedMockups(data.mockups);
+      }
+      
+      // Populate tax and shipping settings
+      if (data.taxExempt !== undefined) {
+        setTaxExempt(data.taxExempt);
+      }
+      if (data.shippingCost !== undefined) {
+        setShippingCost(typeof data.shippingCost === 'string' ? parseFloat(data.shippingCost) : data.shippingCost || 0);
+      }
+      if (data.shippingMethod) {
+        setShippingMethod(data.shippingMethod);
       }
       
       setIsDataLoaded(true);
@@ -709,10 +728,10 @@ export default function CreateQuote() {
   const feesTotal = fees.reduce((sum, fee) => sum + (fee.quantity * fee.amount), 0);
   const subTotal = itemTotal + feesTotal;
   
-  // NC Sales Tax (7.25%)
+  // NC Sales Tax (7.25%) - only if not tax exempt
   const NC_SALES_TAX_RATE = 0.0725;
-  const salesTax = subTotal * NC_SALES_TAX_RATE;
-  const totalBeforeDiscount = subTotal + salesTax;
+  const salesTax = taxExempt ? 0 : subTotal * NC_SALES_TAX_RATE;
+  const totalBeforeDiscount = subTotal + salesTax + shippingCost;
   
   // Customer discount (applies to total after tax)
   const customerDiscountPercent = customerPricing?.discountPercentage || 0;
@@ -758,6 +777,9 @@ export default function CreateQuote() {
         itemTotal,
         feesTotal,
         salesTax,
+        taxExempt,
+        shippingCost,
+        shippingMethod,
         customerDiscountPercent: customerDiscountPercent || 0,
         customerDiscountAmount: customerDiscountAmount || 0,
         totalPrice: grandTotal,
@@ -1598,9 +1620,60 @@ export default function CreateQuote() {
                 <span className="text-muted-foreground">Subtotal</span>
                 <span>${subTotal.toFixed(2)}</span>
               </div>
+              
+              {/* Tax Exempt Toggle */}
+              <div className="flex justify-between items-center text-sm">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="taxExempt"
+                    checked={taxExempt}
+                    onChange={(e) => setTaxExempt(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300"
+                    data-testid="checkbox-tax-exempt"
+                  />
+                  <label htmlFor="taxExempt" className="text-muted-foreground cursor-pointer">
+                    Tax Exempt (Out of State)
+                  </label>
+                </div>
+              </div>
+              
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">NC Sales Tax (7.25%)</span>
-                <span>${salesTax.toFixed(2)}</span>
+                <span className={`text-muted-foreground ${taxExempt ? 'line-through' : ''}`}>
+                  NC Sales Tax (7.25%)
+                </span>
+                <span className={taxExempt ? 'line-through text-muted-foreground' : ''}>
+                  ${(taxExempt ? 0 : salesTax).toFixed(2)}
+                </span>
+              </div>
+              
+              {/* Shipping */}
+              <div className="space-y-2 pt-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">Shipping:</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-sm">$</span>
+                    <Input
+                      type="number"
+                      value={shippingCost || ""}
+                      onChange={(e) => setShippingCost(parseFloat(e.target.value) || 0)}
+                      placeholder="0.00"
+                      className="w-24 h-8"
+                      step="0.01"
+                      min="0"
+                      data-testid="input-shipping-cost"
+                    />
+                  </div>
+                </div>
+                {shippingCost > 0 && (
+                  <Input
+                    value={shippingMethod}
+                    onChange={(e) => setShippingMethod(e.target.value)}
+                    placeholder="Shipping method (e.g., UPS Ground)"
+                    className="h-8 text-sm"
+                    data-testid="input-shipping-method"
+                  />
+                )}
               </div>
               {customerDiscountAmount > 0 && (
                 <>

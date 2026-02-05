@@ -1185,6 +1185,9 @@ export async function registerRoutes(
         feesTotal: quoteData.feesTotal,
         salesTax: quoteData.salesTax,
         salesTaxRate: quoteData.salesTaxRate,
+        taxExempt: quoteData.taxExempt || false,
+        shippingCost: quoteData.shippingCost || 0,
+        shippingMethod: quoteData.shippingMethod || "",
       });
     } catch (error: any) {
       console.error("Get quote error:", error);
@@ -1201,7 +1204,7 @@ export async function registerRoutes(
         items, fees, mockups,
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice, 
         customerDiscountPercent, customerDiscountAmount,
-        sendEmail, isRush
+        sendEmail, isRush, taxExempt, shippingCost, shippingMethod
       } = req.body;
       
       // Generate order number
@@ -1221,6 +1224,9 @@ export async function registerRoutes(
         feesTotal: feesTotal || 0,
         salesTax: salesTax || 0,
         salesTaxRate: 0.0725,
+        taxExempt: taxExempt || false,
+        shippingCost: shippingCost || 0,
+        shippingMethod: shippingMethod || "",
         customerDiscountPercent: customerDiscountPercent || 0,
         customerDiscountAmount: customerDiscountAmount || 0,
       };
@@ -1342,7 +1348,7 @@ export async function registerRoutes(
         items, fees, mockups,
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice,
         customerDiscountPercent, customerDiscountAmount,
-        isRush
+        isRush, taxExempt, shippingCost, shippingMethod
       } = req.body;
       
       // Parse existing quote data from notes
@@ -1367,6 +1373,9 @@ export async function registerRoutes(
         feesTotal: feesTotal ?? existingQuoteData.feesTotal ?? 0,
         salesTax: salesTax ?? existingQuoteData.salesTax ?? 0,
         salesTaxRate: existingQuoteData.salesTaxRate ?? 0.0725,
+        taxExempt: taxExempt ?? existingQuoteData.taxExempt ?? false,
+        shippingCost: shippingCost ?? existingQuoteData.shippingCost ?? 0,
+        shippingMethod: shippingMethod ?? existingQuoteData.shippingMethod ?? "",
         customerDiscountPercent: customerDiscountPercent ?? existingQuoteData.customerDiscountPercent ?? 0,
         customerDiscountAmount: customerDiscountAmount ?? existingQuoteData.customerDiscountAmount ?? 0,
       };
