@@ -350,7 +350,6 @@ function ArtworkOverlay({
   const locationPos = LOCATION_POSITIONS[locationId] || { x: 50, y: 50 };
 
   const handlePointerDown = (e: React.PointerEvent, action: 'drag' | 'resize' | 'rotate') => {
-    console.log('[ArtworkOverlay] pointerdown', action, { widthPx, heightPx, containerWidth });
     e.preventDefault();
     e.stopPropagation();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -366,7 +365,6 @@ function ArtworkOverlay({
         rotation: artworkState.rotation 
       });
     } else if (action === 'resize') {
-      console.log('[ArtworkOverlay] starting resize', { widthPx, heightPx });
       setIsResizing(true);
       setStartPos({ x: e.clientX, y: e.clientY, width: widthPx, height: heightPx, rotation: artworkState.rotation });
     } else if (action === 'rotate') {
@@ -385,7 +383,6 @@ function ArtworkOverlay({
     if (isDragging) {
       onMove(e.clientX - startPos.x, e.clientY - startPos.y);
     } else if (isResizing) {
-      console.log('[ArtworkOverlay] pointermove resize', { x: e.clientX, y: e.clientY });
       const dx = e.clientX - startPos.x;
       const dy = e.clientY - startPos.y;
       const aspectRatio = startPos.width / startPos.height;

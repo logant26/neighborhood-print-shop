@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { X, RotateCcw, RotateCw, Shirt, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MockupPreview } from "@/components/MockupPreview";
@@ -116,6 +115,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const { toast } = useToast();
   const mockupRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   
   const [selectedProductIndex, setSelectedProductIndex] = useState(0);
   const [designs, setDesigns] = useState<DesignUpload[]>([]);
@@ -135,20 +135,10 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   // Track previous product index - declared early so it can be reset on dialog open
   const prevIndexRef = useRef<number>(-1);
   
-  // Debug: Log products received
-  useEffect(() => {
-    if (isOpen) {
-      console.log('[MockupEditor] Opened with products:', productsFromOrder.length);
-      productsFromOrder.forEach((p, i) => {
-        console.log(`[MockupEditor] Product ${i}:`, { name: p.name, color: p.color, styleNumber: p.styleNumber });
-      });
-    }
-  }, [isOpen, productsFromOrder]);
   
   // Reset all state when dialog opens or products change
   useEffect(() => {
     if (isOpen) {
-      console.log('[MockupEditor] Dialog opened - resetting state');
       setSelectedProductIndex(0);
       setEnrichedProducts([]);
       setIsEnriching(true);
@@ -174,7 +164,6 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     let cancelled = false;
     
     const fetchMissingImages = async () => {
-      if (import.meta.env.DEV) console.log('[MockupEditor] Enriching products:', productsFromOrder.length);
       const enriched = await Promise.all(
         productsFromOrder.map(async (product) => {
           // Use styleNumber prop first (already extracted in CreateQuote), then extract from name
@@ -194,12 +183,9 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
               const catalogData = await catalogRes.json();
               if (catalogData.success && catalogData.products?.[0]?.supplierStyleId) {
                 styleId = catalogData.products[0].supplierStyleId;
-                console.log(`[MockupEditor] Found supplierStyleId ${styleId} for style number ${lookupNumber}`);
-              } else {
-                console.log(`[MockupEditor] No product found for style number ${lookupNumber}`);
               }
             } catch (e) {
-              console.error('[MockupEditor] Catalog lookup failed:', e);
+              // Catalog lookup failed - continue without enrichment
             }
           }
           
@@ -284,7 +270,6 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     queryKey: ['/api/admin/mockup-product', productStyleNumber, selectedProduct?.color],
     queryFn: async () => {
       const colorParam = selectedProduct?.color ? `?color=${encodeURIComponent(selectedProduct.color)}` : '';
-      console.log('[AdminMockup] Fetching product data for style:', productStyleNumber);
       const res = await fetch(`/api/admin/mockup-product/${encodeURIComponent(productStyleNumber!)}${colorParam}`);
       return res.json();
     },
@@ -296,8 +281,6 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   const finalColorVariants = useMemo(() => {
     const products = mockupProductData?.products || [];
     if (products.length === 0) return [];
-    
-    console.log('[AdminMockup] Building variants from', mockupProductData?.source, '- count:', products.length);
     
     const variantMap = new Map<string, ColorVariant>();
     products.forEach((p: any) => {
@@ -363,16 +346,13 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     if (productChanged) {
       // Product switched - always set to matching color or first available
       const newColor = matchingVariant?.colorName || finalColorVariants[0]?.colorName || '';
-      console.log('[MockupEditor] Product changed - setting color:', newColor, 'for target:', targetColor);
       setSelectedColor(newColor);
     } else if (!selectedColorIsValid) {
       // Selected color is not valid for current variants - reset to matching or first
       const newColor = matchingVariant?.colorName || finalColorVariants[0]?.colorName || '';
-      console.log('[MockupEditor] Invalid color selection - resetting to:', newColor);
       setSelectedColor(newColor);
     } else if (matchingVariant && matchingVariant.colorName !== selectedColor) {
       // We have a better match for targetColor - use it (handles async variant loading)
-      console.log('[MockupEditor] Found better match for target:', targetColor, '- switching to:', matchingVariant.colorName);
       setSelectedColor(matchingVariant.colorName);
     }
     // If product hasn't changed, selection is valid, and matches target - keep it
@@ -544,7 +524,6 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
   };
   
   const updateLocationSetting = (locationId: string, setting: Partial<LocationSetting>) => {
-    console.log('[AdminMockup] updateLocationSetting', locationId, setting);
     setLocationSettings(prev => ({
       ...prev,
       [locationId]: { ...(prev[locationId] || getDefaultLocationSetting(locationId)), ...setting }
@@ -602,14 +581,53 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
 
   const hasDesignAssigned = Object.keys(designAssignments).length > 0;
   
+  // Handle ESC key to close and focus management
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    // Focus the close button when modal opens
+    setTimeout(() => closeButtonRef.current?.focus(), 0);
+    
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+  
+  if (!isOpen) return null;
+  
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-[95vw] max-h-[95vh] w-full h-[90vh] p-0 gap-0">
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mockup-editor-title"
+      data-testid="mockup-editor-overlay"
+    >
+      {/* Backdrop - prevent close on click to avoid accidental dismissal during editing */}
+      <div 
+        className="absolute inset-0 bg-black/80" 
+        data-testid="mockup-editor-backdrop"
+      />
+      {/* Content */}
+      <div className="relative z-10 max-w-[95vw] max-h-[95vh] w-full h-[90vh] bg-background border rounded-lg shadow-lg overflow-hidden">
+        {/* Close button */}
+        <button
+          ref={closeButtonRef}
+          onClick={onClose}
+          className="absolute right-4 top-4 z-20 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+          data-testid="button-close-mockup-editor"
+          aria-label="Close mockup editor"
+        >
+          <X className="h-4 w-4" />
+          <span className="sr-only">Close</span>
+        </button>
         <div className="flex flex-col h-full">
           {/* Header */}
           <div className="p-4 border-b bg-background">
             <div>
-              <h2 className="text-xl font-semibold">Mockup Creator</h2>
+              <h2 id="mockup-editor-title" className="text-xl font-semibold">Mockup Creator</h2>
               <p className="text-sm text-muted-foreground">Help clients visualize your quote with a product mockup.</p>
             </div>
           </div>
@@ -892,7 +910,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           onChange={handleFileUpload}
           className="hidden"
         />
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   );
 }
