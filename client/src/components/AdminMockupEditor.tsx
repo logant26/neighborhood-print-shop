@@ -3,11 +3,32 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { X, RotateCcw, RotateCw, Shirt } from "lucide-react";
+import { X, RotateCcw, RotateCw, Shirt, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MockupPreview } from "@/components/MockupPreview";
 import html2canvas from "html2canvas";
 import type { SupplierProduct, SupplierVariant } from "@shared/schema";
+
+const getFileTypeInfo = (fileName: string): { extension: string; label: string; color: string; isVector: boolean } => {
+  const ext = fileName.split('.').pop()?.toLowerCase() || '';
+  switch (ext) {
+    case 'ai':
+      return { extension: 'AI', label: 'Adobe Illustrator', color: 'bg-orange-500', isVector: true };
+    case 'eps':
+      return { extension: 'EPS', label: 'Vector File', color: 'bg-purple-500', isVector: true };
+    case 'pdf':
+      return { extension: 'PDF', label: 'PDF Document', color: 'bg-red-500', isVector: true };
+    case 'svg':
+      return { extension: 'SVG', label: 'Vector File', color: 'bg-green-500', isVector: false };
+    case 'png':
+      return { extension: 'PNG', label: 'PNG Image', color: 'bg-blue-500', isVector: false };
+    case 'jpg':
+    case 'jpeg':
+      return { extension: 'JPG', label: 'JPEG Image', color: 'bg-blue-400', isVector: false };
+    default:
+      return { extension: ext.toUpperCase(), label: 'File', color: 'bg-gray-500', isVector: true };
+  }
+};
 
 interface DesignUpload {
   id: string;
@@ -631,7 +652,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
               
               {/* Product Mockup */}
               <div className="flex-1 flex items-center justify-center p-6 overflow-auto">
-                <div ref={mockupRef} className="max-w-lg w-full">
+                <div ref={mockupRef} className="max-w-2xl w-full">
                   {productImage ? (
                     <MockupPreview
                       productImage={productImage}
@@ -732,11 +753,24 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
                           }
                         }}
                       >
-                        <img 
-                          src={design.previewUrl || ''} 
-                          alt={design.fileName}
-                          className="h-14 w-14 object-contain"
-                        />
+                        {(() => {
+                          const fileInfo = getFileTypeInfo(design.fileName);
+                          const isRenderableImage = !fileInfo.isVector && design.previewUrl;
+                          return isRenderableImage ? (
+                            <img 
+                              src={design.previewUrl || ''} 
+                              alt={design.fileName}
+                              className="h-14 w-14 object-contain"
+                            />
+                          ) : (
+                            <div className="h-14 w-14 flex flex-col items-center justify-center bg-muted rounded">
+                              <div className={`${fileInfo.color} text-white text-[8px] font-bold px-1 rounded`}>
+                                {fileInfo.extension}
+                              </div>
+                              <FileText className="h-4 w-4 text-muted-foreground mt-1" />
+                            </div>
+                          );
+                        })()}
                         <button
                           onClick={(e) => {
                             e.stopPropagation();

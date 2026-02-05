@@ -46,7 +46,7 @@ const getFileTypeInfo = (fileName: string): { extension: string; label: string; 
     case 'pdf':
       return { extension: 'PDF', label: 'PDF Document', color: 'bg-red-500', isVector: true };
     case 'svg':
-      return { extension: 'SVG', label: 'Vector File', color: 'bg-green-500', isVector: true };
+      return { extension: 'SVG', label: 'Vector File', color: 'bg-green-500', isVector: false };
     case 'png':
       return { extension: 'PNG', label: 'PNG Image', color: 'bg-blue-500', isVector: false };
     case 'jpg':
@@ -422,7 +422,11 @@ function ArtworkOverlay({
     }
   }, [isDragging, isResizing, isRotating, handlePointerMove, handlePointerUp]);
 
-  const hasPreview = design?.previewUrl;
+  // Check if the file has a preview AND is a renderable image type
+  // AI, EPS, PDF can't be displayed as <img> tags - browsers don't support them
+  const fileInfo = design ? getFileTypeInfo(design.fileName) : null;
+  const isRenderableImage = fileInfo && !fileInfo.isVector;
+  const hasPreview = design?.previewUrl && isRenderableImage;
 
   if (!design) {
     return null;
