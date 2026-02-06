@@ -5,6 +5,7 @@
 .mockup-capture-area.capturing {
   border-radius: 0 !important;
   overflow: hidden !important;
+  background-color: white !important;
 }
 .mockup-capture-area.capturing [data-capture-hide] {
   display: none !important;
@@ -14,6 +15,22 @@
   border-color: transparent !important;
 }
 .mockup-capture-area.capturing .bg-primary\/5 {
+  background-color: transparent !important;
+}
+.mockup-capture-area.capturing [class*="ring-"] {
+  --tw-ring-color: transparent !important;
+  --tw-ring-offset-color: transparent !important;
+  --tw-ring-shadow: none !important;
+  --tw-ring-offset-shadow: none !important;
+  box-shadow: none !important;
+}
+.mockup-capture-area.capturing [class*="border-primary"] {
+  border-color: transparent !important;
+}
+.mockup-capture-area.capturing [data-testid^="artwork-overlay-"] {
+  box-shadow: none !important;
+}
+.mockup-capture-area.capturing .bg-white\/90 {
   background-color: transparent !important;
 }
 

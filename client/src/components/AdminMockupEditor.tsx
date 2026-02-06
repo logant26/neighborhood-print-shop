@@ -1,8 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { X, RotateCcw, RotateCw, Shirt, FileText } from "lucide-react";
+import { X, Shirt, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MockupPreview } from "@/components/MockupPreview";
 import html2canvas from "html2canvas";
@@ -621,6 +620,12 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     const mockupElement = mockupRef.current.querySelector('.mockup-capture-area') || mockupRef.current;
     
     try {
+      // Click the canvas to deselect any selected artwork overlay (removes ring/selection UI)
+      const canvasEl = mockupElement as HTMLElement;
+      canvasEl.click();
+      // Small delay to let React process the deselection before capturing
+      await new Promise(resolve => setTimeout(resolve, 50));
+      
       mockupElement.classList.add('capturing');
       
       const canvas = await html2canvas(mockupElement as HTMLElement, {
@@ -794,23 +799,6 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             
             {/* Center - Product Preview */}
             <div className="flex-1 flex flex-col bg-muted/10 overflow-visible">
-              {/* View Controls - Empty placeholder boxes for custom garments */}
-              <div className="flex items-center justify-center gap-2 p-3 border-b bg-background/50">
-                {/* These are empty slots - not connected to product colors */}
-              </div>
-              
-              {/* Rotate Controls - Only show when design is placed */}
-              {hasDesignAssigned && (
-                <div className="flex items-center justify-center gap-2 p-2 bg-background/80 border-b">
-                  <Button variant="ghost" size="icon" className="h-8 w-8" title="Undo">
-                    <RotateCcw className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8" title="Redo">
-                    <RotateCw className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
-              
               {/* Product Mockup */}
               <div className="flex-1 flex items-center justify-center p-6 overflow-visible">
                 <div ref={mockupRef} className="max-w-2xl w-full">
