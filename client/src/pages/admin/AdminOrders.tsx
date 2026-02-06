@@ -160,6 +160,7 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
   const [proofInstructions, setProofInstructions] = useState("");
   const [uploadingFiles, setUploadingFiles] = useState<File[]>([]);
   const [uploadedItems, setUploadedItems] = useState<{ name: string; imageUrl: string; objectPath?: string; notes: string }[]>([]);
+  const [mockupLightboxIndex, setMockupLightboxIndex] = useState<number | null>(null);
   
   // Parse quote data to get product images
   const quoteData = (() => {
@@ -449,11 +450,18 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
                 <div className="flex flex-wrap gap-3 mb-3">
                   {uploadedItems.map((item, index) => (
                     <div key={index} className="relative group border rounded-md p-2 bg-muted/30">
-                      <img 
-                        src={item.imageUrl} 
-                        alt={item.name}
-                        className="h-20 w-20 object-contain rounded"
-                      />
+                      <button
+                        onClick={() => setMockupLightboxIndex(index)}
+                        className="cursor-pointer"
+                        type="button"
+                        data-testid={`button-view-mockup-${index}`}
+                      >
+                        <img 
+                          src={item.imageUrl} 
+                          alt={item.name}
+                          className="h-20 w-20 object-contain rounded"
+                        />
+                      </button>
                       <button
                         onClick={() => removeUploadedItem(index)}
                         className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -474,6 +482,58 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
                       />
                     </div>
                   ))}
+                </div>
+              )}
+
+              {mockupLightboxIndex !== null && uploadedItems[mockupLightboxIndex] && (
+                <div
+                  className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80"
+                  onClick={() => setMockupLightboxIndex(null)}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Mockup image viewer"
+                  data-testid="mockup-lightbox"
+                >
+                  <div className="relative max-w-3xl max-h-[90vh] w-full mx-4" onClick={(e) => e.stopPropagation()}>
+                    <img
+                      src={uploadedItems[mockupLightboxIndex].imageUrl}
+                      alt={uploadedItems[mockupLightboxIndex].name}
+                      className="w-full h-auto max-h-[85vh] object-contain rounded-lg"
+                      data-testid="lightbox-image"
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="absolute -top-3 -right-3 bg-background text-foreground rounded-full shadow-lg"
+                      onClick={() => setMockupLightboxIndex(null)}
+                      autoFocus
+                      data-testid="button-close-lightbox"
+                    >
+                      <XCircle className="h-4 w-4" />
+                    </Button>
+                    {uploadedItems.length > 1 && (
+                      <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 flex justify-between px-2 pointer-events-none">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="bg-background/80 rounded-full shadow pointer-events-auto"
+                          onClick={() => setMockupLightboxIndex((mockupLightboxIndex - 1 + uploadedItems.length) % uploadedItems.length)}
+                          data-testid="button-lightbox-prev"
+                        >
+                          <ChevronDown className="h-4 w-4 rotate-90" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="bg-background/80 rounded-full shadow pointer-events-auto"
+                          onClick={() => setMockupLightboxIndex((mockupLightboxIndex + 1) % uploadedItems.length)}
+                          data-testid="button-lightbox-next"
+                        >
+                          <ChevronUp className="h-4 w-4 rotate-90" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
               

@@ -1594,12 +1594,9 @@ export default function CreateQuote() {
                     <img 
                       src={mockup.imageUrl} 
                       alt={mockup.name}
-                      className="w-full aspect-[3/4] object-contain rounded-md border bg-white"
+                      className="w-full aspect-[3/4] object-contain rounded-md"
                     />
                   </button>
-                  <div className="absolute bottom-0 left-0 right-0 bg-background/80 px-2 py-1 text-xs truncate pointer-events-none">
-                    {mockup.name}
-                  </div>
                   <Button
                     size="icon"
                     variant="ghost"
@@ -1635,7 +1632,7 @@ export default function CreateQuote() {
             <img
               src={savedMockups[lightboxIndex].imageUrl}
               alt={savedMockups[lightboxIndex].name}
-              className="w-full h-auto max-h-[85vh] object-contain rounded-lg bg-white"
+              className="w-full h-auto max-h-[85vh] object-contain rounded-lg"
               data-testid="lightbox-image"
             />
             <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white px-4 py-2 rounded-b-lg text-sm">
