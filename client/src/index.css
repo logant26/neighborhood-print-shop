@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+.mockup-capture-area.capturing {
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+.mockup-capture-area.capturing [data-capture-hide] {
+  display: none !important;
+}
+.mockup-capture-area.capturing .border-dashed {
+  border-style: solid !important;
+  border-color: transparent !important;
+}
+.mockup-capture-area.capturing .bg-primary\/5 {
+  background-color: transparent !important;
+}
+
 /* LIGHT MODE */
 :root {
   --button-outline: rgba(0,0,0, .10);

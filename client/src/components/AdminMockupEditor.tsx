@@ -621,12 +621,16 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     const mockupElement = mockupRef.current.querySelector('.mockup-capture-area') || mockupRef.current;
     
     try {
+      mockupElement.classList.add('capturing');
+      
       const canvas = await html2canvas(mockupElement as HTMLElement, {
         backgroundColor: '#ffffff',
         scale: 2,
         useCORS: true,
         allowTaint: true,
       });
+      
+      mockupElement.classList.remove('capturing');
       
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((b: Blob | null) => b ? resolve(b) : reject(new Error("Failed to create blob")), 'image/png', 0.95);
@@ -656,6 +660,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
         throw new Error("Upload failed");
       }
     } catch (error) {
+      mockupElement.classList.remove('capturing');
       console.error("Mockup capture error:", error);
       toast({ title: "Error", description: "Failed to save mockup", variant: "destructive" });
     } finally {

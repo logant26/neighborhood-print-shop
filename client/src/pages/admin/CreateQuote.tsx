@@ -212,6 +212,22 @@ export default function CreateQuote() {
   // Mockup builder state
   const [mockupBuilderOpen, setMockupBuilderOpen] = useState(false);
   const [savedMockups, setSavedMockups] = useState<{ name: string; imageUrl: string }[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+      if (e.key === 'ArrowLeft' && savedMockups.length > 1) {
+        setLightboxIndex(prev => prev !== null ? (prev - 1 + savedMockups.length) % savedMockups.length : null);
+      }
+      if (e.key === 'ArrowRight' && savedMockups.length > 1) {
+        setLightboxIndex(prev => prev !== null ? (prev + 1) % savedMockups.length : null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxIndex, savedMockups.length]);
 
   // Fetch all products for autocomplete
   const { data: productsData } = useQuery<{ products: SupplierProduct[] }>({
@@ -1563,26 +1579,37 @@ export default function CreateQuote() {
       {savedMockups.length > 0 && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-4 pb-4">
-            <CardTitle className="text-lg">Saved Mockups</CardTitle>
+            <CardTitle className="text-lg">Mockup Images</CardTitle>
             <Badge variant="secondary">{savedMockups.length} mockup(s)</Badge>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
               {savedMockups.map((mockup, index) => (
                 <div key={index} className="relative group">
-                  <img 
-                    src={mockup.imageUrl} 
-                    alt={mockup.name}
-                    className="w-full aspect-square object-contain rounded-md border bg-background"
-                  />
-                  <div className="absolute bottom-0 left-0 right-0 bg-background/80 px-2 py-1 text-xs truncate">
+                  <button
+                    onClick={() => setLightboxIndex(index)}
+                    className="w-full cursor-pointer"
+                    data-testid={`button-view-mockup-${index}`}
+                  >
+                    <img 
+                      src={mockup.imageUrl} 
+                      alt={mockup.name}
+                      className="w-full aspect-[3/4] object-contain rounded-md border bg-white"
+                    />
+                  </button>
+                  <div className="absolute bottom-0 left-0 right-0 bg-background/80 px-2 py-1 text-xs truncate pointer-events-none">
                     {mockup.name}
                   </div>
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                    onClick={() => setSavedMockups(prev => prev.filter((_, i) => i !== index))}
+                    className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (lightboxIndex === index) setLightboxIndex(null);
+                      else if (lightboxIndex !== null && lightboxIndex > index) setLightboxIndex(lightboxIndex - 1);
+                      setSavedMockups(prev => prev.filter((_, i) => i !== index));
+                    }}
                     data-testid={`button-remove-mockup-${index}`}
                   >
                     <X className="h-3 w-3" />
@@ -1592,6 +1619,62 @@ export default function CreateQuote() {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {/* Mockup Lightbox */}
+      {lightboxIndex !== null && savedMockups[lightboxIndex] && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80"
+          onClick={() => setLightboxIndex(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mockup image viewer"
+          data-testid="mockup-lightbox"
+        >
+          <div className="relative max-w-3xl max-h-[90vh] w-full mx-4" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={savedMockups[lightboxIndex].imageUrl}
+              alt={savedMockups[lightboxIndex].name}
+              className="w-full h-auto max-h-[85vh] object-contain rounded-lg bg-white"
+              data-testid="lightbox-image"
+            />
+            <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white px-4 py-2 rounded-b-lg text-sm">
+              {savedMockups[lightboxIndex].name}
+            </div>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute -top-3 -right-3 bg-background text-foreground rounded-full shadow-lg"
+              onClick={() => setLightboxIndex(null)}
+              autoFocus
+              data-testid="button-close-lightbox"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+            {savedMockups.length > 1 && (
+              <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 flex justify-between px-2 pointer-events-none">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="bg-background/80 rounded-full shadow pointer-events-auto"
+                  onClick={() => setLightboxIndex((lightboxIndex - 1 + savedMockups.length) % savedMockups.length)}
+                  data-testid="button-lightbox-prev"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="bg-background/80 rounded-full shadow pointer-events-auto"
+                  onClick={() => setLightboxIndex((lightboxIndex + 1) % savedMockups.length)}
+                  data-testid="button-lightbox-next"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Summary Section */}

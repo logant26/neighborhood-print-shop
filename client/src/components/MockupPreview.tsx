@@ -462,6 +462,7 @@ function ArtworkOverlay({
           style={{ touchAction: 'none' }}
           onPointerDown={(e) => handlePointerDown(e, 'rotate')}
           data-testid={`rotate-handle-${locationId}`}
+          data-capture-hide
         >
           <RotateCw className="h-3 w-3 text-primary pointer-events-none" />
         </div>
@@ -469,7 +470,7 @@ function ArtworkOverlay({
       
       {/* Connection line to rotation handle */}
       {isSelected && (
-        <div className="absolute -top-6 left-1/2 w-0.5 h-4 bg-primary -translate-x-1/2" />
+        <div className="absolute -top-6 left-1/2 w-0.5 h-4 bg-primary -translate-x-1/2" data-capture-hide />
       )}
 
       <div
@@ -507,6 +508,7 @@ function ArtworkOverlay({
             className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 bg-destructive text-destructive-foreground rounded-full cursor-pointer flex items-center justify-center shadow-sm z-[100]"
             onClick={(e) => { e.stopPropagation(); onRemove(); }}
             data-testid={`delete-handle-${locationId}`}
+            data-capture-hide
           >
             <X className="h-3 w-3 pointer-events-none" />
           </div>
@@ -517,6 +519,7 @@ function ArtworkOverlay({
             style={{ touchAction: 'none' }}
             onPointerDown={(e) => handlePointerDown(e, 'resize')}
             data-testid={`resize-handle-${locationId}`}
+            data-capture-hide
           >
             <Maximize2 className="h-3 w-3 pointer-events-none" />
           </div>
@@ -805,7 +808,7 @@ export function MockupPreview({
     return (
       <div 
         ref={containerRef}
-        className="relative bg-muted/30 rounded-lg overflow-visible"
+        className="relative bg-muted/30 rounded-lg overflow-visible mockup-capture-area"
         style={{ 
           aspectRatio: '3/4',
           transform: `scale(${zoom})`,
@@ -830,7 +833,7 @@ export function MockupPreview({
         )}
         
         {showFallbackNotice && (
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-muted/90 text-muted-foreground text-xs px-3 py-1.5 rounded-full border flex items-center gap-1.5">
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-muted/90 text-muted-foreground text-xs px-3 py-1.5 rounded-full border flex items-center gap-1.5" data-capture-hide>
             <Info className="h-3 w-3" />
             <span>Showing front view (no {activeView} photo available)</span>
           </div>
