@@ -12,6 +12,7 @@ import {
   calculateScreenPrintCostPerPiece,
   calculateEmbroideryCostPerPiece,
   calculateDTFCost,
+  getDecorationMarkup,
 } from "@shared/pricing";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -1334,24 +1335,37 @@ export default function CreateQuote() {
               {expandedBreakdowns.has(item.id) && (() => {
                 const qty = getTotalQuantity(item);
                 const catQty = getCategoryTotalQuantity(item.categoryId);
+                const pricingQty = catQty || qty;
+                const decoMarkup = getDecorationMarkup(pricingQty);
                 const imprintCostTotal = getLineItemImprintCost(item);
                 const decorationPerUnit = qty > 0 ? imprintCostTotal / qty : 0;
                 const totalPerUnit = item.unitPrice + decorationPerUnit;
                 return (
                 <div className="bg-muted/50 rounded p-3 text-xs space-y-1">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Garment ({qty} x ${item.unitPrice.toFixed(2)})</span>
+                    <span className="text-muted-foreground">Garment ({qty} x ${item.unitPrice.toFixed(2)}) — <span className="italic">manual price</span></span>
                     <span>${(qty * item.unitPrice).toFixed(2)}</span>
                   </div>
+                  {item.imprints.length > 0 && (
+                    <div className="text-[10px] text-muted-foreground/70 italic pl-1">
+                      Decoration markup: {decoMarkup}x ({pricingQty < 96 ? '<96 pcs' : '96+ pcs'})
+                    </div>
+                  )}
                   {item.imprints.map((imp) => {
                     const cost = getImprintCost(imp, qty, catQty);
                     const perUnit = qty > 0 ? cost / qty : 0;
+                    const facilityCostPerUnit = qty > 0 ? perUnit / decoMarkup : 0;
                     return (
-                      <div key={imp.id} className="flex justify-between">
-                        <span className="text-muted-foreground">
-                          {imp.location} - {imp.method === 'screen' ? 'Screen Print' : imp.method === 'dtf' ? 'DTF' : 'Embroidery'} ({imp.colors || 1} color{(imp.colors || 1) > 1 ? 's' : ''}) @ ${perUnit.toFixed(2)}/ea
-                        </span>
-                        <span>${cost.toFixed(2)}</span>
+                      <div key={imp.id} className="space-y-0.5">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">
+                            {imp.location} - {imp.method === 'screen' ? 'Screen Print' : imp.method === 'dtf' ? 'DTF' : 'Embroidery'} ({imp.colors || 1} color{(imp.colors || 1) > 1 ? 's' : ''}) @ ${perUnit.toFixed(2)}/ea
+                          </span>
+                          <span>${cost.toFixed(2)}</span>
+                        </div>
+                        <div className="text-[10px] text-muted-foreground/70 pl-3 italic">
+                          Facility: ${facilityCostPerUnit.toFixed(2)}/ea x {decoMarkup}x = ${perUnit.toFixed(2)}/ea
+                        </div>
                       </div>
                     );
                   })}
