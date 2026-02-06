@@ -449,7 +449,7 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
               {uploadedItems.length > 0 && (
                 <div className="flex flex-wrap gap-3 mb-3">
                   {uploadedItems.map((item, index) => (
-                    <div key={index} className="relative group border rounded-md p-2 bg-muted/30">
+                    <div key={index} className="relative group">
                       <button
                         onClick={() => setMockupLightboxIndex(index)}
                         className="cursor-pointer"
@@ -469,17 +469,6 @@ function ProofManagementSection({ order }: { order: WholesaleOrder }) {
                       >
                         <XCircle className="h-4 w-4" />
                       </button>
-                      <input
-                        type="text"
-                        className="text-xs mt-1 w-20 p-1 border rounded text-center"
-                        placeholder="Name"
-                        value={item.name}
-                        onChange={(e) => {
-                          const updated = [...uploadedItems];
-                          updated[index].name = e.target.value;
-                          setUploadedItems(updated);
-                        }}
-                      />
                     </div>
                   ))}
                 </div>
