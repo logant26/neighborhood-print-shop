@@ -624,11 +624,11 @@ export function MockupPreview({
     }));
   };
 
-  // Get locations for current view
   const getLocationsForView = (view: string) => {
-    return selectedLocations.filter(loc => 
+    const locs = selectedLocations.filter(loc => 
       (LOCATION_POSITIONS[loc]?.view || 'front') === view
     );
+    return Array.from(new Set(locs));
   };
 
   const viewLabels: Record<string, string> = {
@@ -919,7 +919,6 @@ export function MockupPreview({
         if (designs.length === 0) return;
         
         if (designs.length === 1) {
-          // Single design - toggle location on/off
           if (isActive) {
             onToggleLocation?.(location.id);
             onAssignDesign(location.id, null);
@@ -928,7 +927,6 @@ export function MockupPreview({
             onAssignDesign(location.id, designs[0].id);
           }
         } else {
-          // Multiple designs - show picker to choose
           setPickerLocation(showPicker ? null : location.id);
         }
       };

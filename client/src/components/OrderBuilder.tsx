@@ -702,7 +702,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
         : ssAllVariants;
       
       if (relevantSSVariants.length > 0) {
-        const uniqueSizes = [...new Set(relevantSSVariants.map(v => v.sizeName))];
+        const uniqueSizes = Array.from(new Set(relevantSSVariants.map(v => v.sizeName)));
         return uniqueSizes.sort((a, b) => {
           const orderA = sizeOrder[a] ?? 100;
           const orderB = sizeOrder[b] ?? 100;
@@ -711,13 +711,12 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
       }
     }
     
-    // Priority 2: Use database variants if S&S API variants not available
     const relevantVariants = selectedColor
       ? variants.filter(v => v.colorName === selectedColor)
       : variants;
     
     if (relevantVariants.length > 0) {
-      const uniqueSizes = [...new Set(relevantVariants.map(v => v.sizeName))];
+      const uniqueSizes = Array.from(new Set(relevantVariants.map(v => v.sizeName)));
       return uniqueSizes.sort((a, b) => {
         const orderA = sizeOrder[a] ?? 100;
         const orderB = sizeOrder[b] ?? 100;

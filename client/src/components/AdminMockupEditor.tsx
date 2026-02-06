@@ -557,38 +557,34 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     if (selectedDesignId === designId) setSelectedDesignId(null);
   };
   
+  const selectedLocationsRef = useRef(selectedLocations);
+  selectedLocationsRef.current = selectedLocations;
+
   const assignDesignToLocation = (locationId: string, designId: string | null) => {
-    if (designId === null) {
-      // Remove design assignment
-      setDesignAssignments(prev => {
+    setDesignAssignments(prev => {
+      if (designId === null) {
         const updated = { ...prev };
         delete updated[locationId];
         return updated;
-      });
-      return;
+      }
+      return { ...prev, [locationId]: designId };
+    });
+
+    if (designId !== null) {
+      setSelectedLocations(prev =>
+        prev.includes(locationId) ? prev : [...prev, locationId]
+      );
+      setLocationSettings(prev => ({
+        ...prev,
+        [locationId]: prev[locationId] || getDefaultLocationSetting(locationId)
+      }));
     }
-    
-    // Add design assignment
-    setDesignAssignments(prev => ({
-      ...prev,
-      [locationId]: designId
-    }));
-    
-    // Add to selected locations if not already
-    if (!selectedLocations.includes(locationId)) {
-      setSelectedLocations(prev => [...prev, locationId]);
-    }
-    
-    // Initialize locationSettings with proper defaults - required for artwork overlay to render
-    setLocationSettings(prev => ({
-      ...prev,
-      [locationId]: prev[locationId] || getDefaultLocationSetting(locationId)
-    }));
   };
   
   const toggleLocation = (locationId: string) => {
-    if (selectedLocations.includes(locationId)) {
-      // Remove location
+    const wasSelected = selectedLocationsRef.current.includes(locationId);
+
+    if (wasSelected) {
       setSelectedLocations(prev => prev.filter(l => l !== locationId));
       setDesignAssignments(prev => {
         const updated = { ...prev };
@@ -601,11 +597,12 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
         return updated;
       });
     } else {
-      // Add location with default settings
-      setSelectedLocations(prev => [...prev, locationId]);
+      setSelectedLocations(prev =>
+        prev.includes(locationId) ? prev : [...prev, locationId]
+      );
       setLocationSettings(prev => ({
         ...prev,
-        [locationId]: getDefaultLocationSetting(locationId),
+        [locationId]: prev[locationId] || getDefaultLocationSetting(locationId),
       }));
     }
   };
