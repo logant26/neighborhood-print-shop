@@ -21,6 +21,8 @@ interface QuoteData {
     salesTax?: number;
     total: number;
     pricePerPiece: number;
+    feesTotal?: number;
+    paidAmount?: number;
   };
   isRushOrder: boolean;
   validDays?: number;
@@ -204,13 +206,19 @@ export function generateQuoteHTML(data: QuoteData): string {
         <div class="section-title">Pricing Summary</div>
         <div class="totals">
           <div class="totals-row">
-            <span>Garments (${data.quantity} pcs)</span>
-            <span>${formatCurrency(data.pricing.garmentTotal)}</span>
+            <span>Item Total (${data.quantity} pcs)</span>
+            <span>${formatCurrency(data.pricing.garmentTotal + data.pricing.decorationTotal)}</span>
           </div>
+          ${
+            (data.pricing.feesTotal || 0) > 0
+              ? `
           <div class="totals-row">
-            <span>Decoration</span>
-            <span>${formatCurrency(data.pricing.decorationTotal)}</span>
+            <span>Fees</span>
+            <span>${formatCurrency(data.pricing.feesTotal || 0)}</span>
           </div>
+          `
+              : ""
+          }
           ${
             data.pricing.rushFee > 0
               ? `
@@ -225,23 +233,27 @@ export function generateQuoteHTML(data: QuoteData): string {
             data.pricing.subtotal !== undefined
               ? `
           <div class="totals-row">
-            <span>Subtotal</span>
+            <span>Sub Total</span>
             <span>${formatCurrency(data.pricing.subtotal)}</span>
           </div>
           `
               : ""
           }
           <div class="totals-row">
-            <span>NC Sales Tax (7.25%)</span>
+            <span>Tax (7.25%)</span>
             <span>${formatCurrency(data.pricing.salesTax || data.pricing.total * 0.0725)}</span>
           </div>
           <div class="totals-row final">
-            <span>Total</span>
+            <span>Total Due</span>
             <span>${formatCurrency(data.pricing.total)}</span>
           </div>
           <div class="totals-row">
-            <span>Price Per Piece</span>
-            <span>${formatCurrency(data.pricing.pricePerPiece)}</span>
+            <span>Paid</span>
+            <span>${formatCurrency(data.pricing.paidAmount || 0)}</span>
+          </div>
+          <div class="totals-row" style="font-weight: 600; color: #2563eb;">
+            <span>Amount Outstanding</span>
+            <span>${formatCurrency(data.pricing.total - (data.pricing.paidAmount || 0))}</span>
           </div>
         </div>
       </div>

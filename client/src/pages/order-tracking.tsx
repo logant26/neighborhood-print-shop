@@ -319,33 +319,24 @@ export default function OrderTracking() {
 
                       <div>
                         <h4 className="font-medium mb-3">Pricing</h4>
-                        <div className="bg-muted/50 rounded-lg p-4">
-                          {isAdminQuote ? (
-                            <>
-                              <div className="flex justify-between font-semibold text-lg">
-                                <p>Total</p>
-                                <p data-testid="text-total-price">${parseFloat(order.totalPrice).toFixed(2)}</p>
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <div className="grid grid-cols-2 gap-2 text-sm">
-                                <p className="text-muted-foreground">Garment Cost:</p>
-                                <p className="text-right">${parseFloat(order.garmentCost).toFixed(2)}</p>
-                                <p className="text-muted-foreground">Labor Cost:</p>
-                                <p className="text-right">${parseFloat(order.laborCost).toFixed(2)}</p>
-                                <p className="text-muted-foreground">Subtotal:</p>
-                                <p className="text-right">${parseFloat(order.subtotal).toFixed(2)}</p>
-                              </div>
-                              <Separator className="my-3" />
-                              <div className="flex justify-between font-semibold">
-                                <p>Total</p>
-                                <p data-testid="text-total-price">${parseFloat(order.totalPrice).toFixed(2)}</p>
-                              </div>
-                              <p className="text-sm text-muted-foreground text-right">
-                                ${parseFloat(order.pricePerItem).toFixed(2)} per item
-                              </p>
-                            </>
+                        <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <p className="font-medium">Total Due</p>
+                            <p className="font-semibold" data-testid="text-total-price">${parseFloat(order.totalPrice).toFixed(2)}</p>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <p className="text-muted-foreground">Paid</p>
+                            <p>${parseFloat(order.paidAmount || "0").toFixed(2)}</p>
+                          </div>
+                          <Separator />
+                          <div className="flex justify-between font-bold text-primary">
+                            <p>Amount Outstanding</p>
+                            <p data-testid="text-outstanding">${(parseFloat(order.totalPrice) - parseFloat(order.paidAmount || "0")).toFixed(2)}</p>
+                          </div>
+                          {!isAdminQuote && order.pricePerItem && (
+                            <p className="text-xs text-muted-foreground text-right">
+                              ${parseFloat(order.pricePerItem).toFixed(2)} per item
+                            </p>
                           )}
                         </div>
                       </div>

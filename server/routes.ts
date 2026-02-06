@@ -1190,6 +1190,7 @@ export async function registerRoutes(
         organizationName: order.organizationName,
         status: order.status,
         totalPrice: order.totalPrice,
+        paidAmount: order.paidAmount || "0.00",
         items: items,
         fees: quoteData.fees || [],
         mockups: quoteData.mockups || [],

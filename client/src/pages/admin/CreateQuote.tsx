@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation, useRoute } from "wouter";
-import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight, ImageIcon, Upload, X, Wand2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight, ImageIcon, Upload, X, Wand2, Info } from "lucide-react";
 import { AdminMockupEditor } from "@/components/AdminMockupEditor";
 import { 
   SCREEN_PRINT_FACILITY_COSTS, 
@@ -211,6 +211,7 @@ export default function CreateQuote() {
   
   // Mockup builder state
   const [mockupBuilderOpen, setMockupBuilderOpen] = useState(false);
+  const [expandedBreakdowns, setExpandedBreakdowns] = useState<Set<string>>(new Set());
   const [savedMockups, setSavedMockups] = useState<{ name: string; imageUrl: string }[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   
@@ -248,6 +249,7 @@ export default function CreateQuote() {
     organizationName: string;
     status: string;
     totalPrice: string;
+    paidAmount?: string;
     items: any[];
     fees: any[];
     mockups?: { name: string; imageUrl: string }[];
@@ -791,6 +793,8 @@ export default function CreateQuote() {
         })),
         totalQuantity,
         itemTotal,
+        garmentTotal,
+        imprintTotal,
         feesTotal,
         salesTax,
         taxExempt,
@@ -1284,8 +1288,47 @@ export default function CreateQuote() {
                   <span className="text-muted-foreground">
                     Total: <span className="font-bold text-foreground">${getLineItemTotal(item).toFixed(2)}</span>
                   </span>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-6 w-6"
+                    onClick={() => {
+                      const next = new Set(expandedBreakdowns);
+                      if (next.has(item.id)) next.delete(item.id);
+                      else next.add(item.id);
+                      setExpandedBreakdowns(next);
+                    }}
+                    data-testid={`button-breakdown-${item.id}`}
+                  >
+                    <Info className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
               </div>
+
+              {expandedBreakdowns.has(item.id) && (
+                <div className="bg-muted/50 rounded p-3 text-xs space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Garment ({getTotalQuantity(item)} x ${item.unitPrice.toFixed(2)})</span>
+                    <span>${(getTotalQuantity(item) * item.unitPrice).toFixed(2)}</span>
+                  </div>
+                  {item.imprints.map((imp) => {
+                    const qty = getTotalQuantity(item);
+                    const catQty = getCategoryTotalQuantity(item.categoryId);
+                    const cost = getImprintCost(imp, qty, catQty);
+                    return (
+                      <div key={imp.id} className="flex justify-between">
+                        <span className="text-muted-foreground">{imp.location} - {imp.method === 'screen' ? 'Screen Print' : imp.method === 'dtf' ? 'DTF' : 'Embroidery'} ({imp.colors || 1} color{(imp.colors || 1) > 1 ? 's' : ''})</span>
+                        <span>${cost.toFixed(2)}</span>
+                      </div>
+                    );
+                  })}
+                  <Separator className="my-1" />
+                  <div className="flex justify-between font-medium">
+                    <span>Line Total</span>
+                    <span>${getLineItemTotal(item).toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
 
               {/* Imprints */}
               {item.imprints.length > 0 && (
@@ -1678,26 +1721,22 @@ export default function CreateQuote() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex justify-end">
-            <div className="w-64 space-y-2">
+            <div className="w-72 space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Total Quantity</span>
+                <span className="font-medium">Total Quantity</span>
                 <span className="font-medium">{totalQuantity}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Garments</span>
-                <span>${garmentTotal.toFixed(2)}</span>
+                <span className="font-medium">Item Total</span>
+                <span>${itemTotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Imprints/Decoration</span>
-                <span>${imprintTotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Fees</span>
+                <span className="font-medium">Fees Total</span>
                 <span>${feesTotal.toFixed(2)}</span>
               </div>
               <Separator />
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Subtotal</span>
+                <span className="text-muted-foreground">Sub Total</span>
                 <span>${subTotal.toFixed(2)}</span>
               </div>
               
@@ -1769,8 +1808,16 @@ export default function CreateQuote() {
               )}
               <Separator />
               <div className="flex justify-between font-bold text-lg">
-                <span>Total</span>
+                <span>Total Due</span>
                 <span>${grandTotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="font-medium">Paid</span>
+                <span>${(existingQuoteData?.paidAmount ? parseFloat(String(existingQuoteData.paidAmount)) : 0).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-bold text-base text-primary">
+                <span>Amount Outstanding</span>
+                <span>${(grandTotal - (existingQuoteData?.paidAmount ? parseFloat(String(existingQuoteData.paidAmount)) : 0)).toFixed(2)}</span>
               </div>
             </div>
           </div>
