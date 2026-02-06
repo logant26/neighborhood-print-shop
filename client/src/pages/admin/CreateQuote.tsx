@@ -1233,10 +1233,19 @@ export default function CreateQuote() {
                     <Input
                       type="text"
                       inputMode="decimal"
-                      value={item.unitPrice.toFixed(2)}
+                      value={(() => {
+                        const qty = getTotalQuantity(item);
+                        const impCost = getLineItemImprintCost(item);
+                        const decoPerUnit = qty > 0 ? impCost / qty : 0;
+                        return (item.unitPrice + decoPerUnit).toFixed(2);
+                      })()}
                       onChange={(e) => {
                         const val = e.target.value.replace(/[^0-9.]/g, '');
-                        updateLineItem(item.id, "unitPrice", parseFloat(val) || 0);
+                        const newTotal = parseFloat(val) || 0;
+                        const qty = getTotalQuantity(item);
+                        const impCost = getLineItemImprintCost(item);
+                        const decoPerUnit = qty > 0 ? impCost / qty : 0;
+                        updateLineItem(item.id, "unitPrice", Math.max(0, newTotal - decoPerUnit));
                       }}
                       className="pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       data-testid={`input-price-${item.id}`}
@@ -1322,30 +1331,51 @@ export default function CreateQuote() {
                 </div>
               </div>
 
-              {expandedBreakdowns.has(item.id) && (
+              {expandedBreakdowns.has(item.id) && (() => {
+                const qty = getTotalQuantity(item);
+                const catQty = getCategoryTotalQuantity(item.categoryId);
+                const imprintCostTotal = getLineItemImprintCost(item);
+                const decorationPerUnit = qty > 0 ? imprintCostTotal / qty : 0;
+                const totalPerUnit = item.unitPrice + decorationPerUnit;
+                return (
                 <div className="bg-muted/50 rounded p-3 text-xs space-y-1">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Garment ({getTotalQuantity(item)} x ${item.unitPrice.toFixed(2)})</span>
-                    <span>${(getTotalQuantity(item) * item.unitPrice).toFixed(2)}</span>
+                    <span className="text-muted-foreground">Garment ({qty} x ${item.unitPrice.toFixed(2)})</span>
+                    <span>${(qty * item.unitPrice).toFixed(2)}</span>
                   </div>
                   {item.imprints.map((imp) => {
-                    const qty = getTotalQuantity(item);
-                    const catQty = getCategoryTotalQuantity(item.categoryId);
                     const cost = getImprintCost(imp, qty, catQty);
+                    const perUnit = qty > 0 ? cost / qty : 0;
                     return (
                       <div key={imp.id} className="flex justify-between">
-                        <span className="text-muted-foreground">{imp.location} - {imp.method === 'screen' ? 'Screen Print' : imp.method === 'dtf' ? 'DTF' : 'Embroidery'} ({imp.colors || 1} color{(imp.colors || 1) > 1 ? 's' : ''})</span>
+                        <span className="text-muted-foreground">
+                          {imp.location} - {imp.method === 'screen' ? 'Screen Print' : imp.method === 'dtf' ? 'DTF' : 'Embroidery'} ({imp.colors || 1} color{(imp.colors || 1) > 1 ? 's' : ''}) @ ${perUnit.toFixed(2)}/ea
+                        </span>
                         <span>${cost.toFixed(2)}</span>
                       </div>
                     );
                   })}
+                  {item.imprints.length > 0 && (
+                    <>
+                      <Separator className="my-1" />
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Decoration Total ({qty} x ${decorationPerUnit.toFixed(2)})</span>
+                        <span>${imprintCostTotal.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Combined Per Unit (${item.unitPrice.toFixed(2)} + ${decorationPerUnit.toFixed(2)})</span>
+                        <span>${totalPerUnit.toFixed(2)}/ea</span>
+                      </div>
+                    </>
+                  )}
                   <Separator className="my-1" />
                   <div className="flex justify-between font-medium">
                     <span>Line Total</span>
                     <span>${getLineItemTotal(item).toFixed(2)}</span>
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {/* Imprints */}
               {item.imprints.length > 0 && (
