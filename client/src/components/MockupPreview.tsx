@@ -444,12 +444,13 @@ function ArtworkOverlay({
       ref={overlayRef}
       className={`absolute cursor-move select-none ${isDragging || isResizing || isRotating ? 'z-50' : 'z-10'} ${isSelected ? 'ring-2 ring-primary ring-offset-2' : ''}`}
       style={{
-        left: `calc(50% + ${artworkState.offsetX}px)`,
-        top: `calc(50% + ${artworkState.offsetY}px)`,
-        transform: `translate(-50%, -50%) rotate(${artworkState.rotation}deg)`,
+        left: '50%',
+        top: '50%',
+        transform: `translate(calc(-50% + ${artworkState.offsetX}px), calc(-50% + ${artworkState.offsetY}px)) rotate(${artworkState.rotation}deg)`,
         width: `${widthPercent}%`,
         height: `${heightPercent}%`,
         touchAction: 'none',
+        willChange: isDragging || isResizing || isRotating ? 'transform, width, height' : 'auto',
       }}
       onClick={(e) => { e.stopPropagation(); onSelect(); }}
       data-testid={`artwork-overlay-${locationId}`}
@@ -809,6 +810,7 @@ export function MockupPreview({
           aspectRatio: '3/4',
           transform: `scale(${zoom})`,
           transformOrigin: 'center center',
+          isolation: 'isolate',
         }}
         onClick={() => setSelectedOverlay(null)}
         data-testid="mockup-canvas"
