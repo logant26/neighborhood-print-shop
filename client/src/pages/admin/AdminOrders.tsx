@@ -734,7 +734,7 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
               return order.garmentColor;
             })()}</p>
             <p><span className="text-muted-foreground">Quantity:</span> {order.quantity}</p>
-            <p><span className="text-muted-foreground">Print Colors:</span> {order.totalPrintColors}</p>
+            <p><span className="text-muted-foreground">Print Locations:</span> {printLocations?.length || 0}</p>
           </div>
         </div>
 

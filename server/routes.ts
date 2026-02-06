@@ -1256,8 +1256,10 @@ export async function registerRoutes(
         }))
       );
       
-      // Calculate total print colors
-      const totalPrintColors = printLocations.reduce((sum: number, loc: any) => sum + (loc.colorCount || 1), 0) || 1;
+      // Calculate max print colors across any single location
+      const totalPrintColors = printLocations.length > 0 
+        ? Math.max(...printLocations.map((loc: any) => loc.colorCount || 1))
+        : 1;
       
       // Get first item details for garment fields (or use defaults)
       const firstItem = items?.[0] || {};
@@ -1406,8 +1408,10 @@ export async function registerRoutes(
         }))
       );
       
-      // Calculate total print colors
-      const totalPrintColors = printLocations.reduce((sum: number, loc: any) => sum + (loc.colorCount || 1), 0) || 1;
+      // Calculate max print colors across any single location
+      const totalPrintColors = printLocations.length > 0 
+        ? Math.max(...printLocations.map((loc: any) => loc.colorCount || 1))
+        : 1;
       
       // Get first item details for garment fields
       const firstItem = updatedItems[0] || {};
