@@ -84,8 +84,12 @@ export const OVERHEAD_CONFIG = {
   handlingFeePerPiece: 0,      // No handling fee
   overheadPercentage: 0.12,   // 12% shop overhead on subtotal
   rushOrderPremium: 0.25,     // 25% premium for rush orders
-  decorationMarkup: 1.5,      // 1.5x markup on facility costs
 };
+
+export function getDecorationMarkup(quantity: number): number {
+  if (quantity < 96) return 2.0;
+  return 1.65;
+}
 
 // ============================================
 // SIZE UPCHARGES (for larger sizes)
@@ -183,7 +187,7 @@ export function calculateScreenPrintCostPerPiece(colorCount: number, quantity: n
   const colors = Math.min(Math.max(colorCount, 1), 6); // Clamp to 1-6
   const tier = getQuantityTier(quantity);
   const facilityCost = SCREEN_PRINT_FACILITY_COSTS[colors][tier];
-  return facilityCost * OVERHEAD_CONFIG.decorationMarkup;
+  return facilityCost * getDecorationMarkup(quantity);
 }
 
 /**
@@ -234,7 +238,7 @@ export function calculateDTFCost(artworkWidth: number, artworkHeight: number, qu
   const facilityCost = totalSheetCost + cuttingLabor;
   
   // Customer cost with 2x markup
-  const customerCost = facilityCost * OVERHEAD_CONFIG.decorationMarkup;
+  const customerCost = facilityCost * getDecorationMarkup(quantity);
   
   // Cost per piece
   const costPerPiece = customerCost / quantity;
@@ -270,7 +274,7 @@ export function calculateEmbroideryCostPerPiece(stitchCount: number, quantity: n
   const stitchTier = getEmbroideryStitchTier(stitchCount);
   const quantityTier = getEmbroideryQuantityTier(quantity);
   const facilityCost = EMBROIDERY_FACILITY_COSTS[stitchTier][quantityTier];
-  return facilityCost * OVERHEAD_CONFIG.decorationMarkup;
+  return facilityCost * getDecorationMarkup(quantity);
 }
 
 /**
