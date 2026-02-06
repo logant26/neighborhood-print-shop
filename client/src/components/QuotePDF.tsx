@@ -23,6 +23,9 @@ interface QuoteData {
     pricePerPiece: number;
     feesTotal?: number;
     paidAmount?: number;
+    creditCardFeeEnabled?: boolean;
+    creditCardFeeRate?: number;
+    creditCardFeeAmount?: number;
   };
   isRushOrder: boolean;
   validDays?: number;
@@ -243,6 +246,16 @@ export function generateQuoteHTML(data: QuoteData): string {
             <span>Tax (7.25%)</span>
             <span>${formatCurrency(data.pricing.salesTax || data.pricing.total * 0.0725)}</span>
           </div>
+          ${
+            data.pricing.creditCardFeeEnabled && (data.pricing.creditCardFeeAmount || 0) > 0
+              ? `
+          <div class="totals-row">
+            <span>Credit Card Fee (${data.pricing.creditCardFeeRate || 3}%)</span>
+            <span>${formatCurrency(data.pricing.creditCardFeeAmount || 0)}</span>
+          </div>
+          `
+              : ""
+          }
           <div class="totals-row final">
             <span>Total Due</span>
             <span>${formatCurrency(data.pricing.total)}</span>

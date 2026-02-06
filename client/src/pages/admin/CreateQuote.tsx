@@ -200,10 +200,12 @@ export default function CreateQuote() {
   // Fees
   const [fees, setFees] = useState<Fee[]>([]);
   
-  // Tax and shipping
+  // Tax, shipping, and credit card fee
   const [taxExempt, setTaxExempt] = useState(false);
   const [shippingCost, setShippingCost] = useState(0);
   const [shippingMethod, setShippingMethod] = useState("");
+  const [creditCardFeeEnabled, setCreditCardFeeEnabled] = useState(true);
+  const [creditCardFeeRate, setCreditCardFeeRate] = useState(3);
   
   // Product search state
   const [searchOpen, setSearchOpen] = useState<string | null>(null);
@@ -259,6 +261,8 @@ export default function CreateQuote() {
     taxExempt?: boolean;
     shippingCost?: number;
     shippingMethod?: string;
+    creditCardFeeEnabled?: boolean;
+    creditCardFeeRate?: number;
   }>({
     queryKey: ['/api/admin/quotes', editingQuoteId],
     queryFn: async () => {
@@ -357,6 +361,12 @@ export default function CreateQuote() {
       }
       if (data.shippingMethod) {
         setShippingMethod(data.shippingMethod);
+      }
+      if (data.creditCardFeeEnabled !== undefined) {
+        setCreditCardFeeEnabled(data.creditCardFeeEnabled);
+      }
+      if (data.creditCardFeeRate !== undefined) {
+        setCreditCardFeeRate(data.creditCardFeeRate);
       }
       
       setIsDataLoaded(true);
@@ -749,12 +759,16 @@ export default function CreateQuote() {
   // NC Sales Tax (7.25%) - only if not tax exempt
   const NC_SALES_TAX_RATE = 0.0725;
   const salesTax = taxExempt ? 0 : subTotal * NC_SALES_TAX_RATE;
-  const totalBeforeDiscount = subTotal + salesTax + shippingCost;
+  const totalBeforeExtras = subTotal + salesTax + shippingCost;
   
   // Customer discount (applies to total after tax)
   const customerDiscountPercent = customerPricing?.discountPercentage || 0;
-  const customerDiscountAmount = totalBeforeDiscount * customerDiscountPercent;
-  const grandTotal = totalBeforeDiscount - customerDiscountAmount;
+  const customerDiscountAmount = totalBeforeExtras * customerDiscountPercent;
+  const totalAfterDiscount = totalBeforeExtras - customerDiscountAmount;
+  
+  // Credit card processing fee
+  const creditCardFeeAmount = creditCardFeeEnabled ? totalAfterDiscount * (creditCardFeeRate / 100) : 0;
+  const grandTotal = totalAfterDiscount + creditCardFeeAmount;
 
   // Create quote mutation
   const saveQuote = useMutation({
@@ -800,6 +814,9 @@ export default function CreateQuote() {
         taxExempt,
         shippingCost,
         shippingMethod,
+        creditCardFeeEnabled,
+        creditCardFeeRate,
+        creditCardFeeAmount,
         customerDiscountPercent: customerDiscountPercent || 0,
         customerDiscountAmount: customerDiscountAmount || 0,
         totalPrice: grandTotal,
@@ -1806,6 +1823,44 @@ export default function CreateQuote() {
                   </div>
                 </>
               )}
+
+              {/* Credit Card Fee Toggle */}
+              <div className="flex justify-between items-center text-sm">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="creditCardFee"
+                    checked={creditCardFeeEnabled}
+                    onChange={(e) => setCreditCardFeeEnabled(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300"
+                    data-testid="checkbox-credit-card-fee"
+                  />
+                  <label htmlFor="creditCardFee" className="text-muted-foreground cursor-pointer">
+                    Credit Card Fee
+                  </label>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="number"
+                    value={creditCardFeeRate}
+                    onChange={(e) => setCreditCardFeeRate(parseFloat(e.target.value) || 0)}
+                    className="w-16 h-7 text-sm text-right"
+                    step="0.1"
+                    min="0"
+                    max="10"
+                    disabled={!creditCardFeeEnabled}
+                    data-testid="input-credit-card-rate"
+                  />
+                  <span className="text-muted-foreground">%</span>
+                </div>
+              </div>
+              {creditCardFeeEnabled && creditCardFeeAmount > 0 && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground pl-6">CC Fee ({creditCardFeeRate}%)</span>
+                  <span>${creditCardFeeAmount.toFixed(2)}</span>
+                </div>
+              )}
+
               <Separator />
               <div className="flex justify-between font-bold text-lg">
                 <span>Total Due</span>
