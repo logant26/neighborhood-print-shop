@@ -17,6 +17,7 @@ interface QuoteData {
     handlingTotal: number;
     overheadAmount: number;
     rushFee: number;
+    sizeUpchargeTotal?: number;
     subtotal?: number;
     salesTax?: number;
     total: number;
@@ -26,6 +27,9 @@ interface QuoteData {
     creditCardFeeEnabled?: boolean;
     creditCardFeeRate?: number;
     creditCardFeeAmount?: number;
+    customerDiscountPercent?: number;
+    customerDiscountAmount?: number;
+    shippingCost?: number;
   };
   isRushOrder: boolean;
   validDays?: number;
@@ -210,8 +214,18 @@ export function generateQuoteHTML(data: QuoteData): string {
         <div class="totals">
           <div class="totals-row">
             <span>Item Total (${data.quantity} pcs)</span>
-            <span>${formatCurrency(data.pricing.garmentTotal + data.pricing.decorationTotal)}</span>
+            <span>${formatCurrency(data.pricing.garmentTotal + data.pricing.decorationTotal + (data.pricing.sizeUpchargeTotal || 0))}</span>
           </div>
+          ${
+            (data.pricing.sizeUpchargeTotal || 0) > 0
+              ? `
+          <div class="totals-row" style="font-size: 13px; color: #6b7280; padding-left: 12px;">
+            <span>incl. Size Upcharges (2XL+)</span>
+            <span>${formatCurrency(data.pricing.sizeUpchargeTotal || 0)}</span>
+          </div>
+          `
+              : ""
+          }
           ${
             (data.pricing.feesTotal || 0) > 0
               ? `
@@ -226,7 +240,7 @@ export function generateQuoteHTML(data: QuoteData): string {
             data.pricing.rushFee > 0
               ? `
           <div class="totals-row">
-            <span>Rush Order Premium</span>
+            <span>Rush Order Premium (25%)</span>
             <span>${formatCurrency(data.pricing.rushFee)}</span>
           </div>
           `
@@ -244,8 +258,28 @@ export function generateQuoteHTML(data: QuoteData): string {
           }
           <div class="totals-row">
             <span>Tax (7.25%)</span>
-            <span>${formatCurrency(data.pricing.salesTax || data.pricing.total * 0.0725)}</span>
+            <span>${formatCurrency(data.pricing.salesTax || 0)}</span>
           </div>
+          ${
+            (data.pricing.shippingCost || 0) > 0
+              ? `
+          <div class="totals-row">
+            <span>Shipping</span>
+            <span>${formatCurrency(data.pricing.shippingCost || 0)}</span>
+          </div>
+          `
+              : ""
+          }
+          ${
+            (data.pricing.customerDiscountAmount || 0) > 0
+              ? `
+          <div class="totals-row" style="color: #16a34a;">
+            <span>Customer Discount (${Math.round((data.pricing.customerDiscountPercent || 0) * 100)}%)</span>
+            <span>-${formatCurrency(data.pricing.customerDiscountAmount || 0)}</span>
+          </div>
+          `
+              : ""
+          }
           ${
             data.pricing.creditCardFeeEnabled && (data.pricing.creditCardFeeAmount || 0) > 0
               ? `

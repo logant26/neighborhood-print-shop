@@ -9,9 +9,11 @@ import {
   DTF_CONFIG,
   DTF_GANG_SHEET_COSTS,
   OVERHEAD_CONFIG,
+  SIZE_UPCHARGES,
   calculateScreenPrintCostPerPiece,
   calculateEmbroideryCostPerPiece,
   calculateDTFCost,
+  calculateSizeUpcharges,
   getDecorationMarkup,
 } from "@shared/pricing";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -207,6 +209,7 @@ export default function CreateQuote() {
   const [shippingMethod, setShippingMethod] = useState("");
   const [creditCardFeeEnabled, setCreditCardFeeEnabled] = useState(true);
   const [creditCardFeeRate, setCreditCardFeeRate] = useState(3);
+  const [rushOrder, setRushOrder] = useState(false);
   
   // Product search state
   const [searchOpen, setSearchOpen] = useState<string | null>(null);
@@ -264,6 +267,7 @@ export default function CreateQuote() {
     shippingMethod?: string;
     creditCardFeeEnabled?: boolean;
     creditCardFeeRate?: number;
+    rushOrder?: boolean;
   }>({
     queryKey: ['/api/admin/quotes', editingQuoteId],
     queryFn: async () => {
@@ -368,6 +372,9 @@ export default function CreateQuote() {
       }
       if (data.creditCardFeeRate !== undefined) {
         setCreditCardFeeRate(data.creditCardFeeRate);
+      }
+      if (data.rushOrder !== undefined) {
+        setRushOrder(data.rushOrder);
       }
       
       setIsDataLoaded(true);
@@ -743,19 +750,37 @@ export default function CreateQuote() {
     return Object.values(item.sizeQuantities).reduce((sum, qty) => sum + qty, 0);
   };
 
+  const getLineItemSizeUpcharge = (item: LineItem) => {
+    return calculateSizeUpcharges(item.sizeQuantities);
+  };
+
   const getLineItemTotal = (item: LineItem) => {
     const qty = getTotalQuantity(item);
     const garmentCost = qty * item.unitPrice;
     const imprintCost = getLineItemImprintCost(item);
-    return garmentCost + imprintCost;
+    const sizeUpcharge = getLineItemSizeUpcharge(item);
+    return garmentCost + imprintCost + sizeUpcharge;
   };
 
   const totalQuantity = lineItems.reduce((sum, item) => sum + getTotalQuantity(item), 0);
   const garmentTotal = lineItems.reduce((sum, item) => sum + (getTotalQuantity(item) * item.unitPrice), 0);
   const imprintTotal = lineItems.reduce((sum, item) => sum + getLineItemImprintCost(item), 0);
-  const itemTotal = garmentTotal + imprintTotal;
+
+  // Size upcharges (2XL+)
+  const sizeUpchargeTotal = lineItems.reduce((sum, item) => sum + calculateSizeUpcharges(item.sizeQuantities), 0);
+
+  const itemTotal = garmentTotal + imprintTotal + sizeUpchargeTotal;
   const feesTotal = fees.reduce((sum, fee) => sum + (fee.quantity * fee.amount), 0);
-  const subTotal = itemTotal + feesTotal;
+  const subTotalBeforeOverhead = itemTotal + feesTotal;
+
+  // Overhead (12% shop overhead) - hidden from customer, folded into total
+  const overheadAmount = subTotalBeforeOverhead * OVERHEAD_CONFIG.overheadPercentage;
+  const subTotalAfterOverhead = subTotalBeforeOverhead + overheadAmount;
+
+  // Rush fee (25% premium)
+  const rushFeeAmount = rushOrder ? subTotalAfterOverhead * OVERHEAD_CONFIG.rushOrderPremium : 0;
+
+  const subTotal = subTotalAfterOverhead + rushFeeAmount;
   
   // NC Sales Tax (7.25%) - only if not tax exempt
   const NC_SALES_TAX_RATE = 0.0725;
@@ -810,6 +835,10 @@ export default function CreateQuote() {
         itemTotal,
         garmentTotal,
         imprintTotal,
+        sizeUpchargeTotal,
+        overheadAmount,
+        rushOrder,
+        rushFeeAmount,
         feesTotal,
         salesTax,
         taxExempt,
@@ -1339,7 +1368,8 @@ export default function CreateQuote() {
                 const decoMarkup = getDecorationMarkup(pricingQty);
                 const imprintCostTotal = getLineItemImprintCost(item);
                 const decorationPerUnit = qty > 0 ? imprintCostTotal / qty : 0;
-                const totalPerUnit = item.unitPrice + decorationPerUnit;
+                const lineSizeUpcharge = getLineItemSizeUpcharge(item);
+                const totalPerUnit = qty > 0 ? (item.unitPrice + decorationPerUnit + lineSizeUpcharge / qty) : item.unitPrice;
                 return (
                 <div className="bg-muted/50 rounded p-3 text-xs space-y-1">
                   <div className="flex justify-between">
@@ -1369,6 +1399,29 @@ export default function CreateQuote() {
                       </div>
                     );
                   })}
+                  {lineSizeUpcharge > 0 && (
+                    <>
+                      <Separator className="my-1" />
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Size Upcharges (2XL+)</span>
+                        <span>${lineSizeUpcharge.toFixed(2)}</span>
+                      </div>
+                      <div className="text-[10px] text-muted-foreground/70 pl-3">
+                        {Object.entries(item.sizeQuantities)
+                          .filter(([size, q]) => {
+                            const norm = size.toUpperCase().trim();
+                            const upcharge = SIZE_UPCHARGES[norm] || 0;
+                            return upcharge > 0 && q > 0;
+                          })
+                          .map(([size, q]) => {
+                            const norm = size.toUpperCase().trim();
+                            const upcharge = SIZE_UPCHARGES[norm] || 0;
+                            return `${size}: ${q} x $${upcharge.toFixed(2)}`;
+                          })
+                          .join(', ')}
+                      </div>
+                    </>
+                  )}
                   {item.imprints.length > 0 && (
                     <>
                       <Separator className="my-1" />
@@ -1377,7 +1430,7 @@ export default function CreateQuote() {
                         <span>${imprintCostTotal.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between text-muted-foreground">
-                        <span>Combined Per Unit (${item.unitPrice.toFixed(2)} + ${decorationPerUnit.toFixed(2)})</span>
+                        <span>Combined Per Unit</span>
                         <span>${totalPerUnit.toFixed(2)}/ea</span>
                       </div>
                     </>
@@ -1791,10 +1844,50 @@ export default function CreateQuote() {
                 <span className="font-medium">Item Total</span>
                 <span>${itemTotal.toFixed(2)}</span>
               </div>
+              {sizeUpchargeTotal > 0 && (
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span className="pl-2">incl. Size Upcharges (2XL+)</span>
+                  <span>${sizeUpchargeTotal.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-sm">
                 <span className="font-medium">Fees Total</span>
                 <span>${feesTotal.toFixed(2)}</span>
               </div>
+
+              {/* Overhead (admin-only, hidden from customer) */}
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground flex items-center gap-1">
+                  <Info className="h-3 w-3" />
+                  Overhead ({Math.round(OVERHEAD_CONFIG.overheadPercentage * 100)}%)
+                  <Badge variant="secondary" className="text-[10px] ml-1">admin only</Badge>
+                </span>
+                <span className="text-muted-foreground">${overheadAmount.toFixed(2)}</span>
+              </div>
+
+              {/* Rush Order Toggle */}
+              <div className="flex justify-between items-center text-sm">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="rushOrder"
+                    checked={rushOrder}
+                    onChange={(e) => setRushOrder(e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300"
+                    data-testid="checkbox-rush-order"
+                  />
+                  <label htmlFor="rushOrder" className="text-muted-foreground cursor-pointer">
+                    Rush Order ({Math.round(OVERHEAD_CONFIG.rushOrderPremium * 100)}% premium)
+                  </label>
+                </div>
+              </div>
+              {rushOrder && rushFeeAmount > 0 && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground pl-6">Rush Fee</span>
+                  <span>${rushFeeAmount.toFixed(2)}</span>
+                </div>
+              )}
+
               <Separator />
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Sub Total</span>
