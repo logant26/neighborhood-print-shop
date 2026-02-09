@@ -237,7 +237,7 @@ export default function OrderTracking() {
                 
                 {(() => {
                   // Try to parse notes as admin quote JSON
-                  let quoteData: { type?: string; items?: any[]; fees?: any[]; customerNotes?: string } | null = null;
+                  let quoteData: { type?: string; items?: any[]; fees?: any[]; customerNotes?: string; mockups?: { name: string; imageUrl: string }[] } | null = null;
                   try {
                     if (order.notes && order.notes.startsWith('{')) {
                       quoteData = JSON.parse(order.notes);
@@ -282,31 +282,125 @@ export default function OrderTracking() {
                           <Separator />
                           <div>
                             <h4 className="font-medium mb-3">Items</h4>
-                            <div className="space-y-3">
-                              {quoteData.items.map((item: any, idx: number) => (
-                                <div key={idx} className="bg-muted/50 rounded-lg p-3">
-                                  <div className="flex justify-between items-start mb-2">
-                                    <div>
-                                      <p className="font-medium">{item.productName || item.description}</p>
-                                      {item.color && <p className="text-sm text-muted-foreground">{item.color}</p>}
+                            <div className="space-y-4">
+                              {quoteData.items.map((item: any, idx: number) => {
+                                const itemQty = item.quantity || Object.values(item.sizeQuantities || {}).reduce((sum: number, q: any) => sum + (Number(q) || 0), 0);
+                                const pricePerUnit = itemQty > 0 ? Number(item.total || 0) / itemQty : 0;
+                                const methodLabels: Record<string, string> = { screen: 'Screen Print', dtf: 'DTF Transfer', embroidery: 'Embroidery' };
+
+                                return (
+                                  <div key={idx} className="bg-muted/50 rounded-lg p-4" data-testid={`card-quote-item-${idx}`}>
+                                    <div className="flex gap-4">
+                                      {item.imageUrl && (
+                                        <div className="flex-shrink-0">
+                                          <img
+                                            src={item.imageUrl}
+                                            alt={item.productName || 'Product'}
+                                            className="w-16 h-16 object-contain rounded-md bg-background"
+                                            data-testid={`img-product-${idx}`}
+                                          />
+                                        </div>
+                                      )}
+                                      <div className="flex-1 min-w-0">
+                                        <div className="flex justify-between items-start gap-2 flex-wrap">
+                                          <div>
+                                            <p className="font-medium" data-testid={`text-item-name-${idx}`}>{item.productName || item.description}</p>
+                                            {item.color && <p className="text-sm text-muted-foreground">{item.color}</p>}
+                                          </div>
+                                          <div className="text-right flex-shrink-0">
+                                            <p className="font-semibold" data-testid={`text-item-total-${idx}`}>${Number(item.total || 0).toFixed(2)}</p>
+                                            {itemQty > 0 && (
+                                              <p className="text-xs text-muted-foreground" data-testid={`text-item-ppu-${idx}`}>
+                                                ${pricePerUnit.toFixed(2)}/ea
+                                              </p>
+                                            )}
+                                          </div>
+                                        </div>
+
+                                        {item.sizeQuantities && (
+                                          <div className="flex flex-wrap gap-1.5 mt-2">
+                                            {Object.entries(item.sizeQuantities).filter(([_, qty]) => Number(qty) > 0).map(([size, qty]) => (
+                                              <Badge key={size} variant="secondary" className="text-xs">
+                                                {size}: {String(qty)}
+                                              </Badge>
+                                            ))}
+                                          </div>
+                                        )}
+
+                                        {item.imprints && item.imprints.length > 0 && (
+                                          <div className="mt-3 space-y-2">
+                                            <p className="text-xs font-medium text-muted-foreground">Print Locations</p>
+                                            <div className="flex flex-wrap gap-2">
+                                              {item.imprints.map((imp: any, i: number) => (
+                                                <Badge key={i} variant="outline" className="text-xs gap-1">
+                                                  {imp.location} — {methodLabels[imp.method] || imp.method}
+                                                  {imp.method === 'screen' && imp.colors > 0 && ` (${imp.colors} color${imp.colors > 1 ? 's' : ''})`}
+                                                  {imp.method === 'embroidery' && imp.stitchCount && ` (${imp.stitchCount}k stitches)`}
+                                                </Badge>
+                                              ))}
+                                            </div>
+
+                                            {item.imprints.some((imp: any) => imp.artworkUrl) && (
+                                              <div className="mt-2">
+                                                <p className="text-xs font-medium text-muted-foreground mb-1.5">Artwork</p>
+                                                <div className="flex flex-wrap gap-2 items-start">
+                                                  {item.imprints.filter((imp: any) => imp.artworkUrl).map((imp: any, i: number) => {
+                                                    const isImage = imp.artworkUrl?.startsWith('data:image/') || /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(imp.artworkUrl || '');
+                                                    return (
+                                                      <div key={i} className="flex items-center gap-2 bg-background rounded-md p-1.5 border">
+                                                        {isImage ? (
+                                                          <img
+                                                            src={imp.artworkUrl}
+                                                            alt={`${imp.location} artwork`}
+                                                            className="w-12 h-12 object-contain"
+                                                            data-testid={`img-artwork-${idx}-${i}`}
+                                                          />
+                                                        ) : (
+                                                          <div className="w-12 h-12 flex items-center justify-center bg-muted rounded">
+                                                            <FileText className="h-5 w-5 text-muted-foreground" />
+                                                          </div>
+                                                        )}
+                                                        <div className="text-xs">
+                                                          <p className="font-medium">{imp.location}</p>
+                                                          {imp.artworkFileName && (
+                                                            <p className="text-muted-foreground truncate max-w-[120px]">{imp.artworkFileName}</p>
+                                                          )}
+                                                        </div>
+                                                      </div>
+                                                    );
+                                                  })}
+                                                </div>
+                                              </div>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
                                     </div>
-                                    <p className="font-medium">${Number(item.total || 0).toFixed(2)}</p>
                                   </div>
-                                  {item.sizeQuantities && (
-                                    <div className="flex flex-wrap gap-2 text-xs">
-                                      {Object.entries(item.sizeQuantities).filter(([_, qty]) => Number(qty) > 0).map(([size, qty]) => (
-                                        <Badge key={size} variant="secondary" className="text-xs">
-                                          {size}: {String(qty)}
-                                        </Badge>
-                                      ))}
-                                    </div>
-                                  )}
-                                  {item.imprints && item.imprints.length > 0 && (
-                                    <div className="mt-2 text-xs text-muted-foreground">
-                                      {item.imprints.map((imp: any, i: number) => (
-                                        <span key={i}>{i > 0 ? ', ' : ''}{imp.location} ({imp.method})</span>
-                                      ))}
-                                    </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      )}
+
+                      {/* Mockup Previews */}
+                      {isAdminQuote && quoteData?.mockups && quoteData.mockups.length > 0 && (
+                        <>
+                          <Separator />
+                          <div>
+                            <h4 className="font-medium mb-3">Mockups</h4>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {quoteData.mockups.filter(m => m.imageUrl).map((mockup, idx) => (
+                                <div key={idx} className="bg-muted/50 rounded-lg overflow-visible" data-testid={`card-mockup-${idx}`}>
+                                  <img
+                                    src={mockup.imageUrl}
+                                    alt={mockup.name || `Mockup ${idx + 1}`}
+                                    className="w-full h-auto object-contain max-h-64 rounded-t-lg"
+                                    data-testid={`img-mockup-${idx}`}
+                                  />
+                                  {mockup.name && (
+                                    <p className="text-xs text-muted-foreground text-center p-2">{mockup.name}</p>
                                   )}
                                 </div>
                               ))}
@@ -320,20 +414,20 @@ export default function OrderTracking() {
                       <div>
                         <h4 className="font-medium mb-3">Pricing</h4>
                         <div className="bg-muted/50 rounded-lg p-4 space-y-2">
-                          <div className="flex justify-between text-sm">
+                          <div className="flex justify-between gap-2 text-sm">
                             <p className="font-medium">Total Due</p>
                             <p className="font-semibold" data-testid="text-total-price">${parseFloat(order.totalPrice).toFixed(2)}</p>
                           </div>
-                          <div className="flex justify-between text-sm">
+                          <div className="flex justify-between gap-2 text-sm">
                             <p className="text-muted-foreground">Paid</p>
                             <p>${parseFloat(order.paidAmount || "0").toFixed(2)}</p>
                           </div>
                           <Separator />
-                          <div className="flex justify-between font-bold text-primary">
+                          <div className="flex justify-between gap-2 font-bold text-primary">
                             <p>Amount Outstanding</p>
                             <p data-testid="text-outstanding">${(parseFloat(order.totalPrice) - parseFloat(order.paidAmount || "0")).toFixed(2)}</p>
                           </div>
-                          {!isAdminQuote && order.pricePerItem && (
+                          {order.pricePerItem && (
                             <p className="text-xs text-muted-foreground text-right">
                               ${parseFloat(order.pricePerItem).toFixed(2)} per item
                             </p>
