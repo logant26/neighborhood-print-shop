@@ -1769,6 +1769,66 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/admin/customers", requireAdmin, async (req, res) => {
+    try {
+      const { email, name, phone, company, notes } = req.body;
+      if (!email) {
+        return res.status(400).json({ success: false, error: "Email is required" });
+      }
+      const existing = await storage.getCustomerByEmail(email);
+      if (existing) {
+        return res.status(409).json({ success: false, error: "A customer with this email already exists" });
+      }
+      const customer = await storage.createCustomer({ email, name, phone, company, notes });
+      res.json({ success: true, customer });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to create customer" });
+    }
+  });
+
+  app.get("/api/admin/customers/:id", requireAdmin, async (req, res) => {
+    try {
+      const customer = await storage.getCustomerById(req.params.id);
+      if (!customer) {
+        return res.status(404).json({ success: false, error: "Customer not found" });
+      }
+      res.json({ success: true, customer });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch customer" });
+    }
+  });
+
+  app.patch("/api/admin/customers/:id", requireAdmin, async (req, res) => {
+    try {
+      const { email, name, phone, company, notes } = req.body;
+      if (email) {
+        const existing = await storage.getCustomerByEmail(email);
+        if (existing && existing.id !== req.params.id) {
+          return res.status(409).json({ success: false, error: "A customer with this email already exists" });
+        }
+      }
+      const customer = await storage.updateCustomer(req.params.id, { email, name, phone, company, notes });
+      if (!customer) {
+        return res.status(404).json({ success: false, error: "Customer not found" });
+      }
+      res.json({ success: true, customer });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update customer" });
+    }
+  });
+
+  app.delete("/api/admin/customers/:id", requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteCustomer(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: "Customer not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete customer" });
+    }
+  });
+
   // Admin: Email templates
   app.get("/api/admin/email-templates", requireAdmin, async (req, res) => {
     try {

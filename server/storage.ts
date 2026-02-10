@@ -129,6 +129,10 @@ export interface IStorage {
   getCustomers(): Promise<Customer[]>;
   searchCustomers(query: string): Promise<Customer[]>;
   getCustomerByEmail(email: string): Promise<Customer | undefined>;
+  getCustomerById(id: string): Promise<Customer | undefined>;
+  createCustomer(customer: InsertCustomer): Promise<Customer>;
+  updateCustomer(id: string, updates: Partial<InsertCustomer>): Promise<Customer | undefined>;
+  deleteCustomer(id: string): Promise<boolean>;
   upsertCustomer(customer: InsertCustomer & { incrementOrders?: boolean }): Promise<Customer>;
 
   // Admin: Email templates
@@ -502,6 +506,34 @@ export class DatabaseStorage implements IStorage {
   async getCustomerByEmail(email: string): Promise<Customer | undefined> {
     const [customer] = await db.select().from(customers).where(eq(customers.email, email.toLowerCase()));
     return customer;
+  }
+
+  async getCustomerById(id: string): Promise<Customer | undefined> {
+    const [customer] = await db.select().from(customers).where(eq(customers.id, id));
+    return customer;
+  }
+
+  async createCustomer(customer: InsertCustomer): Promise<Customer> {
+    const [created] = await db.insert(customers)
+      .values({ ...customer, email: customer.email.toLowerCase() })
+      .returning();
+    return created;
+  }
+
+  async updateCustomer(id: string, updates: Partial<InsertCustomer>): Promise<Customer | undefined> {
+    if (updates.email) {
+      updates.email = updates.email.toLowerCase();
+    }
+    const [updated] = await db.update(customers)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(customers.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCustomer(id: string): Promise<boolean> {
+    const result = await db.delete(customers).where(eq(customers.id, id)).returning();
+    return result.length > 0;
   }
 
   async upsertCustomer(customer: InsertCustomer & { incrementOrders?: boolean }): Promise<Customer> {

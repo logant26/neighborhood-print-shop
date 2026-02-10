@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle, Pencil } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle, Pencil, Link2, Check } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1094,6 +1094,18 @@ function OrderRow({
 }) {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const copyQuoteLink = () => {
+    const url = `${window.location.origin}/track-order?order=${encodeURIComponent(order.orderNumber)}`;
+    navigator.clipboard.writeText(url).then(() => {
+      setLinkCopied(true);
+      toast({ title: "Link copied", description: "Quote link copied to clipboard" });
+      setTimeout(() => setLinkCopied(false), 2000);
+    }).catch(() => {
+      toast({ title: "Error", description: "Failed to copy link", variant: "destructive" });
+    });
+  };
 
   const updateStatus = useMutation({
     mutationFn: async (newStatus: string) => {
@@ -1251,6 +1263,20 @@ function OrderRow({
                 </AlertDialogContent>
               </AlertDialog>
             )}
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => copyQuoteLink()}
+                  data-testid={`button-copy-link-${order.id}`}
+                >
+                  {linkCopied ? <Check className="h-4 w-4 text-green-600" /> : <Link2 className="h-4 w-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Copy quote link</TooltipContent>
+            </Tooltip>
 
             <Button 
               size="icon" 
