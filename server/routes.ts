@@ -1317,6 +1317,17 @@ export async function registerRoutes(
       // Add status history entry
       await storage.addOrderStatusHistoryEntry(order.id, "quote", "Quote created by admin");
       
+      // Upsert customer record for future autocomplete
+      if (contactEmail) {
+        storage.upsertCustomer({
+          email: contactEmail,
+          name: contactName || null,
+          phone: contactPhone || null,
+          company: organization || null,
+          incrementOrders: true,
+        }).catch(err => console.error("Customer upsert error:", err));
+      }
+      
       // Send email to customer if requested
       if (sendEmail && contactEmail) {
         const { sendQuoteConfirmation } = await import("./emailService");
@@ -1479,6 +1490,18 @@ export async function registerRoutes(
       
       // Add status history entry
       await storage.addOrderStatusHistoryEntry(order.id, order.status, "Quote updated by admin");
+      
+      // Upsert customer record for future autocomplete (no order increment on edit)
+      const finalEmail = contactEmail || order.contactEmail;
+      if (finalEmail) {
+        storage.upsertCustomer({
+          email: finalEmail,
+          name: contactName || order.contactName || null,
+          phone: contactPhone || order.contactPhone || null,
+          company: organization || order.organizationName || null,
+          incrementOrders: false,
+        }).catch(err => console.error("Customer upsert error:", err));
+      }
       
       res.json({ success: true, order: updatedOrder });
     } catch (error: any) {

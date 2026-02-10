@@ -129,7 +129,7 @@ export interface IStorage {
   getCustomers(): Promise<Customer[]>;
   searchCustomers(query: string): Promise<Customer[]>;
   getCustomerByEmail(email: string): Promise<Customer | undefined>;
-  upsertCustomer(customer: InsertCustomer): Promise<Customer>;
+  upsertCustomer(customer: InsertCustomer & { incrementOrders?: boolean }): Promise<Customer>;
 
   // Admin: Email templates
   getEmailTemplates(): Promise<EmailTemplate[]>;
@@ -504,23 +504,28 @@ export class DatabaseStorage implements IStorage {
     return customer;
   }
 
-  async upsertCustomer(customer: InsertCustomer): Promise<Customer> {
-    const existing = await this.getCustomerByEmail(customer.email);
+  async upsertCustomer(customer: InsertCustomer & { incrementOrders?: boolean }): Promise<Customer> {
+    const { incrementOrders, ...customerData } = customer;
+    const existing = await this.getCustomerByEmail(customerData.email);
     if (existing) {
+      const updateFields: any = {
+        name: customerData.name || existing.name,
+        phone: customerData.phone || existing.phone,
+        company: customerData.company || existing.company,
+        updatedAt: new Date(),
+      };
+      if (incrementOrders) {
+        updateFields.totalOrders = (existing.totalOrders || 0) + 1;
+        updateFields.lastOrderAt = new Date();
+      }
       const [updated] = await db.update(customers)
-        .set({ 
-          ...customer,
-          email: customer.email.toLowerCase(),
-          totalOrders: (existing.totalOrders || 0) + 1,
-          lastOrderAt: new Date(),
-          updatedAt: new Date()
-        })
+        .set(updateFields)
         .where(eq(customers.id, existing.id))
         .returning();
       return updated;
     }
     const [created] = await db.insert(customers)
-      .values({ ...customer, email: customer.email.toLowerCase() })
+      .values({ ...customerData, email: customerData.email.toLowerCase(), totalOrders: 1, lastOrderAt: new Date() })
       .returning();
     return created;
   }

@@ -169,6 +169,12 @@ export default function CreateQuote() {
   const [productionNotes, setProductionNotes] = useState("");
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   
+  // Customer autocomplete state
+  const [customerSearchQuery, setCustomerSearchQuery] = useState("");
+  const [debouncedCustomerSearch, setDebouncedCustomerSearch] = useState("");
+  const [showCustomerSuggestions, setShowCustomerSuggestions] = useState(false);
+  const customerSearchRef = useRef<HTMLDivElement>(null);
+  
   // Customer pricing state
   const [debouncedEmail, setDebouncedEmail] = useState("");
   
@@ -380,6 +386,39 @@ export default function CreateQuote() {
       setIsDataLoaded(true);
     }
   }, [existingQuoteData, isDataLoaded, defaultCategoryId]);
+
+  // Debounce customer search for autocomplete
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCustomerSearch(customerSearchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [customerSearchQuery]);
+
+  // Customer autocomplete search
+  const { data: customerSuggestionsData } = useQuery<{ success: boolean; customers: Array<{ id: string; email: string; name: string | null; phone: string | null; company: string | null }> }>({
+    queryKey: ["/api/admin/customers", debouncedCustomerSearch],
+    queryFn: async () => {
+      if (!debouncedCustomerSearch || debouncedCustomerSearch.length < 2) {
+        return { success: true, customers: [] };
+      }
+      const res = await fetch(`/api/admin/customers?search=${encodeURIComponent(debouncedCustomerSearch)}`, { credentials: 'include' });
+      return res.json();
+    },
+    enabled: debouncedCustomerSearch.length >= 2,
+  });
+  const customerSuggestions = customerSuggestionsData?.customers || [];
+
+  // Close customer suggestions on click outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (customerSearchRef.current && !customerSearchRef.current.contains(e.target as Node)) {
+        setShowCustomerSuggestions(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   // Debounce email for customer pricing lookup
   useEffect(() => {
@@ -911,15 +950,50 @@ export default function CreateQuote() {
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
+                <div className="space-y-2 relative" ref={customerSearchRef}>
                   <Label htmlFor="customerName">Customer Name *</Label>
                   <Input
                     id="customerName"
                     value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Customer name"
+                    onChange={(e) => {
+                      setCustomerName(e.target.value);
+                      setCustomerSearchQuery(e.target.value);
+                      if (e.target.value.length >= 2) setShowCustomerSuggestions(true);
+                    }}
+                    onFocus={() => {
+                      if (customerName.length >= 2) setShowCustomerSuggestions(true);
+                    }}
+                    placeholder="Start typing to search..."
+                    autoComplete="off"
                     data-testid="input-customer-name"
                   />
+                  {showCustomerSuggestions && customerSuggestions.length > 0 && (
+                    <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-popover border rounded-md shadow-md max-h-48 overflow-y-auto">
+                      {customerSuggestions.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="w-full text-left px-3 py-2 text-sm hover-elevate flex flex-col"
+                          data-testid={`button-select-customer-${c.id}`}
+                          onClick={() => {
+                            setCustomerName(c.name || "");
+                            setCustomerEmail(c.email);
+                            if (c.phone) setCustomerPhone(c.phone);
+                            if (c.company) setCustomerOrganization(c.company);
+                            setShowCustomerSuggestions(false);
+                            setCustomerSearchQuery("");
+                          }}
+                        >
+                          <span className="font-medium">{c.name || c.email}</span>
+                          <span className="text-xs text-muted-foreground flex flex-wrap gap-2">
+                            <span>{c.email}</span>
+                            {c.phone && <span>{c.phone}</span>}
+                            {c.company && <span>{c.company}</span>}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="customerEmail">Email *</Label>
