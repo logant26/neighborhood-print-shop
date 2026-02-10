@@ -1829,6 +1829,19 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/admin/customers/:id/orders", requireAdmin, async (req, res) => {
+    try {
+      const customer = await storage.getCustomerById(req.params.id);
+      if (!customer) {
+        return res.status(404).json({ success: false, error: "Customer not found" });
+      }
+      const orders = await storage.getWholesaleOrdersByEmail(customer.email);
+      res.json({ success: true, orders });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch customer orders" });
+    }
+  });
+
   // Admin: Email templates
   app.get("/api/admin/email-templates", requireAdmin, async (req, res) => {
     try {

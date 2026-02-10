@@ -71,7 +71,6 @@ const navItems = [
   { title: "Retail Shop", url: "/admin/retail", icon: Store },
   { title: "Pricing", url: "/admin/pricing", icon: DollarSign },
   { title: "Customers", url: "/admin/customers", icon: Users },
-  { title: "Customer Pricing", url: "/admin/customer-pricing", icon: UserCheck },
   { title: "Coupons", url: "/admin/coupons", icon: Tag },
   { title: "Artwork", url: "/admin/artwork", icon: Image },
   { title: "Calendar", url: "/admin/calendar", icon: Calendar },
