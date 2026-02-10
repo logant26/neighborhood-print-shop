@@ -1205,6 +1205,17 @@ export async function registerRoutes(
         taxExempt: quoteData.taxExempt || false,
         shippingCost: quoteData.shippingCost || 0,
         shippingMethod: quoteData.shippingMethod || "",
+        creditCardFeeEnabled: quoteData.creditCardFeeEnabled ?? true,
+        creditCardFeeRate: quoteData.creditCardFeeRate ?? 3,
+        creditCardFeeAmount: quoteData.creditCardFeeAmount || 0,
+        rushOrder: quoteData.rushOrder || false,
+        rushFeeAmount: quoteData.rushFeeAmount || 0,
+        garmentTotal: quoteData.garmentTotal || 0,
+        imprintTotal: quoteData.imprintTotal || 0,
+        sizeUpchargeTotal: quoteData.sizeUpchargeTotal || 0,
+        overheadAmount: quoteData.overheadAmount || 0,
+        customerDiscountPercent: quoteData.customerDiscountPercent || 0,
+        customerDiscountAmount: quoteData.customerDiscountAmount || 0,
       });
     } catch (error: any) {
       console.error("Get quote error:", error);
@@ -1221,7 +1232,10 @@ export async function registerRoutes(
         items, fees, mockups,
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice, 
         customerDiscountPercent, customerDiscountAmount,
-        sendEmail, isRush, taxExempt, shippingCost, shippingMethod
+        sendEmail, isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
+        garmentTotal, imprintTotal, sizeUpchargeTotal,
+        overheadAmount, rushFeeAmount,
+        creditCardFeeEnabled, creditCardFeeRate, creditCardFeeAmount
       } = req.body;
       
       // Generate order number
@@ -1238,12 +1252,21 @@ export async function registerRoutes(
         mockups: mockups || [],
         totalQuantity: totalQuantity || 0,
         itemTotal: itemTotal || 0,
+        garmentTotal: garmentTotal || 0,
+        imprintTotal: imprintTotal || 0,
+        sizeUpchargeTotal: sizeUpchargeTotal || 0,
+        overheadAmount: overheadAmount || 0,
+        rushOrder: rushOrder || isRush || false,
+        rushFeeAmount: rushFeeAmount || 0,
         feesTotal: feesTotal || 0,
         salesTax: salesTax || 0,
         salesTaxRate: 0.0725,
         taxExempt: taxExempt || false,
         shippingCost: shippingCost || 0,
         shippingMethod: shippingMethod || "",
+        creditCardFeeEnabled: creditCardFeeEnabled ?? true,
+        creditCardFeeRate: creditCardFeeRate ?? 3,
+        creditCardFeeAmount: creditCardFeeAmount || 0,
         customerDiscountPercent: customerDiscountPercent || 0,
         customerDiscountAmount: customerDiscountAmount || 0,
       };
@@ -1286,8 +1309,8 @@ export async function registerRoutes(
         profitMargin: "35.00",
         totalPrice: (totalPrice || 0).toFixed(2),
         pricePerItem: totalQuantity > 0 ? ((totalPrice || 0) / totalQuantity).toFixed(2) : "0",
-        isRushOrder: isRush || false,
-        rushFee: isRush ? ((totalPrice || 0) * 0.25).toFixed(2) : "0",
+        isRushOrder: rushOrder || isRush || false,
+        rushFee: (rushFeeAmount || 0).toFixed(2),
         notes: JSON.stringify(quoteData),
       });
       
@@ -1367,7 +1390,10 @@ export async function registerRoutes(
         items, fees, mockups,
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice,
         customerDiscountPercent, customerDiscountAmount,
-        isRush, taxExempt, shippingCost, shippingMethod
+        isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
+        garmentTotal, imprintTotal, sizeUpchargeTotal,
+        overheadAmount, rushFeeAmount,
+        creditCardFeeEnabled, creditCardFeeRate, creditCardFeeAmount
       } = req.body;
       
       // Parse existing quote data from notes
@@ -1389,12 +1415,21 @@ export async function registerRoutes(
         mockups: mockups ?? existingQuoteData.mockups ?? [],
         totalQuantity: totalQuantity ?? existingQuoteData.totalQuantity ?? 0,
         itemTotal: itemTotal ?? existingQuoteData.itemTotal ?? 0,
+        garmentTotal: garmentTotal ?? existingQuoteData.garmentTotal ?? 0,
+        imprintTotal: imprintTotal ?? existingQuoteData.imprintTotal ?? 0,
+        sizeUpchargeTotal: sizeUpchargeTotal ?? existingQuoteData.sizeUpchargeTotal ?? 0,
+        overheadAmount: overheadAmount ?? existingQuoteData.overheadAmount ?? 0,
+        rushOrder: rushOrder ?? isRush ?? existingQuoteData.rushOrder ?? false,
+        rushFeeAmount: rushFeeAmount ?? existingQuoteData.rushFeeAmount ?? 0,
         feesTotal: feesTotal ?? existingQuoteData.feesTotal ?? 0,
         salesTax: salesTax ?? existingQuoteData.salesTax ?? 0,
         salesTaxRate: existingQuoteData.salesTaxRate ?? 0.0725,
         taxExempt: taxExempt ?? existingQuoteData.taxExempt ?? false,
         shippingCost: shippingCost ?? existingQuoteData.shippingCost ?? 0,
         shippingMethod: shippingMethod ?? existingQuoteData.shippingMethod ?? "",
+        creditCardFeeEnabled: creditCardFeeEnabled ?? existingQuoteData.creditCardFeeEnabled ?? true,
+        creditCardFeeRate: creditCardFeeRate ?? existingQuoteData.creditCardFeeRate ?? 3,
+        creditCardFeeAmount: creditCardFeeAmount ?? existingQuoteData.creditCardFeeAmount ?? 0,
         customerDiscountPercent: customerDiscountPercent ?? existingQuoteData.customerDiscountPercent ?? 0,
         customerDiscountAmount: customerDiscountAmount ?? existingQuoteData.customerDiscountAmount ?? 0,
       };
@@ -1430,7 +1465,7 @@ export async function registerRoutes(
         subtotal: (quoteData.itemTotal || 0).toFixed(2),
         totalPrice: (totalPrice ?? order.totalPrice).toString(),
         pricePerItem: quoteData.totalQuantity > 0 ? ((totalPrice ?? parseFloat(order.totalPrice)) / quoteData.totalQuantity).toFixed(2) : order.pricePerItem,
-        isRushOrder: isRush ?? order.isRushOrder,
+        isRushOrder: rushOrder ?? isRush ?? order.isRushOrder,
       };
       
       // Update contact info if provided
