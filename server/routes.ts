@@ -872,7 +872,42 @@ export async function registerRoutes(
           status: customMessage,
         });
       } else if (template === "proof_ready") {
-        success = await sendProofReady(order.contactEmail, order.orderNumber, order.contactName, order.proofUrl || undefined);
+        const orderProofs = await storage.getProofs(order.id);
+        const latestProof = orderProofs[0];
+        if (latestProof) {
+          const proofItems = await storage.getProofItems(latestProof.id);
+          const siteUrl = process.env.REPLIT_DOMAINS?.split(',')[0] ? 'https://' + process.env.REPLIT_DOMAINS.split(',')[0] : 'http://localhost:5000';
+          const approvalUrl = `${siteUrl}/proof/${latestProof.proofToken}`;
+          const imageItems = proofItems.filter(item => item.imageUrl);
+          if (imageItems.length > 0) {
+            const { sendHtmlEmail } = await import('./emailService');
+            const imagesHtml = imageItems.map(item => `
+              <div style="margin-bottom: 16px; text-align: center;">
+                <img src="${item.imageUrl.startsWith('/') ? siteUrl + item.imageUrl : item.imageUrl}" alt="${item.name}" style="max-width: 100%; max-height: 400px; border-radius: 8px; border: 1px solid #e5e7eb;" />
+                <p style="color: #666; font-size: 14px; margin-top: 8px;">${item.name}</p>
+              </div>
+            `).join('');
+            const html = `
+              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <h2 style="color: #333;">Your Proof is Ready!</h2>
+                <p>Hello ${order.contactName},</p>
+                <p>Your proof for Order #${order.orderNumber} is ready for review:</p>
+                ${imagesHtml}
+                <div style="margin: 30px 0; text-align: center;">
+                  <a href="${approvalUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Review & Approve Proof</a>
+                </div>
+                <p style="color: #666; font-size: 14px;">Please review carefully for spelling, colors, design placement, and quantities.</p>
+                <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+                <p style="color: #999; font-size: 12px;">Neighborhood Print Shop</p>
+              </div>
+            `;
+            success = await sendHtmlEmail(order.contactEmail, `Your Proof is Ready - ${order.orderNumber}`, html, `Your proof for Order #${order.orderNumber} is ready. Review at: ${approvalUrl}`);
+          } else {
+            success = await sendProofReady(order.contactEmail, order.orderNumber, order.contactName, approvalUrl);
+          }
+        } else {
+          success = await sendProofReady(order.contactEmail, order.orderNumber, order.contactName, order.proofUrl || undefined);
+        }
       } else if (template === "shipped") {
         success = await sendOrderShipped(order.contactEmail, order.orderNumber, order.contactName, order.trackingNumber || undefined);
       } else if (template === "payment_received") {
@@ -1330,9 +1365,41 @@ export async function registerRoutes(
       
       // Send email to customer if requested
       if (sendEmail && contactEmail) {
-        const { sendQuoteConfirmation } = await import("./emailService");
-        sendQuoteConfirmation(contactEmail, orderNumber, contactName, totalPrice || 0)
-          .catch(err => console.error("Quote email error:", err));
+        const hasMockups = mockups && mockups.length > 0 && mockups.some((m: any) => m.imageUrl);
+        if (hasMockups) {
+          const { sendHtmlEmail } = await import("./emailService");
+          const siteUrl = process.env.REPLIT_DOMAINS?.split(',')[0] ? 'https://' + process.env.REPLIT_DOMAINS.split(',')[0] : 'http://localhost:5000';
+          const trackingUrl = `${siteUrl}/track-order?order=${orderNumber}`;
+          const mockupsHtml = mockups.filter((m: any) => m.imageUrl).map((m: any) => `
+            <div style="margin-bottom: 16px; text-align: center;">
+              <img src="${m.imageUrl.startsWith('/') ? siteUrl + m.imageUrl : m.imageUrl}" alt="${m.name || 'Mockup'}" style="max-width: 100%; max-height: 400px; border-radius: 8px; border: 1px solid #e5e7eb;" />
+              ${m.name ? `<p style="color: #666; font-size: 14px; margin-top: 8px;">${m.name}</p>` : ''}
+            </div>
+          `).join('');
+          const html = `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+              <h2 style="color: #333;">Your Quote from Neighborhood Print Shop</h2>
+              <p>Hello ${contactName || 'Customer'},</p>
+              <p>Thank you for your quote request! Here are your mockups:</p>
+              ${mockupsHtml}
+              <p>Reference Number: <strong>${orderNumber}</strong></p>
+              ${totalPrice ? `<p>Estimated Total: <strong>$${Number(totalPrice).toFixed(2)}</strong></p>` : ''}
+              <div style="margin: 30px 0; text-align: center;">
+                <a href="${trackingUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Quote Details</a>
+              </div>
+              <p style="color: #666; font-size: 14px;">Reply to this email or contact us at support@neighborhoodclt.com with any questions.</p>
+              <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+              <p style="color: #999; font-size: 12px;">All proceeds support Home Front ministries' Gospel education and training programs.</p>
+              <p style="color: #999; font-size: 12px;">Neighborhood Print Shop</p>
+            </div>
+          `;
+          sendHtmlEmail(contactEmail, `Quote Ready - ${orderNumber} - Neighborhood Print Shop`, html, `Your quote ${orderNumber} is ready. View at: ${trackingUrl}`)
+            .catch(err => console.error("Quote email error:", err));
+        } else {
+          const { sendQuoteConfirmation } = await import("./emailService");
+          sendQuoteConfirmation(contactEmail, orderNumber, contactName, totalPrice || 0)
+            .catch(err => console.error("Quote email error:", err));
+        }
       }
       
       res.json({ success: true, order });
@@ -3904,7 +3971,7 @@ Neighborhood Print Shop Team`,
         success: true, 
         proof: { ...proof, items },
         orderNumber: order?.orderNumber,
-        customerName: order?.customerName
+        customerName: order?.contactName
       });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to fetch proof" });
@@ -3991,32 +4058,49 @@ Neighborhood Print Shop Team`,
       }
       
       const items = await storage.getProofItems(proof.id);
-      const approvalUrl = `${process.env.REPLIT_DOMAINS?.split(',')[0] ? 'https://' + process.env.REPLIT_DOMAINS.split(',')[0] : 'http://localhost:5000'}/proof/${proof.proofToken}`;
-      
-      const { sendEmail } = await import('./emailService');
-      const success = await sendEmail({
-        to: order.customerEmail,
-        subject: `Proof Ready for Approval - Order ${order.orderNumber}`,
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2 style="color: #333;">Your Proof is Ready!</h2>
-            <p>Hello ${order.customerName},</p>
-            <p>Your proof for Order #${order.orderNumber} is ready for your review and approval.</p>
-            ${proof.title ? `<p><strong>${proof.title}</strong></p>` : ''}
-            ${proof.instructions ? `<p>${proof.instructions}</p>` : ''}
-            <p><strong>Items for Review:</strong></p>
-            <ul>
-              ${items.map(item => `<li>${item.name}${item.notes ? ` - ${item.notes}` : ''}</li>`).join('')}
-            </ul>
-            <div style="margin: 30px 0;">
-              <a href="${approvalUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Review & Approve Proof</a>
+      const siteUrl = process.env.REPLIT_DOMAINS?.split(',')[0] ? 'https://' + process.env.REPLIT_DOMAINS.split(',')[0] : 'http://localhost:5000';
+      const approvalUrl = `${siteUrl}/proof/${proof.proofToken}`;
+
+      const imageItems = items.filter(item => item.imageUrl);
+      const imagesHtml = imageItems.length > 0 ? `
+        <div style="margin: 20px 0;">
+          ${imageItems.map(item => `
+            <div style="margin-bottom: 16px; text-align: center;">
+              <img src="${item.imageUrl.startsWith('/') ? siteUrl + item.imageUrl : item.imageUrl}" alt="${item.name}" style="max-width: 100%; max-height: 400px; border-radius: 8px; border: 1px solid #e5e7eb;" />
+              <p style="color: #666; font-size: 14px; margin-top: 8px;">${item.name}${item.notes ? ` - ${item.notes}` : ''}</p>
             </div>
-            <p style="color: #666; font-size: 14px;">If you have any questions or need changes, please use the link above to request revisions.</p>
-            <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
-            <p style="color: #999; font-size: 12px;">Neighborhood Print Shop</p>
+          `).join('')}
+        </div>
+      ` : `
+        <ul>
+          ${items.map(item => `<li>${item.name}${item.notes ? ` - ${item.notes}` : ''}</li>`).join('')}
+        </ul>
+      `;
+      
+      const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">Your Proof is Ready!</h2>
+          <p>Hello ${order.contactName},</p>
+          <p>Your proof for Order #${order.orderNumber} is ready for your review and approval.</p>
+          ${proof.title ? `<p><strong>${proof.title}</strong></p>` : ''}
+          ${proof.instructions ? `<p>${proof.instructions}</p>` : ''}
+          ${imagesHtml}
+          <div style="margin: 30px 0; text-align: center;">
+            <a href="${approvalUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Review & Approve Proof</a>
           </div>
-        `
-      });
+          <p style="color: #666; font-size: 14px;">If you have any questions or need changes, please use the link above to request revisions.</p>
+          <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+          <p style="color: #999; font-size: 12px;">Neighborhood Print Shop</p>
+        </div>
+      `;
+      
+      const { sendHtmlEmail } = await import('./emailService');
+      const success = await sendHtmlEmail(
+        order.contactEmail,
+        `Proof Ready for Approval - Order ${order.orderNumber}`,
+        html,
+        `Your proof for Order #${order.orderNumber} is ready. Review and approve at: ${approvalUrl}`
+      );
       
       if (success) {
         await storage.updateProof(proof.id, { sentAt: new Date() });

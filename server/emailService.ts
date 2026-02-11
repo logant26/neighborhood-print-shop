@@ -252,6 +252,31 @@ async function sendEmail(to: string, subject: string, body: string): Promise<boo
   }
 }
 
+export async function sendHtmlEmail(to: string, subject: string, html: string, text?: string): Promise<boolean> {
+  if (!process.env.RESEND_API_KEY) {
+    console.log(`[Email Service] No RESEND_API_KEY - would send HTML email to ${to}:`);
+    console.log(`Subject: ${subject}`);
+    return true;
+  }
+
+  try {
+    const result = await resend.emails.send({
+      from: FROM_EMAIL,
+      replyTo: ADMIN_EMAIL,
+      to: [to],
+      subject,
+      html,
+      text: text || subject,
+    });
+    
+    console.log(`[Email Service] HTML email sent to ${to}: ${result.data?.id || 'success'}`);
+    return true;
+  } catch (error) {
+    console.error(`[Email Service] Failed to send HTML email to ${to}:`, error);
+    return false;
+  }
+}
+
 export async function sendOrderEmail(template: EmailTemplate, data: EmailData): Promise<boolean> {
   const templateConfig = emailTemplates[template];
   if (!templateConfig) {
