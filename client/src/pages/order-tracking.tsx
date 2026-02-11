@@ -14,6 +14,32 @@ import {
 import type { WholesaleOrder } from "@shared/schema";
 import { ORDER_STATUS_CONFIG, orderStatusEnum, type OrderStatus } from "@shared/schema";
 
+function formatHistoryNote(note: string): string {
+  if (!note) return '';
+  
+  const noteMap: Record<string, string> = {
+    'Email notification sent: proof_ready': 'Proof ready notification sent',
+    'Email notification sent: status_update': 'Status update notification sent',
+    'Email notification sent: custom': 'Custom notification sent',
+    'Email notification sent: order_confirmation': 'Order confirmation sent',
+    'Email notification sent: payment_received': 'Payment confirmation sent',
+    'Email notification sent: shipped': 'Shipping notification sent',
+    'Email notification sent: delivered': 'Delivery notification sent',
+    'Status updated by admin': 'Status updated',
+    'Quote created by admin': 'Quote created',
+    'Quote updated by admin': 'Quote updated',
+  };
+  
+  if (noteMap[note]) return noteMap[note];
+  
+  if (note.startsWith('Email notification sent: ')) {
+    const template = note.replace('Email notification sent: ', '');
+    return `Email notification sent: ${template.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}`;
+  }
+  
+  return note.replace(/_/g, ' ').replace(/ by admin/g, '');
+}
+
 const statusIcons: Record<OrderStatus, React.ElementType> = {
   quote: FileText,
   pending_payment: CreditCard,
@@ -540,7 +566,7 @@ export default function OrderTracking() {
                           <div className="flex-1 min-w-0">
                             <p className="font-medium">{entryStatusInfo.label}</p>
                             {entry.note && (
-                              <p className="text-sm text-muted-foreground">{entry.note}</p>
+                              <p className="text-sm text-muted-foreground">{formatHistoryNote(entry.note)}</p>
                             )}
                             <p className="text-xs text-muted-foreground">
                               {new Date(entry.createdAt).toLocaleString()}

@@ -791,6 +791,86 @@ export async function registerRoutes(
       if (!order) {
         return res.status(404).json({ success: false, error: "Order not found" });
       }
+      
+      let quoteData: any = null;
+      try {
+        if (order.notes && order.notes.startsWith('{')) {
+          quoteData = JSON.parse(order.notes);
+        }
+      } catch {}
+      
+      const isAdminQuote = quoteData?.type === 'admin_quote';
+      
+      if (isAdminQuote && quoteData?.items) {
+        for (const item of quoteData.items) {
+          if (!item.imageUrl && item.supplierStyleId) {
+            const product = await storage.getSupplierProductByStyleNumber(item.supplierStyleId);
+            if (product?.imageUrl) {
+              item.imageUrl = product.imageUrl.startsWith('http') ? product.imageUrl : `https://www.ssactivewear.com/${product.imageUrl}`;
+            }
+          }
+        }
+        order.notes = JSON.stringify(quoteData);
+      } else if (!isAdminQuote && order.garmentStyle) {
+        const styleMatch = order.garmentStyle.match(/(\d{3,}[A-Z]*)/i);
+        const styleNumber = styleMatch ? styleMatch[1] : null;
+        let productImageUrl: string | null = null;
+        if (styleNumber) {
+          const product = await storage.getSupplierProductByStyleNumber(styleNumber);
+          if (product?.imageUrl) {
+            productImageUrl = product.imageUrl.startsWith('http') ? product.imageUrl : `https://www.ssactivewear.com/${product.imageUrl}`;
+          }
+        }
+
+        let sizeQuantities: Record<string, number> = {};
+        if (order.sizeBreakdown) {
+          if (typeof order.sizeBreakdown === 'string') {
+            try { sizeQuantities = JSON.parse(order.sizeBreakdown as string); } catch {
+              const sizePattern = /([A-Z0-9]+)\s*[-:]\s*(\d+)/gi;
+              let match;
+              while ((match = sizePattern.exec(order.sizeBreakdown as string)) !== null) {
+                sizeQuantities[match[1].toUpperCase()] = parseInt(match[2]);
+              }
+            }
+          } else if (typeof order.sizeBreakdown === 'object') {
+            sizeQuantities = order.sizeBreakdown as Record<string, number>;
+          }
+        }
+
+        let imprints: any[] = [];
+        if (order.printLocations && Array.isArray(order.printLocations)) {
+          imprints = (order.printLocations as any[]).map((loc: any, idx: number) => ({
+            id: `imprint-${idx}`,
+            location: loc.location || 'Front',
+            method: loc.method || 'screen',
+            colors: loc.colorCount || 1,
+          }));
+        }
+
+        const reconstructedData = {
+          type: 'admin_quote',
+          items: [{
+            productId: null,
+            supplierStyleId: styleNumber,
+            productName: order.garmentStyle,
+            color: order.garmentColor || '',
+            imageUrl: productImageUrl,
+            description: order.garmentStyle,
+            sizeQuantities,
+            unitPrice: order.pricePerItem ? parseFloat(order.pricePerItem) : 0,
+            total: parseFloat(order.totalPrice) || 0,
+            imprints,
+          }],
+          mockups: [],
+          fees: [],
+          totalQuantity: order.quantity,
+          itemTotal: parseFloat(order.totalPrice) || 0,
+          feesTotal: 0,
+          overheadAmount: 0,
+        };
+        order.notes = JSON.stringify(reconstructedData);
+      }
+      
       res.json({ success: true, order });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to fetch order" });
@@ -1154,8 +1234,15 @@ export async function registerRoutes(
       // and customer-submitted quotes (product info at order level)
       let items = quoteData.items || [];
       
-      // If no items in notes but order has garmentStyle (customer-submitted quote),
-      // create an item from the order-level product info
+      for (const item of items) {
+        if (!item.imageUrl && item.supplierStyleId) {
+          const prod = await storage.getSupplierProductByStyleNumber(item.supplierStyleId);
+          if (prod?.imageUrl) {
+            item.imageUrl = prod.imageUrl.startsWith('http') ? prod.imageUrl : `https://www.ssactivewear.com/${prod.imageUrl}`;
+          }
+        }
+      }
+      
       if (items.length === 0 && order.garmentStyle) {
         // Extract style number from garment style string (e.g., "Comfort Colors 1717" -> "1717")
         const styleMatch = order.garmentStyle.match(/(\d{3,}[A-Z]?)/i);
@@ -1200,13 +1287,20 @@ export async function registerRoutes(
           }];
         }
         
+        let productImageUrl: string | null = null;
+        if (styleNumber) {
+          const product = await storage.getSupplierProductByStyleNumber(styleNumber);
+          if (product?.imageUrl) {
+            productImageUrl = product.imageUrl.startsWith('http') ? product.imageUrl : `https://www.ssactivewear.com/${product.imageUrl}`;
+          }
+        }
         items = [{
           productId: null,
           supplierStyleId: styleNumber,
           styleNumber: styleNumber,
           productName: order.garmentStyle,
           color: order.garmentColor || '',
-          imageUrl: null,
+          imageUrl: productImageUrl,
           description: order.garmentStyle,
           sizeQuantities: sizeQuantities,
           unitPrice: order.pricePerItem ? parseFloat(order.pricePerItem) : 0,
