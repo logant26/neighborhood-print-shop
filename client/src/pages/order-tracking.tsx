@@ -237,7 +237,7 @@ export default function OrderTracking() {
                 
                 {(() => {
                   // Try to parse notes as admin quote JSON
-                  let quoteData: { type?: string; items?: any[]; fees?: any[]; customerNotes?: string; mockups?: { name: string; imageUrl: string }[] } | null = null;
+                  let quoteData: { type?: string; items?: any[]; fees?: any[]; customerNotes?: string; mockups?: { name: string; imageUrl: string }[]; overheadAmount?: number; rushFeeAmount?: number; rushOrder?: boolean; salesTax?: number; taxExempt?: boolean; shippingCost?: number; shippingMethod?: string; creditCardFeeEnabled?: boolean; creditCardFeeRate?: number; creditCardFeeAmount?: number; customerDiscountPercent?: number; customerDiscountAmount?: number; itemTotal?: number; totalQuantity?: number; feesTotal?: number } | null = null;
                   try {
                     if (order.notes && order.notes.startsWith('{')) {
                       quoteData = JSON.parse(order.notes);
@@ -285,16 +285,21 @@ export default function OrderTracking() {
                             <div className="space-y-4">
                               {quoteData.items.map((item: any, idx: number) => {
                                 const itemQty = item.quantity || Object.values(item.sizeQuantities || {}).reduce((sum: number, q: any) => sum + (Number(q) || 0), 0);
-                                const pricePerUnit = itemQty > 0 ? Number(item.total || 0) / itemQty : 0;
+                                const baseForOH = (quoteData!.itemTotal || 0) + (quoteData!.feesTotal || 0);
+                                const ohRate = baseForOH > 0 ? (quoteData!.overheadAmount || 0) / baseForOH : 0;
+                                const itemTotalWithOverhead = Number(item.total || 0) * (1 + ohRate);
+                                const pricePerUnit = itemQty > 0 ? itemTotalWithOverhead / itemQty : 0;
                                 const methodLabels: Record<string, string> = { screen: 'Screen Print', dtf: 'DTF Transfer', embroidery: 'Embroidery' };
+                                const mockupImg = quoteData!.mockups?.find(m => m.imageUrl)?.imageUrl;
+                                const displayImg = mockupImg || item.imageUrl;
 
                                 return (
                                   <div key={idx} className="bg-muted/50 rounded-lg p-4" data-testid={`card-quote-item-${idx}`}>
                                     <div className="flex gap-4">
-                                      {item.imageUrl && (
+                                      {displayImg && (
                                         <div className="flex-shrink-0">
                                           <img
-                                            src={item.imageUrl}
+                                            src={displayImg}
                                             alt={item.productName || 'Product'}
                                             className="w-16 h-16 object-contain rounded-md bg-background"
                                             data-testid={`img-product-${idx}`}
@@ -308,7 +313,7 @@ export default function OrderTracking() {
                                             {item.color && <p className="text-sm text-muted-foreground">{item.color}</p>}
                                           </div>
                                           <div className="text-right flex-shrink-0">
-                                            <p className="font-semibold" data-testid={`text-item-total-${idx}`}>${Number(item.total || 0).toFixed(2)}</p>
+                                            <p className="font-semibold" data-testid={`text-item-total-${idx}`}>${itemTotalWithOverhead.toFixed(2)}</p>
                                             {itemQty > 0 && (
                                               <p className="text-xs text-muted-foreground" data-testid={`text-item-ppu-${idx}`}>
                                                 ${pricePerUnit.toFixed(2)}/ea
@@ -414,6 +419,67 @@ export default function OrderTracking() {
                       <div>
                         <h4 className="font-medium mb-3">Pricing</h4>
                         <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                          {isAdminQuote && quoteData ? (() => {
+                            const itemTotal = quoteData.itemTotal || 0;
+                            const feesTotal = quoteData.feesTotal || 0;
+                            const baseForOverhead = itemTotal + feesTotal;
+                            const overheadRate = baseForOverhead > 0 ? (quoteData.overheadAmount || 0) / baseForOverhead : 0;
+                            const itemsWithOverhead = itemTotal * (1 + overheadRate);
+                            const totalQty = quoteData.totalQuantity || Number(order.quantity) || 0;
+                            return (
+                              <>
+                                <div className="flex justify-between gap-2 text-sm">
+                                  <p className="text-muted-foreground">Items ({totalQty} pcs)</p>
+                                  <p>${itemsWithOverhead.toFixed(2)}</p>
+                                </div>
+                                {feesTotal > 0 && quoteData.fees && quoteData.fees.length > 0 && (
+                                  <>
+                                    {quoteData.fees.map((fee: any, i: number) => {
+                                      const feeBase = Number(fee.total || fee.quantity * fee.amount || 0);
+                                      const feeWithOverhead = feeBase * (1 + overheadRate);
+                                      return (
+                                        <div key={i} className="flex justify-between gap-2 text-sm">
+                                          <p className="text-muted-foreground">{fee.name || 'Fee'}</p>
+                                          <p>${feeWithOverhead.toFixed(2)}</p>
+                                        </div>
+                                      );
+                                    })}
+                                  </>
+                                )}
+                                {(quoteData.rushFeeAmount || 0) > 0 && (
+                                  <div className="flex justify-between gap-2 text-sm">
+                                    <p className="text-muted-foreground">Rush Fee</p>
+                                    <p>${(quoteData.rushFeeAmount || 0).toFixed(2)}</p>
+                                  </div>
+                                )}
+                                {(quoteData.shippingCost || 0) > 0 && (
+                                  <div className="flex justify-between gap-2 text-sm">
+                                    <p className="text-muted-foreground">Shipping{quoteData.shippingMethod ? ` (${quoteData.shippingMethod})` : ''}</p>
+                                    <p>${(quoteData.shippingCost || 0).toFixed(2)}</p>
+                                  </div>
+                                )}
+                                {(quoteData.salesTax || 0) > 0 && (
+                                  <div className="flex justify-between gap-2 text-sm">
+                                    <p className="text-muted-foreground">Sales Tax</p>
+                                    <p>${(quoteData.salesTax || 0).toFixed(2)}</p>
+                                  </div>
+                                )}
+                                {(quoteData.customerDiscountAmount || 0) > 0 && (
+                                  <div className="flex justify-between gap-2 text-sm">
+                                    <p className="text-muted-foreground">Discount ({((quoteData.customerDiscountPercent || 0) * 100).toFixed(0)}%)</p>
+                                    <p className="text-green-600 dark:text-green-400">-${(quoteData.customerDiscountAmount || 0).toFixed(2)}</p>
+                                  </div>
+                                )}
+                                {(quoteData.creditCardFeeAmount || 0) > 0 && (
+                                  <div className="flex justify-between gap-2 text-sm">
+                                    <p className="text-muted-foreground">Credit Card Fee ({quoteData.creditCardFeeRate || 3}%)</p>
+                                    <p>${(quoteData.creditCardFeeAmount || 0).toFixed(2)}</p>
+                                  </div>
+                                )}
+                                <Separator />
+                              </>
+                            );
+                          })() : null}
                           <div className="flex justify-between gap-2 text-sm">
                             <p className="font-medium">Total Due</p>
                             <p className="font-semibold" data-testid="text-total-price">${parseFloat(order.totalPrice).toFixed(2)}</p>
@@ -427,11 +493,6 @@ export default function OrderTracking() {
                             <p>Amount Outstanding</p>
                             <p data-testid="text-outstanding">${(parseFloat(order.totalPrice) - parseFloat(order.paidAmount || "0")).toFixed(2)}</p>
                           </div>
-                          {order.pricePerItem && (
-                            <p className="text-xs text-muted-foreground text-right">
-                              ${parseFloat(order.pricePerItem).toFixed(2)} per item
-                            </p>
-                          )}
                         </div>
                       </div>
 
