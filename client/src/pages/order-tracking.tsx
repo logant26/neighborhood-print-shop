@@ -263,7 +263,7 @@ export default function OrderTracking() {
                 
                 {(() => {
                   // Try to parse notes as admin quote JSON
-                  let quoteData: { type?: string; items?: any[]; fees?: any[]; customerNotes?: string; mockups?: { name: string; imageUrl: string }[]; overheadAmount?: number; rushFeeAmount?: number; rushOrder?: boolean; salesTax?: number; taxExempt?: boolean; shippingCost?: number; shippingMethod?: string; creditCardFeeEnabled?: boolean; creditCardFeeRate?: number; creditCardFeeAmount?: number; customerDiscountPercent?: number; customerDiscountAmount?: number; manualDiscountAmount?: number; manualDiscountType?: string; manualDiscountValue?: number; manualDiscountNote?: string; itemTotal?: number; totalQuantity?: number; feesTotal?: number } | null = null;
+                  let quoteData: { type?: string; items?: any[]; fees?: any[]; customerNotes?: string; mockups?: { name: string; imageUrl: string }[]; overheadAmount?: number; overheadBaked?: boolean; rushFeeAmount?: number; rushOrder?: boolean; salesTax?: number; taxExempt?: boolean; shippingCost?: number; shippingMethod?: string; creditCardFeeEnabled?: boolean; creditCardFeeRate?: number; creditCardFeeAmount?: number; customerDiscountPercent?: number; customerDiscountAmount?: number; manualDiscountAmount?: number; manualDiscountType?: string; manualDiscountValue?: number; manualDiscountNote?: string; itemTotal?: number; totalQuantity?: number; feesTotal?: number } | null = null;
                   try {
                     if (order.notes && order.notes.startsWith('{')) {
                       quoteData = JSON.parse(order.notes);
@@ -271,6 +271,16 @@ export default function OrderTracking() {
                   } catch {}
                   
                   const isAdminQuote = quoteData?.type === 'admin_quote';
+                  
+                  const needsOverheadAdjust = isAdminQuote && quoteData && !quoteData.overheadBaked && (quoteData.overheadAmount || 0) > 0;
+                  const ohMultiplier = (() => {
+                    if (!needsOverheadAdjust || !quoteData) return 1;
+                    const baseItems = (quoteData.items || []).reduce((s: number, it: any) => s + Number(it.total || 0), 0);
+                    const baseFees = (quoteData.fees || []).reduce((s: number, f: any) => s + Number(f.total || f.quantity * f.amount || 0), 0);
+                    const baseRush = quoteData.rushFeeAmount || 0;
+                    const baseSum = baseItems + baseFees + baseRush;
+                    return baseSum > 0 ? (baseSum + (quoteData.overheadAmount || 0)) / baseSum : 1;
+                  })();
                   
                   return (
                     <>
@@ -311,7 +321,7 @@ export default function OrderTracking() {
                             <div className="space-y-4">
                               {quoteData.items.map((item: any, idx: number) => {
                                 const itemQty = item.quantity || Object.values(item.sizeQuantities || {}).reduce((sum: number, q: any) => sum + (Number(q) || 0), 0);
-                                const displayTotal = Number(item.total || 0);
+                                const displayTotal = Number(item.total || 0) * ohMultiplier;
                                 const pricePerUnit = itemQty > 0 ? displayTotal / itemQty : 0;
                                 const methodLabels: Record<string, string> = { screen: 'Screen Print', dtf: 'DTF Transfer', embroidery: 'Embroidery' };
                                 const colorImg = item.color && item.colorData?.length
@@ -447,7 +457,7 @@ export default function OrderTracking() {
                         <h4 className="font-medium mb-3">Pricing</h4>
                         <div className="bg-muted/50 rounded-lg p-4 space-y-2">
                           {isAdminQuote && quoteData ? (() => {
-                            const itemsTotal = (quoteData.items || []).reduce((sum: number, item: any) => sum + Number(item.total || 0), 0);
+                            const itemsTotal = (quoteData.items || []).reduce((sum: number, item: any) => sum + Number(item.total || 0), 0) * ohMultiplier;
                             const totalQty = quoteData.totalQuantity || Number(order.quantity) || 0;
                             return (
                               <>
@@ -458,7 +468,7 @@ export default function OrderTracking() {
                                 {quoteData.fees && quoteData.fees.length > 0 && (
                                   <>
                                     {quoteData.fees.map((fee: any, i: number) => {
-                                      const feeTotal = Number(fee.total || fee.quantity * fee.amount || 0);
+                                      const feeTotal = Number(fee.total || fee.quantity * fee.amount || 0) * ohMultiplier;
                                       return (
                                         <div key={i} className="flex justify-between gap-2 text-sm">
                                           <p className="text-muted-foreground">{fee.name || 'Fee'}</p>
@@ -471,7 +481,7 @@ export default function OrderTracking() {
                                 {(quoteData.rushFeeAmount || 0) > 0 && (
                                   <div className="flex justify-between gap-2 text-sm">
                                     <p className="text-muted-foreground">Rush Fee</p>
-                                    <p>${(quoteData.rushFeeAmount || 0).toFixed(2)}</p>
+                                    <p>${((quoteData.rushFeeAmount || 0) * ohMultiplier).toFixed(2)}</p>
                                   </div>
                                 )}
                                 {(quoteData.shippingCost || 0) > 0 && (

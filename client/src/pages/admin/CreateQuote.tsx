@@ -911,6 +911,7 @@ export default function CreateQuote() {
         imprintTotal,
         sizeUpchargeTotal,
         overheadAmount,
+        overheadBaked: true,
         rushOrder,
         rushFeeAmount,
         feesTotal,

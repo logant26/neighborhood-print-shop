@@ -1343,6 +1343,7 @@ export async function registerRoutes(
         imprintTotal: quoteData.imprintTotal || 0,
         sizeUpchargeTotal: quoteData.sizeUpchargeTotal || 0,
         overheadAmount: quoteData.overheadAmount || 0,
+        overheadBaked: quoteData.overheadBaked || false,
         customerDiscountPercent: quoteData.customerDiscountPercent || 0,
         customerDiscountAmount: quoteData.customerDiscountAmount || 0,
         manualDiscountEnabled: quoteData.manualDiscountEnabled || false,
@@ -1369,7 +1370,7 @@ export async function registerRoutes(
         manualDiscountEnabled, manualDiscountType, manualDiscountValue, manualDiscountAmount, manualDiscountNote,
         sendEmail, isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
         garmentTotal, imprintTotal, sizeUpchargeTotal,
-        overheadAmount, rushFeeAmount,
+        overheadAmount, overheadBaked, rushFeeAmount,
         creditCardFeeEnabled, creditCardFeeRate, creditCardFeeAmount
       } = req.body;
       
@@ -1391,6 +1392,7 @@ export async function registerRoutes(
         imprintTotal: imprintTotal || 0,
         sizeUpchargeTotal: sizeUpchargeTotal || 0,
         overheadAmount: overheadAmount || 0,
+        overheadBaked: overheadBaked || false,
         rushOrder: rushOrder || isRush || false,
         rushFeeAmount: rushFeeAmount || 0,
         feesTotal: feesTotal || 0,
@@ -1583,7 +1585,7 @@ export async function registerRoutes(
         manualDiscountEnabled, manualDiscountType, manualDiscountValue, manualDiscountAmount, manualDiscountNote,
         isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
         garmentTotal, imprintTotal, sizeUpchargeTotal,
-        overheadAmount, rushFeeAmount,
+        overheadAmount, overheadBaked, rushFeeAmount,
         creditCardFeeEnabled, creditCardFeeRate, creditCardFeeAmount
       } = req.body;
       
@@ -1610,6 +1612,7 @@ export async function registerRoutes(
         imprintTotal: imprintTotal ?? existingQuoteData.imprintTotal ?? 0,
         sizeUpchargeTotal: sizeUpchargeTotal ?? existingQuoteData.sizeUpchargeTotal ?? 0,
         overheadAmount: overheadAmount ?? existingQuoteData.overheadAmount ?? 0,
+        overheadBaked: overheadBaked ?? existingQuoteData.overheadBaked ?? false,
         rushOrder: rushOrder ?? isRush ?? existingQuoteData.rushOrder ?? false,
         rushFeeAmount: rushFeeAmount ?? existingQuoteData.rushFeeAmount ?? 0,
         feesTotal: feesTotal ?? existingQuoteData.feesTotal ?? 0,
