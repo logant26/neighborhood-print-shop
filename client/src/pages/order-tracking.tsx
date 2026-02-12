@@ -263,7 +263,7 @@ export default function OrderTracking() {
                 
                 {(() => {
                   // Try to parse notes as admin quote JSON
-                  let quoteData: { type?: string; items?: any[]; fees?: any[]; customerNotes?: string; mockups?: { name: string; imageUrl: string }[]; overheadAmount?: number; rushFeeAmount?: number; rushOrder?: boolean; salesTax?: number; taxExempt?: boolean; shippingCost?: number; shippingMethod?: string; creditCardFeeEnabled?: boolean; creditCardFeeRate?: number; creditCardFeeAmount?: number; customerDiscountPercent?: number; customerDiscountAmount?: number; itemTotal?: number; totalQuantity?: number; feesTotal?: number } | null = null;
+                  let quoteData: { type?: string; items?: any[]; fees?: any[]; customerNotes?: string; mockups?: { name: string; imageUrl: string }[]; overheadAmount?: number; rushFeeAmount?: number; rushOrder?: boolean; salesTax?: number; taxExempt?: boolean; shippingCost?: number; shippingMethod?: string; creditCardFeeEnabled?: boolean; creditCardFeeRate?: number; creditCardFeeAmount?: number; customerDiscountPercent?: number; customerDiscountAmount?: number; manualDiscountAmount?: number; manualDiscountType?: string; manualDiscountValue?: number; manualDiscountNote?: string; itemTotal?: number; totalQuantity?: number; feesTotal?: number } | null = null;
                   try {
                     if (order.notes && order.notes.startsWith('{')) {
                       quoteData = JSON.parse(order.notes);
@@ -490,6 +490,15 @@ export default function OrderTracking() {
                                   <div className="flex justify-between gap-2 text-sm">
                                     <p className="text-muted-foreground">Discount ({((quoteData.customerDiscountPercent || 0) * 100).toFixed(0)}%)</p>
                                     <p className="text-green-600 dark:text-green-400">-${(quoteData.customerDiscountAmount || 0).toFixed(2)}</p>
+                                  </div>
+                                )}
+                                {(quoteData.manualDiscountAmount || 0) > 0 && (
+                                  <div className="flex justify-between gap-2 text-sm">
+                                    <p className="text-muted-foreground">
+                                      Discount{quoteData.manualDiscountType === "percentage" ? ` (${quoteData.manualDiscountValue}%)` : ""}
+                                      {quoteData.manualDiscountNote ? ` — ${quoteData.manualDiscountNote}` : ""}
+                                    </p>
+                                    <p className="text-green-600 dark:text-green-400">-${(quoteData.manualDiscountAmount || 0).toFixed(2)}</p>
                                   </div>
                                 )}
                                 {(quoteData.creditCardFeeAmount || 0) > 0 && (

@@ -1345,6 +1345,11 @@ export async function registerRoutes(
         overheadAmount: quoteData.overheadAmount || 0,
         customerDiscountPercent: quoteData.customerDiscountPercent || 0,
         customerDiscountAmount: quoteData.customerDiscountAmount || 0,
+        manualDiscountEnabled: quoteData.manualDiscountEnabled || false,
+        manualDiscountType: quoteData.manualDiscountType || "percentage",
+        manualDiscountValue: quoteData.manualDiscountValue || 0,
+        manualDiscountAmount: quoteData.manualDiscountAmount || 0,
+        manualDiscountNote: quoteData.manualDiscountNote || "",
       });
     } catch (error: any) {
       console.error("Get quote error:", error);
@@ -1361,6 +1366,7 @@ export async function registerRoutes(
         items, fees, mockups,
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice, 
         customerDiscountPercent, customerDiscountAmount,
+        manualDiscountEnabled, manualDiscountType, manualDiscountValue, manualDiscountAmount, manualDiscountNote,
         sendEmail, isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
         garmentTotal, imprintTotal, sizeUpchargeTotal,
         overheadAmount, rushFeeAmount,
@@ -1398,6 +1404,11 @@ export async function registerRoutes(
         creditCardFeeAmount: creditCardFeeAmount || 0,
         customerDiscountPercent: customerDiscountPercent || 0,
         customerDiscountAmount: customerDiscountAmount || 0,
+        manualDiscountEnabled: manualDiscountEnabled || false,
+        manualDiscountType: manualDiscountType || "percentage",
+        manualDiscountValue: manualDiscountValue || 0,
+        manualDiscountAmount: manualDiscountAmount || 0,
+        manualDiscountNote: manualDiscountNote || "",
       };
       
       // Build print locations summary from items
@@ -1569,6 +1580,7 @@ export async function registerRoutes(
         items, fees, mockups,
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice,
         customerDiscountPercent, customerDiscountAmount,
+        manualDiscountEnabled, manualDiscountType, manualDiscountValue, manualDiscountAmount, manualDiscountNote,
         isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
         garmentTotal, imprintTotal, sizeUpchargeTotal,
         overheadAmount, rushFeeAmount,
@@ -1611,6 +1623,11 @@ export async function registerRoutes(
         creditCardFeeAmount: creditCardFeeAmount ?? existingQuoteData.creditCardFeeAmount ?? 0,
         customerDiscountPercent: customerDiscountPercent ?? existingQuoteData.customerDiscountPercent ?? 0,
         customerDiscountAmount: customerDiscountAmount ?? existingQuoteData.customerDiscountAmount ?? 0,
+        manualDiscountEnabled: manualDiscountEnabled ?? existingQuoteData.manualDiscountEnabled ?? false,
+        manualDiscountType: manualDiscountType ?? existingQuoteData.manualDiscountType ?? "percentage",
+        manualDiscountValue: manualDiscountValue ?? existingQuoteData.manualDiscountValue ?? 0,
+        manualDiscountAmount: manualDiscountAmount ?? existingQuoteData.manualDiscountAmount ?? 0,
+        manualDiscountNote: manualDiscountNote ?? existingQuoteData.manualDiscountNote ?? "",
       };
       
       // Build print locations summary from items

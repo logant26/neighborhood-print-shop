@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation, useRoute } from "wouter";
-import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight, ImageIcon, Upload, X, Wand2, Info } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Send, Search, Package, Palette, DollarSign, Settings2, FolderPlus, ChevronDown, ChevronRight, ImageIcon, Upload, X, Wand2, Info, Tag, Percent } from "lucide-react";
 import { AdminMockupEditor } from "@/components/AdminMockupEditor";
 import { 
   SCREEN_PRINT_FACILITY_COSTS, 
@@ -219,6 +219,12 @@ export default function CreateQuote() {
   const [creditCardFeeRate, setCreditCardFeeRate] = useState(3);
   const [rushOrder, setRushOrder] = useState(false);
   
+  // Manual discount
+  const [manualDiscountEnabled, setManualDiscountEnabled] = useState(false);
+  const [manualDiscountType, setManualDiscountType] = useState<"percentage" | "fixed">("percentage");
+  const [manualDiscountValue, setManualDiscountValue] = useState(0);
+  const [manualDiscountNote, setManualDiscountNote] = useState("");
+  
   // Product search state
   const [searchOpen, setSearchOpen] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -384,6 +390,12 @@ export default function CreateQuote() {
       }
       if (data.rushOrder !== undefined) {
         setRushOrder(data.rushOrder);
+      }
+      if (data.manualDiscountEnabled) {
+        setManualDiscountEnabled(true);
+        setManualDiscountType(data.manualDiscountType || "percentage");
+        setManualDiscountValue(data.manualDiscountValue || 0);
+        setManualDiscountNote(data.manualDiscountNote || "");
       }
       
       setIsDataLoaded(true);
@@ -836,7 +848,15 @@ export default function CreateQuote() {
   // Customer discount (applies to total after tax)
   const customerDiscountPercent = customerPricing?.discountPercentage || 0;
   const customerDiscountAmount = totalBeforeExtras * customerDiscountPercent;
-  const totalAfterDiscount = totalBeforeExtras - customerDiscountAmount;
+  const totalAfterCustomerDiscount = totalBeforeExtras - customerDiscountAmount;
+  
+  // Manual discount (admin-applied one-off discount)
+  const manualDiscountAmount = manualDiscountEnabled
+    ? manualDiscountType === "percentage"
+      ? totalAfterCustomerDiscount * (manualDiscountValue / 100)
+      : Math.min(manualDiscountValue, totalAfterCustomerDiscount)
+    : 0;
+  const totalAfterDiscount = totalAfterCustomerDiscount - manualDiscountAmount;
   
   // Credit card processing fee
   const creditCardFeeAmount = creditCardFeeEnabled ? totalAfterDiscount * (creditCardFeeRate / 100) : 0;
@@ -903,6 +923,11 @@ export default function CreateQuote() {
         creditCardFeeAmount,
         customerDiscountPercent: customerDiscountPercent || 0,
         customerDiscountAmount: customerDiscountAmount || 0,
+        manualDiscountEnabled,
+        manualDiscountType,
+        manualDiscountValue: manualDiscountEnabled ? manualDiscountValue : 0,
+        manualDiscountAmount: manualDiscountAmount || 0,
+        manualDiscountNote: manualDiscountNote || "",
         totalPrice: grandTotal,
         sendEmail,
         mockups: savedMockups,
@@ -2049,6 +2074,69 @@ export default function CreateQuote() {
                   </div>
                 </>
               )}
+
+              {/* Manual Discount */}
+              <Separator />
+              <div className="space-y-2">
+                <div className="flex justify-between items-center text-sm">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="manualDiscount"
+                      checked={manualDiscountEnabled}
+                      onChange={(e) => setManualDiscountEnabled(e.target.checked)}
+                      className="h-4 w-4 rounded border-gray-300"
+                      data-testid="checkbox-manual-discount"
+                    />
+                    <label htmlFor="manualDiscount" className="text-muted-foreground cursor-pointer flex items-center gap-1">
+                      <Tag className="h-3 w-3" />
+                      Quote Discount
+                    </label>
+                  </div>
+                  {manualDiscountEnabled && (
+                    <div className="flex items-center gap-1">
+                      <Input
+                        type="number"
+                        value={manualDiscountValue || ""}
+                        onChange={(e) => setManualDiscountValue(parseFloat(e.target.value) || 0)}
+                        className="w-20 h-7 text-sm text-right"
+                        step={manualDiscountType === "percentage" ? "1" : "0.01"}
+                        min="0"
+                        max={manualDiscountType === "percentage" ? "100" : undefined}
+                        placeholder="0"
+                        data-testid="input-manual-discount-value"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setManualDiscountType(manualDiscountType === "percentage" ? "fixed" : "percentage")}
+                        className="h-7 px-2 text-xs border rounded-md hover-elevate"
+                        data-testid="button-toggle-discount-type"
+                      >
+                        {manualDiscountType === "percentage" ? "%" : "$"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {manualDiscountEnabled && (
+                  <Input
+                    value={manualDiscountNote}
+                    onChange={(e) => setManualDiscountNote(e.target.value)}
+                    placeholder="Discount reason (e.g., Repeat customer, Bulk order)"
+                    className="h-7 text-xs"
+                    data-testid="input-manual-discount-note"
+                  />
+                )}
+                {manualDiscountEnabled && manualDiscountAmount > 0 && (
+                  <div className="flex justify-between text-sm text-green-600 dark:text-green-400">
+                    <span className="flex items-center gap-1">
+                      <Tag className="h-3 w-3" />
+                      Discount
+                      {manualDiscountType === "percentage" ? ` (${manualDiscountValue}%)` : ""}
+                    </span>
+                    <span>-${manualDiscountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
 
               {/* Credit Card Fee Toggle */}
               <div className="flex justify-between items-center text-sm">

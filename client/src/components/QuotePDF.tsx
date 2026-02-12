@@ -29,6 +29,10 @@ interface QuoteData {
     creditCardFeeAmount?: number;
     customerDiscountPercent?: number;
     customerDiscountAmount?: number;
+    manualDiscountAmount?: number;
+    manualDiscountType?: string;
+    manualDiscountValue?: number;
+    manualDiscountNote?: string;
     shippingCost?: number;
   };
   isRushOrder: boolean;
@@ -276,6 +280,16 @@ export function generateQuoteHTML(data: QuoteData): string {
           <div class="totals-row" style="color: #16a34a;">
             <span>Customer Discount (${Math.round((data.pricing.customerDiscountPercent || 0) * 100)}%)</span>
             <span>-${formatCurrency(data.pricing.customerDiscountAmount || 0)}</span>
+          </div>
+          `
+              : ""
+          }
+          ${
+            (data.pricing.manualDiscountAmount || 0) > 0
+              ? `
+          <div class="totals-row" style="color: #16a34a;">
+            <span>Discount${data.pricing.manualDiscountType === "percentage" ? ` (${data.pricing.manualDiscountValue}%)` : ""}${data.pricing.manualDiscountNote ? ` — ${data.pricing.manualDiscountNote}` : ""}</span>
+            <span>-${formatCurrency(data.pricing.manualDiscountAmount || 0)}</span>
           </div>
           `
               : ""
