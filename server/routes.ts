@@ -2250,7 +2250,7 @@ Neighborhood Print Shop Team`,
       const defaults = [
         { key: "decoration_markup", value: 2.0, label: "Decoration Markup", description: "Multiplier applied to facility decoration costs (2.0 = 100% markup)", category: "markups" },
         { key: "garment_markup", value: 1.35, label: "Garment Markup", description: "Multiplier applied to wholesale garment cost", category: "markups" },
-        { key: "overhead_percentage", value: 0.12, label: "Shop Overhead", description: "Percentage added for shop overhead (0.12 = 12%)", category: "fees" },
+        { key: "overhead_percentage", value: 0.09, label: "Shop Overhead", description: "Percentage added for shop overhead (0.09 = 9%)", category: "fees" },
         { key: "handling_fee_per_piece", value: 1.00, label: "Handling Fee", description: "Per-piece fee for folding, QC, and packing", category: "fees" },
         { key: "rush_order_premium", value: 0.25, label: "Rush Order Premium", description: "Percentage premium for rush orders (0.25 = 25%)", category: "fees" },
         { key: "art_fee_per_hour", value: 30.00, label: "Art Fee (Hourly)", description: "Hourly rate for artwork creation", category: "art_fees" },

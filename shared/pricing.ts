@@ -82,7 +82,7 @@ export const EMBROIDERY_FACILITY_COSTS: Record<string, Record<string, number>> =
 // ============================================
 export const OVERHEAD_CONFIG = {
   handlingFeePerPiece: 0,      // No handling fee
-  overheadPercentage: 0.12,   // 12% shop overhead on subtotal
+  overheadPercentage: 0.09,   // 9% shop overhead on subtotal
   rushOrderPremium: 0.25,     // 25% premium for rush orders
 };
 
