@@ -214,7 +214,7 @@ export function generateQuoteHTML(data: QuoteData): string {
         <div class="totals">
           <div class="totals-row">
             <span>Item Total (${data.quantity} pcs)</span>
-            <span>${formatCurrency(data.pricing.garmentTotal + data.pricing.decorationTotal + (data.pricing.sizeUpchargeTotal || 0))}</span>
+            <span>${formatCurrency((data.pricing.garmentTotal + data.pricing.decorationTotal + (data.pricing.sizeUpchargeTotal || 0)) + data.pricing.overheadAmount)}</span>
           </div>
           ${
             (data.pricing.sizeUpchargeTotal || 0) > 0

@@ -858,6 +858,7 @@ export default function CreateQuote() {
           const colorSpecificImage = item.color && item.colorData?.length
             ? item.colorData.find(c => c.colorName === item.color)?.colorFrontImage
             : null;
+          const ohMultiplier = 1 + OVERHEAD_CONFIG.overheadPercentage;
           return {
           productId: item.productId,
           supplierStyleId: item.supplierStyleId,
@@ -870,18 +871,20 @@ export default function CreateQuote() {
           colorData: item.colorData,
           quantity: getTotalQuantity(item),
           unitCost: item.unitCost,
-          unitPrice: item.unitPrice,
-          total: getLineItemTotal(item),
+          unitPrice: parseFloat((item.unitPrice * ohMultiplier).toFixed(2)),
+          total: parseFloat((getLineItemTotal(item) * ohMultiplier).toFixed(2)),
           imprints: item.imprints
         }}),
-        fees: fees.map(fee => ({
+        fees: fees.map(fee => {
+          const ohMultiplier = 1 + OVERHEAD_CONFIG.overheadPercentage;
+          return {
           name: fee.name,
           description: fee.description,
           quantity: fee.quantity,
-          amount: fee.amount,
-          total: fee.quantity * fee.amount,
+          amount: parseFloat((fee.amount * ohMultiplier).toFixed(2)),
+          total: parseFloat((fee.quantity * fee.amount * ohMultiplier).toFixed(2)),
           isTaxed: fee.isTaxed
-        })),
+        }}),
         totalQuantity,
         itemTotal,
         garmentTotal,
