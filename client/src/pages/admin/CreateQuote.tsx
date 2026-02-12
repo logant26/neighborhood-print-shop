@@ -854,12 +854,16 @@ export default function CreateQuote() {
         customerNotes,
         productionNotes,
         status: "quote",
-        items: lineItems.map(item => ({
+        items: lineItems.map(item => {
+          const colorSpecificImage = item.color && item.colorData?.length
+            ? item.colorData.find(c => c.colorName === item.color)?.colorFrontImage
+            : null;
+          return {
           productId: item.productId,
           supplierStyleId: item.supplierStyleId,
           productName: item.productName,
           color: item.color,
-          imageUrl: item.imageUrl,
+          imageUrl: colorSpecificImage || item.imageUrl,
           description: item.description,
           sizeQuantities: item.sizeQuantities,
           availableColors: item.availableColors,
@@ -869,7 +873,7 @@ export default function CreateQuote() {
           unitPrice: item.unitPrice,
           total: getLineItemTotal(item),
           imprints: item.imprints
-        })),
+        }}),
         fees: fees.map(fee => ({
           name: fee.name,
           description: fee.description,

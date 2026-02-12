@@ -316,8 +316,11 @@ export default function OrderTracking() {
                                 const itemTotalWithOverhead = Number(item.total || 0) * (1 + ohRate);
                                 const pricePerUnit = itemQty > 0 ? itemTotalWithOverhead / itemQty : 0;
                                 const methodLabels: Record<string, string> = { screen: 'Screen Print', dtf: 'DTF Transfer', embroidery: 'Embroidery' };
+                                const colorImg = item.color && item.colorData?.length
+                                  ? item.colorData.find((c: any) => c.colorName === item.color)?.colorFrontImage
+                                  : null;
                                 const mockupImg = quoteData!.mockups?.find(m => m.imageUrl)?.imageUrl;
-                                const displayImg = mockupImg || item.imageUrl;
+                                const displayImg = colorImg || mockupImg || item.imageUrl;
 
                                 return (
                                   <div key={idx} className="bg-muted/50 rounded-lg p-4" data-testid={`card-quote-item-${idx}`}>
