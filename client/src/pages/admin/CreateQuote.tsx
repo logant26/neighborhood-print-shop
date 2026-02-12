@@ -105,6 +105,7 @@ interface LineItem {
   colorData: ColorData[];
   description: string;
   sizeQuantities: SizeQuantities;
+  unitCost: number;
   unitPrice: number;
   imprints: Imprint[];
 }
@@ -202,6 +203,7 @@ export default function CreateQuote() {
     colorData: [],
     description: "",
     sizeQuantities: {},
+    unitCost: 0,
     unitPrice: 0,
     imprints: []
   }]);
@@ -314,6 +316,7 @@ export default function CreateQuote() {
           sizeQuantities: Object.fromEntries(
             Object.entries(item.sizeQuantities || {}).map(([k, v]) => [k, Number(v) || 0])
           ),
+          unitCost: parseFloat(item.unitCost) || 0,
           unitPrice: parseFloat(item.unitPrice) || 0,
           imprints: (item.imprints || []).map((imp: any) => ({
             id: crypto.randomUUID(),
@@ -491,6 +494,7 @@ export default function CreateQuote() {
       colorData: [],
       description: "",
       sizeQuantities: {},
+      unitCost: 0,
       unitPrice: 0,
       imprints: []
     }]);
@@ -530,6 +534,7 @@ export default function CreateQuote() {
       colorData: [],
       description: "",
       sizeQuantities: {},
+      unitCost: 0,
       unitPrice: 0,
       imprints: []
     }]);
@@ -565,7 +570,8 @@ export default function CreateQuote() {
 
   // Select product for line item and fetch available colors
   const selectProduct = async (lineItemId: string, product: SupplierProduct) => {
-    const price = parseFloat(product.basePrice || "0") * 1.35;
+    const baseCost = parseFloat(product.basePrice || "0");
+    const price = baseCost * 1.35;
     
     // First update the line item with basic info
     setLineItems(prev => prev.map(item => 
@@ -576,6 +582,7 @@ export default function CreateQuote() {
             supplierStyleId: product.supplierStyleId || null,
             productName: `${product.brandName} ${product.styleName}`,
             imageUrl: product.imageUrl || null,
+            unitCost: baseCost,
             unitPrice: price,
             description: `${product.brandName} ${product.styleName}`,
             availableColors: [], // Will be populated below
@@ -858,6 +865,7 @@ export default function CreateQuote() {
           availableColors: item.availableColors,
           colorData: item.colorData,
           quantity: getTotalQuantity(item),
+          unitCost: item.unitCost,
           unitPrice: item.unitPrice,
           total: getLineItemTotal(item),
           imprints: item.imprints

@@ -1418,6 +1418,13 @@ export async function registerRoutes(
       const garmentStyle = firstItem.productName || firstItem.description || "Custom Quote";
       const garmentColor = firstItem.color || "Various";
       
+      // Calculate garment cost from item unitCost (supplier base price)
+      // Falls back to deriving from unitPrice / 1.35 markup if unitCost not provided
+      let garmentUnitCost = firstItem.unitCost || 0;
+      if (!garmentUnitCost && firstItem.unitPrice) {
+        garmentUnitCost = parseFloat((firstItem.unitPrice / 1.35).toFixed(2));
+      }
+      
       // Create the order/quote record with all required fields
       const order = await storage.createWholesaleOrder({
         orderNumber,
@@ -1428,7 +1435,7 @@ export async function registerRoutes(
         status: "quote",
         garmentStyle,
         garmentColor,
-        garmentCost: "0",
+        garmentCost: String(garmentUnitCost),
         quantity: totalQuantity || 1,
         sizeBreakdown: items?.[0]?.sizeQuantities || {},
         printLocations: printLocations.length > 0 ? printLocations : [{ location: "Front", colorCount: 1 }],
@@ -1624,12 +1631,22 @@ export async function registerRoutes(
       const firstItem = updatedItems[0] || {};
       const garmentStyle = firstItem.productName || firstItem.description || order.garmentStyle;
       const garmentColor = firstItem.color || order.garmentColor;
+      // Preserve existing garmentCost if unitCost not available
+      let garmentUnitCost = parseFloat(order.garmentCost) || 0;
+      if (updatedItems.length > 0) {
+        if (firstItem.unitCost) {
+          garmentUnitCost = firstItem.unitCost;
+        } else if (firstItem.unitPrice) {
+          garmentUnitCost = parseFloat((firstItem.unitPrice / 1.35).toFixed(2));
+        }
+      }
       
       // Build update object
       const updateData: any = {
         notes: JSON.stringify(quoteData),
         garmentStyle,
         garmentColor,
+        garmentCost: String(garmentUnitCost),
         quantity: quoteData.totalQuantity || order.quantity,
         sizeBreakdown: firstItem.sizeQuantities || order.sizeBreakdown,
         printLocations: printLocations.length > 0 ? printLocations : order.printLocations,
