@@ -421,11 +421,10 @@ export async function syncProductBrandNames(): Promise<void> {
       const targetCategory = categoryMap.get(item.categorySlug);
       if (!targetCategory) continue;
       
-      // Find existing product by style name OR by style number in style name
+      // Match by supplierStyleId first (most reliable), then exact styleName
       const existing = allProducts.find(p => 
-        p.styleName === item.styleName || 
-        p.styleNumber === item.styleName ||
-        (p.styleName && p.styleName.includes(item.styleName))
+        (item.supplierStyleId && p.supplierStyleId === item.supplierStyleId) ||
+        (p.styleName === item.styleName && !allProducts.some(other => other !== p && other.styleName === item.styleName))
       );
       if (!existing) continue;
       
@@ -444,6 +443,9 @@ export async function syncProductBrandNames(): Promise<void> {
         if (needsPriceUpdate) {
           updates.basePrice = item.basePrice;
           updates.manualBasePrice = item.basePrice;
+        }
+        if (!needsPriceUpdate && item.basePrice && !existing.basePrice && existing.manualBasePrice) {
+          updates.basePrice = existing.manualBasePrice;
         }
         if (needsStyleIdUpdate) {
           updates.supplierStyleId = item.supplierStyleId;

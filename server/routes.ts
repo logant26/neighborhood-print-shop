@@ -2795,9 +2795,11 @@ Neighborhood Print Shop Team`,
         // Return current products immediately (may be empty first time)
       }
       
-      // Return products directly - basePrice is already set from fixture/sync
-      // No per-product variant lookup to avoid N+1 query performance issues
-      res.json({ success: true, products });
+      const normalizedProducts = products.map(p => ({
+        ...p,
+        basePrice: p.basePrice || p.manualBasePrice || null,
+      }));
+      res.json({ success: true, products: normalizedProducts });
     } catch (error) {
       console.error('Failed to fetch products:', error);
       res.status(500).json({ success: false, error: "Failed to fetch products" });
