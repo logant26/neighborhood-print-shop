@@ -1347,6 +1347,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                       <div className="p-3 flex flex-col gap-1">
                         <div className="text-xs text-muted-foreground">{product.brandName}</div>
                         <div className="text-sm font-medium line-clamp-2">{product.styleName || ''}</div>
+                        {product.styleNumber && <div className="text-xs text-muted-foreground">Item #{product.styleNumber}</div>}
                         <div className="mt-1">
                           {parseFloat(product.basePrice || "0") > 0 ? (
                             <div className="text-sm font-semibold text-primary">
@@ -1454,7 +1455,7 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                           <span className="text-sm text-muted-foreground font-normal ml-1">per unit</span>
                         </div>
                         {selectedProduct.styleNumber && (
-                          <div className="text-xs text-muted-foreground mt-1">Style #{selectedProduct.styleNumber}</div>
+                          <div className="text-xs text-muted-foreground mt-1">Item #{selectedProduct.styleNumber}</div>
                         )}
                       </div>
                     </div>

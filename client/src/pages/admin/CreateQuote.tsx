@@ -481,7 +481,8 @@ export default function CreateQuote() {
     const query = searchQuery.toLowerCase();
     return products.filter(p => 
       p.styleName?.toLowerCase().includes(query) ||
-      p.brandName?.toLowerCase().includes(query)
+      p.brandName?.toLowerCase().includes(query) ||
+      p.styleNumber?.toLowerCase().includes(query)
     ).slice(0, 20);
   }, [products, searchQuery]);
 
@@ -1312,7 +1313,7 @@ export default function CreateQuote() {
                             {filteredProducts.map((product) => (
                               <CommandItem
                                 key={product.id}
-                                value={`${product.brandName} ${product.styleName}`}
+                                value={`${product.brandName} ${product.styleName} ${product.styleNumber}`}
                                 onSelect={() => selectProduct(item.id, product)}
                                 className="flex items-center gap-3 p-2"
                               >
@@ -1326,7 +1327,7 @@ export default function CreateQuote() {
                                 <div className="flex-1">
                                   <div className="font-medium">{product.brandName} {product.styleName}</div>
                                   <div className="text-xs text-muted-foreground">
-                                    ${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)} ea
+                                    Item #{product.styleNumber} &middot; ${(parseFloat(product.basePrice || "0") * 1.35).toFixed(2)} ea
                                   </div>
                                 </div>
                               </CommandItem>

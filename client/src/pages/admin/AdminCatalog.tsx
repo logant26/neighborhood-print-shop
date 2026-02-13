@@ -595,7 +595,7 @@ export default function AdminCatalog() {
                     <div className="flex-1 min-w-0">
                       <div className="font-medium truncate">{product.styleName}</div>
                       <div className="text-sm text-muted-foreground">
-                        {product.brandName} - {product.styleNumber}
+                        {product.brandName} &middot; Item #{product.styleNumber}
                       </div>
                     </div>
                     {product.basePrice && (
@@ -655,7 +655,7 @@ export default function AdminCatalog() {
                       </Button>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      {selectedProduct.brandName} - {selectedProduct.styleNumber}
+                      {selectedProduct.brandName} &middot; Item #{selectedProduct.styleNumber}
                     </p>
                     {selectedProduct.basePrice && (
                       <p className="text-sm font-medium mt-1">${selectedProduct.basePrice}</p>
@@ -765,7 +765,7 @@ export default function AdminCatalog() {
             <div className="space-y-4">
               <div className="p-3 bg-muted rounded-md">
                 <p className="font-medium">{editingProduct.brandName} {editingProduct.styleName}</p>
-                <p className="text-sm text-muted-foreground">Style #{editingProduct.styleNumber}</p>
+                <p className="text-sm text-muted-foreground">Item #{editingProduct.styleNumber}</p>
                 {editingProduct.basePrice && (
                   <p className="text-sm mt-1">Current API price: ${editingProduct.basePrice}</p>
                 )}
