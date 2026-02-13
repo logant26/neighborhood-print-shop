@@ -138,6 +138,15 @@ app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+let appReady = false;
+
+app.use((req, res, next) => {
+  if (appReady || req.path.startsWith('/api') || req.path === '/health') {
+    return next();
+  }
+  res.status(200).send(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Loading...</title><meta http-equiv="refresh" content="2"></head><body style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui;background:#111;color:#fff"><p>Starting up...</p></body></html>`);
+});
+
 // Start listening IMMEDIATELY so health checks pass during deployment
 httpServer.listen(
   {
@@ -179,6 +188,9 @@ async function initializeApp() {
       res.status(status).json({ message });
       console.error(`Error: ${message}`, err);
     });
+
+    appReady = true;
+    log('Application ready');
   } catch (error) {
     console.error('Failed to initialize routes:', error);
   }
