@@ -9,7 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { 
   Search, Package, Clock, CheckCircle, AlertCircle, Truck, FileText, 
   CreditCard, Send, Eye, ClipboardCheck, CircleDollarSign, XCircle,
-  CheckCircle2
+  CheckCircle2, ExternalLink
 } from "lucide-react";
 import type { WholesaleOrder } from "@shared/schema";
 import { ORDER_STATUS_CONFIG, orderStatusEnum, type OrderStatus } from "@shared/schema";
@@ -561,6 +561,54 @@ export default function OrderTracking() {
                 })()}
               </CardContent>
             </Card>
+
+            {order.trackingNumber && (() => {
+              const carriers: Record<string, { label: string; url: string }> = {
+                usps: { label: "USPS", url: "https://tools.usps.com/go/TrackConfirmAction?tLabels=" },
+                ups: { label: "UPS", url: "https://www.ups.com/track?tracknum=" },
+                fedex: { label: "FedEx", url: "https://www.fedex.com/fedextrack/?trknbr=" },
+                dhl: { label: "DHL", url: "https://www.dhl.com/us-en/home/tracking.html?tracking-id=" },
+                other: { label: "Carrier", url: "" },
+              };
+              const carrierKey = order.trackingCarrier || "usps";
+              const carrierData = carriers[carrierKey] || carriers.other;
+              const trackingUrl = carrierData.url ? `${carrierData.url}${order.trackingNumber}` : null;
+
+              return (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <Truck className="w-5 h-5" />
+                      Shipping Information
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-lg bg-muted/50">
+                      <Package className="w-8 h-8 text-muted-foreground flex-shrink-0" />
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant="outline">{carrierData.label}</Badge>
+                          <span className="font-mono text-sm" data-testid="text-customer-tracking-number">
+                            {order.trackingNumber}
+                          </span>
+                        </div>
+                        {trackingUrl && (
+                          <a
+                            href={trackingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                            data-testid="link-customer-track-package"
+                          >
+                            Track Your Package <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })()}
 
             {history.length > 0 && (
               <Card>

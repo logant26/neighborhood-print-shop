@@ -618,6 +618,140 @@ interface DesignFile {
   createdAt: string;
 }
 
+const CARRIERS = [
+  { value: "usps", label: "USPS", urlTemplate: "https://tools.usps.com/go/TrackConfirmAction?tLabels=" },
+  { value: "ups", label: "UPS", urlTemplate: "https://www.ups.com/track?tracknum=" },
+  { value: "fedex", label: "FedEx", urlTemplate: "https://www.fedex.com/fedextrack/?trknbr=" },
+  { value: "dhl", label: "DHL", urlTemplate: "https://www.dhl.com/us-en/home/tracking.html?tracking-id=" },
+  { value: "other", label: "Other", urlTemplate: "" },
+];
+
+function TrackingSection({ order }: { order: WholesaleOrder }) {
+  const { toast } = useToast();
+  const [trackingNumber, setTrackingNumber] = useState(order.trackingNumber || "");
+  const [carrier, setCarrier] = useState(order.trackingCarrier || "usps");
+  const [isEditing, setIsEditing] = useState(!order.trackingNumber);
+
+  const updateTracking = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("PATCH", `/api/admin/orders/${order.id}`, {
+        trackingNumber: trackingNumber.trim() || null,
+        trackingCarrier: trackingNumber.trim() ? carrier : null,
+      });
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      toast({ title: "Tracking Updated", description: "Tracking information saved successfully" });
+      setIsEditing(false);
+      if (data?.order) {
+        setTrackingNumber(data.order.trackingNumber || "");
+        setCarrier(data.order.trackingCarrier || "usps");
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save tracking information", variant: "destructive" });
+    },
+  });
+
+  const carrierInfo = CARRIERS.find(c => c.value === carrier);
+  const savedTrackingNumber = trackingNumber.trim();
+  const trackingUrl = carrierInfo?.urlTemplate && savedTrackingNumber
+    ? `${carrierInfo.urlTemplate}${savedTrackingNumber}`
+    : null;
+
+  return (
+    <div className="space-y-3">
+      <h4 className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
+        <Truck className="h-4 w-4" />
+        Shipping & Tracking
+      </h4>
+
+      {!isEditing && savedTrackingNumber ? (
+        <div className="flex items-center gap-3 p-3 rounded-md border bg-muted/30">
+          <Package className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge variant="outline">{carrierInfo?.label || carrier}</Badge>
+              <span className="text-sm font-mono" data-testid="text-tracking-number">{savedTrackingNumber}</span>
+            </div>
+            {trackingUrl && (
+              <a
+                href={trackingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-primary hover:underline mt-1 inline-flex items-center gap-1"
+                data-testid="link-track-package"
+              >
+                Track Package <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => setIsEditing(true)}
+            data-testid="button-edit-tracking"
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-3 p-3 rounded-md border bg-muted/30">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="w-full sm:w-32">
+              <Label className="text-xs mb-1 block">Carrier</Label>
+              <Select value={carrier} onValueChange={setCarrier}>
+                <SelectTrigger data-testid="select-carrier">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CARRIERS.map(c => (
+                    <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex-1">
+              <Label className="text-xs mb-1 block">Tracking Number</Label>
+              <Input
+                placeholder="Enter tracking number"
+                value={trackingNumber}
+                onChange={(e) => setTrackingNumber(e.target.value)}
+                data-testid="input-tracking-number"
+              />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              onClick={() => updateTracking.mutate()}
+              disabled={updateTracking.isPending}
+              data-testid="button-save-tracking"
+            >
+              {updateTracking.isPending ? "Saving..." : "Save Tracking"}
+            </Button>
+            {order.trackingNumber && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setTrackingNumber(order.trackingNumber || "");
+                  setCarrier(order.trackingCarrier || "usps");
+                  setIsEditing(false);
+                }}
+                data-testid="button-cancel-tracking"
+              >
+                Cancel
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OrderDetails({ order }: { order: WholesaleOrder }) {
   const printLocations = order.printLocations as Array<{ location: string; colors: number }> | null;
   const { toast } = useToast();
@@ -873,6 +1007,10 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
       <Separator />
 
       <ProofManagementSection order={order} />
+
+      <Separator />
+
+      <TrackingSection order={order} />
 
       <Separator />
 
