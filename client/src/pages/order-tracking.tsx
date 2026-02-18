@@ -643,75 +643,83 @@ export default function OrderTracking() {
               </Card>
             )}
 
-            {(order.status === "quote" || order.status === "deposit_paid") && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Payment</CardTitle>
-                  <CardDescription>
-                    {order.status === "quote" 
-                      ? "Pay a 50% deposit to start production, or pay in full."
-                      : "Complete your remaining balance."
-                    }
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-col sm:flex-row gap-4">
-                    {order.status === "quote" && (
-                      <>
+            {(order.status === "quote" || order.status === "pending_payment" || order.status === "deposit_paid") && (() => {
+              const totalPrice = parseFloat(order.totalPrice);
+              const paidAmount = parseFloat(order.paidAmount || "0");
+              const remainingBalance = totalPrice - paidAmount;
+              const showDepositOptions = (order.status === "quote" || order.status === "pending_payment") && paidAmount === 0;
+              const showRemainingOnly = order.status === "deposit_paid" || ((order.status === "pending_payment") && paidAmount > 0);
+
+              return (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Payment</CardTitle>
+                    <CardDescription>
+                      {showDepositOptions
+                        ? "Pay a 50% deposit to start production, or pay in full."
+                        : `Complete your remaining balance of $${remainingBalance.toFixed(2)}.`
+                      }
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex flex-col sm:flex-row gap-4">
+                      {showDepositOptions && (
+                        <>
+                          <Button 
+                            className="flex-1"
+                            data-testid="button-pay-deposit"
+                            onClick={async () => {
+                              const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ depositType: "deposit" }),
+                              });
+                              const data = await res.json();
+                              if (data.url) window.location.href = data.url;
+                            }}
+                          >
+                            Pay 50% Deposit (${(totalPrice * 0.5).toFixed(2)})
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            className="flex-1"
+                            data-testid="button-pay-full"
+                            onClick={async () => {
+                              const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ depositType: "full" }),
+                              });
+                              const data = await res.json();
+                              if (data.url) window.location.href = data.url;
+                            }}
+                          >
+                            Pay Full Amount (${totalPrice.toFixed(2)})
+                          </Button>
+                        </>
+                      )}
+                      {showRemainingOnly && (
                         <Button 
                           className="flex-1"
-                          data-testid="button-pay-deposit"
+                          data-testid="button-pay-remaining"
                           onClick={async () => {
                             const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
                               method: "POST",
                               headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ depositType: "deposit" }),
+                              body: JSON.stringify({ depositType: "remaining" }),
                             });
                             const data = await res.json();
                             if (data.url) window.location.href = data.url;
                           }}
                         >
-                          Pay 50% Deposit (${(parseFloat(order.totalPrice) * 0.5).toFixed(2)})
+                          Pay Remaining Balance (${remainingBalance.toFixed(2)})
                         </Button>
-                        <Button 
-                          variant="outline" 
-                          className="flex-1"
-                          data-testid="button-pay-full"
-                          onClick={async () => {
-                            const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ depositType: "full" }),
-                            });
-                            const data = await res.json();
-                            if (data.url) window.location.href = data.url;
-                          }}
-                        >
-                          Pay Full Amount (${parseFloat(order.totalPrice).toFixed(2)})
-                        </Button>
-                      </>
-                    )}
-                    {order.status === "deposit_paid" && (
-                      <Button 
-                        className="flex-1"
-                        data-testid="button-pay-remaining"
-                        onClick={async () => {
-                          const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ depositType: "remaining" }),
-                          });
-                          const data = await res.json();
-                          if (data.url) window.location.href = data.url;
-                        }}
-                      >
-                        Pay Remaining Balance (${(parseFloat(order.totalPrice) * 0.5).toFixed(2)})
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })()}
           </div>
         )}
       </div>

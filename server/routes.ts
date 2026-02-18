@@ -1033,6 +1033,7 @@ export async function registerRoutes(
 
       const { depositType } = req.body;
       const totalPrice = parseFloat(order.totalPrice);
+      const paidAmount = parseFloat(order.paidAmount || "0");
       
       let amount: number;
       let description: string;
@@ -1040,6 +1041,10 @@ export async function registerRoutes(
       if (depositType === "full") {
         amount = Math.round(totalPrice * 100);
         description = `Full payment for Order ${order.orderNumber}`;
+      } else if (depositType === "remaining") {
+        const remaining = totalPrice - paidAmount;
+        amount = Math.round(remaining * 100);
+        description = `Remaining balance for Order ${order.orderNumber}`;
       } else {
         amount = Math.round(totalPrice * 0.5 * 100);
         description = `50% deposit for Order ${order.orderNumber}`;
