@@ -643,12 +643,16 @@ export default function OrderTracking() {
               </Card>
             )}
 
-            {(order.status === "quote" || order.status === "pending_payment" || order.status === "deposit_paid") && (() => {
+            {order.status !== "cancelled" && (() => {
               const totalPrice = parseFloat(order.totalPrice);
               const paidAmount = parseFloat(order.paidAmount || "0");
               const remainingBalance = totalPrice - paidAmount;
-              const showDepositOptions = (order.status === "quote" || order.status === "pending_payment") && paidAmount === 0;
-              const showRemainingOnly = order.status === "deposit_paid" || ((order.status === "pending_payment") && paidAmount > 0);
+              const isFullyPaid = remainingBalance <= 0;
+
+              if (isFullyPaid) return null;
+
+              const isEarlyStage = order.status === "quote" || order.status === "pending_payment";
+              const showDepositOptions = isEarlyStage && paidAmount === 0;
 
               return (
                 <Card>
@@ -657,13 +661,13 @@ export default function OrderTracking() {
                     <CardDescription>
                       {showDepositOptions
                         ? "Pay a 50% deposit to start production, or pay in full."
-                        : `Complete your remaining balance of $${remainingBalance.toFixed(2)}.`
+                        : `You have an outstanding balance of $${remainingBalance.toFixed(2)}.`
                       }
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="flex flex-col sm:flex-row gap-4">
-                      {showDepositOptions && (
+                      {showDepositOptions ? (
                         <>
                           <Button 
                             className="flex-1"
@@ -697,8 +701,7 @@ export default function OrderTracking() {
                             Pay Full Amount (${totalPrice.toFixed(2)})
                           </Button>
                         </>
-                      )}
-                      {showRemainingOnly && (
+                      ) : (
                         <Button 
                           className="flex-1"
                           data-testid="button-pay-remaining"
@@ -712,7 +715,7 @@ export default function OrderTracking() {
                             if (data.url) window.location.href = data.url;
                           }}
                         >
-                          Pay Remaining Balance (${remainingBalance.toFixed(2)})
+                          Pay Outstanding Balance (${remainingBalance.toFixed(2)})
                         </Button>
                       )}
                     </div>
