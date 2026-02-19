@@ -140,6 +140,7 @@ export default function OrderTracking() {
   
   const [searchNumber, setSearchNumber] = useState(initialOrderNumber || "");
   const [orderNumber, setOrderNumber] = useState<string | null>(initialOrderNumber);
+  const [showFullHistory, setShowFullHistory] = useState(false);
 
   const { data: orderData, isLoading, error } = useQuery<{ success: boolean; order: WholesaleOrder }>({
     queryKey: ["/api/wholesale/orders/lookup", orderNumber],
@@ -610,38 +611,55 @@ export default function OrderTracking() {
               );
             })()}
 
-            {history.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Order History</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {history.map((entry) => {
-                      const entryStatusKey = entry.status as OrderStatus;
-                      const entryStatusInfo = ORDER_STATUS_CONFIG[entryStatusKey] || ORDER_STATUS_CONFIG.quote;
-                      const EntryIcon = statusIcons[entryStatusKey] || FileText;
-                      return (
-                        <div key={entry.id} className="flex gap-4 items-start">
-                          <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                            <EntryIcon className="w-4 h-4" />
+            {history.length > 0 && (() => {
+              const MAX_VISIBLE = 3;
+              const visibleHistory = showFullHistory ? history : history.slice(0, MAX_VISIBLE);
+              const hasMore = history.length > MAX_VISIBLE;
+
+              return (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Order History</CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="space-y-1.5">
+                      {visibleHistory.map((entry) => {
+                        const entryStatusKey = entry.status as OrderStatus;
+                        const entryStatusInfo = ORDER_STATUS_CONFIG[entryStatusKey] || ORDER_STATUS_CONFIG.quote;
+                        const EntryIcon = statusIcons[entryStatusKey] || FileText;
+                        return (
+                          <div key={entry.id} className="flex gap-2.5 items-center py-1">
+                            <div className="w-5 h-5 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                              <EntryIcon className="w-3 h-3" />
+                            </div>
+                            <div className="flex-1 min-w-0 flex items-baseline gap-2 flex-wrap">
+                              <span className="text-sm font-medium">{entryStatusInfo.label}</span>
+                              {entry.note && (
+                                <span className="text-xs text-muted-foreground">{formatHistoryNote(entry.note)}</span>
+                              )}
+                            </div>
+                            <span className="text-xs text-muted-foreground whitespace-nowrap flex-shrink-0">
+                              {new Date(entry.createdAt).toLocaleDateString()}
+                            </span>
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium">{entryStatusInfo.label}</p>
-                            {entry.note && (
-                              <p className="text-sm text-muted-foreground">{formatHistoryNote(entry.note)}</p>
-                            )}
-                            <p className="text-xs text-muted-foreground">
-                              {new Date(entry.createdAt).toLocaleString()}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
+                        );
+                      })}
+                    </div>
+                    {hasMore && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full mt-2 text-xs"
+                        data-testid="button-toggle-history"
+                        onClick={() => setShowFullHistory(!showFullHistory)}
+                      >
+                        {showFullHistory ? "Show less" : `Show all ${history.length} entries`}
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })()}
 
             {order.status !== "cancelled" && (() => {
               const totalPrice = parseFloat(order.totalPrice);
