@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   format,
@@ -418,7 +418,6 @@ export default function AdminCalendar() {
   const handleDrop = (e: React.DragEvent, day: Date) => {
     e.preventDefault();
     e.stopPropagation();
-    justDroppedRef.current = true;
     if (draggedOrder) {
       updateScheduleMutation.mutate({
         orderId: draggedOrder.id,
@@ -439,23 +438,14 @@ export default function AdminCalendar() {
     setDraggedOrder(null);
   };
 
-  const justDroppedRef = useRef(false);
-
   const handleDragEnd = () => {
     setDraggedOrder(null);
   };
 
   const handleOrderClick = (e: React.MouseEvent, order: WholesaleOrder) => {
     e.stopPropagation();
+    e.preventDefault();
     setPreviewOrder(order);
-  };
-
-  const handleCellClick = (day: Date) => {
-    if (justDroppedRef.current) {
-      justDroppedRef.current = false;
-      return;
-    }
-    handleAddEvent(day);
   };
 
   const renderOrderChip = (order: WholesaleOrder, compact = false) => (
@@ -499,12 +489,11 @@ export default function AdminCalendar() {
         return (
           <div
             key={day.toISOString()}
-            className={`min-h-28 p-1 border rounded-md ${
+            className={`min-h-28 p-1 border rounded-md transition-colors ${
               isCurrentMonth ? "bg-background" : "bg-muted/30"
             } ${isToday ? "ring-2 ring-primary" : ""} ${
-              draggedOrder ? "hover:bg-primary/10" : "hover-elevate"
+              draggedOrder ? "hover:bg-primary/10 border-dashed" : ""
             }`}
-            onClick={() => handleCellClick(day)}
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, day)}
             data-testid={`cell-day-${format(day, "yyyy-MM-dd")}`}
@@ -541,10 +530,9 @@ export default function AdminCalendar() {
         return (
           <div
             key={day.toISOString()}
-            className={`min-h-[400px] p-2 border rounded-md bg-background ${
+            className={`min-h-[400px] p-2 border rounded-md bg-background transition-colors ${
               isToday ? "ring-2 ring-primary" : ""
-            } ${draggedOrder ? "hover:bg-primary/10" : "hover-elevate"}`}
-            onClick={() => handleCellClick(day)}
+            } ${draggedOrder ? "hover:bg-primary/10 border-dashed" : ""}`}
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, day)}
             data-testid={`cell-day-${format(day, "yyyy-MM-dd")}`}
