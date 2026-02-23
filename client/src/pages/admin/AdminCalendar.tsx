@@ -197,23 +197,23 @@ function OrderPreviewDialog({ order, open, onClose }: { order: WholesaleOrder | 
               <div className="font-medium text-sm mb-2">Mockups</div>
               <div className="grid grid-cols-2 gap-2">
                 {mockupImages.map((img, i) => (
-                  <div key={i} className="rounded-md border overflow-hidden">
+                  <div key={i} className="rounded-md border overflow-hidden bg-white">
                     <img
                       src={img.url}
                       alt={img.name}
-                      className="w-full h-32 object-contain bg-white"
+                      className="w-full h-40 object-contain p-1"
                     />
-                    <div className="text-xs text-center p-1 text-muted-foreground truncate">{img.name}</div>
+                    <div className="text-xs text-center p-1 bg-muted text-muted-foreground truncate">{img.name}</div>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {order.notes && (
+          {order.notes && !order.notes.startsWith('{') && !order.notes.startsWith('[') && (
             <div className="border-t pt-3">
               <div className="font-medium text-sm mb-1">Notes</div>
-              <p className="text-sm text-muted-foreground">{order.notes}</p>
+              <p className="text-sm text-muted-foreground whitespace-pre-wrap">{order.notes}</p>
             </div>
           )}
         </div>
