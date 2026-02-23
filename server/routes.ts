@@ -335,12 +335,14 @@ export async function registerRoutes(
         payment_method_types: ['card'],
         line_items: lineItems,
         mode: 'payment',
-        success_url: `${req.protocol}://${req.get('host')}/order-confirmation/${order.orderNumber}`,
+        success_url: `${req.protocol}://${req.get('host')}/order-confirmation/${order.orderNumber}?payment=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${req.protocol}://${req.get('host')}/wholesale`,
         customer_email: data.contactEmail,
         metadata: {
           orderNumber: order.orderNumber,
           orderId: order.id.toString(),
+          depositType: 'full',
+          amount: totalPrice.toFixed(2),
           taxAmount: taxAmount.toFixed(2),
           taxRate: (taxRate * 100).toFixed(2),
         },
@@ -1034,6 +1036,15 @@ export async function registerRoutes(
       const { depositType } = req.body;
       const totalPrice = parseFloat(order.totalPrice);
       const paidAmount = parseFloat(order.paidAmount || "0");
+      const remainingBalance = totalPrice - paidAmount;
+
+      if (remainingBalance <= 0.01) {
+        return res.status(400).json({ success: false, error: "This order is already fully paid." });
+      }
+
+      if (order.status === "cancelled") {
+        return res.status(400).json({ success: false, error: "Cannot pay for a cancelled order." });
+      }
       
       let amount: number;
       let description: string;
@@ -1042,8 +1053,7 @@ export async function registerRoutes(
         amount = Math.round(totalPrice * 100);
         description = `Full payment for Order ${order.orderNumber}`;
       } else if (depositType === "remaining") {
-        const remaining = totalPrice - paidAmount;
-        amount = Math.round(remaining * 100);
+        amount = Math.round(remainingBalance * 100);
         description = `Remaining balance for Order ${order.orderNumber}`;
       } else {
         amount = Math.round(totalPrice * 0.5 * 100);
@@ -1066,7 +1076,7 @@ export async function registerRoutes(
           quantity: 1,
         }],
         mode: 'payment',
-        success_url: `${req.protocol}://${req.get('host')}/order-confirmation/${order.orderNumber}?payment=pending`,
+        success_url: `${req.protocol}://${req.get('host')}/order-confirmation/${order.orderNumber}?payment=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${req.protocol}://${req.get('host')}/wholesale?payment=cancelled`,
         metadata: {
           orderId: order.id,
@@ -1097,6 +1107,76 @@ export async function registerRoutes(
     } catch (error) {
       console.error('Checkout error:', error);
       res.status(500).json({ success: false, error: "Failed to create checkout session" });
+    }
+  });
+
+  app.get("/api/wholesale/verify-payment", async (req, res) => {
+    try {
+      const sessionId = req.query.session_id as string;
+      if (!sessionId) {
+        return res.status(400).json({ success: false, error: "Missing session_id" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+
+      if (!session) {
+        return res.status(404).json({ success: false, error: "Session not found" });
+      }
+
+      const { orderId, orderNumber, depositType, amount } = session.metadata || {};
+
+      if (session.payment_status === 'paid') {
+        const existingPayment = await storage.getPaymentBySessionId(sessionId);
+        const alreadyProcessed = existingPayment?.status === 'completed';
+
+        if (!alreadyProcessed && orderId) {
+          const currentOrder = await storage.getWholesaleOrder(orderId);
+          const alreadyRecorded = currentOrder?.stripePaymentIntentId === session.payment_intent;
+          
+          if (!alreadyRecorded) {
+            await storage.updatePaymentStatus(
+              sessionId,
+              'completed',
+              session.payment_intent as string,
+              undefined
+            );
+
+            await storage.updateOrderPaymentConfirmed(
+              orderId,
+              session.payment_intent as string,
+              amount || '0',
+              depositType || 'deposit'
+            );
+
+            console.log(`[VerifyPayment] Order ${orderNumber} payment confirmed: $${amount} (${depositType})`);
+          }
+        }
+
+        const order = orderNumber ? await storage.getWholesaleOrderByNumber(orderNumber) : null;
+
+        return res.json({
+          success: true,
+          paymentStatus: 'paid',
+          amountPaid: amount || '0',
+          depositType: depositType || 'full',
+          orderNumber: orderNumber || '',
+          order: order ? {
+            totalPrice: order.totalPrice,
+            paidAmount: order.paidAmount,
+            status: order.status,
+          } : null,
+        });
+      }
+
+      return res.json({
+        success: true,
+        paymentStatus: session.payment_status || 'unpaid',
+        orderNumber: orderNumber || '',
+      });
+    } catch (error) {
+      console.error('Payment verification error:', error);
+      res.status(500).json({ success: false, error: "Failed to verify payment" });
     }
   });
 

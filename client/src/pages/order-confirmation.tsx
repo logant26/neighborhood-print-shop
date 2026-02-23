@@ -1,16 +1,75 @@
-import { useParams, useLocation } from "wouter";
+import { useState, useEffect } from "react";
+import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, Package, ArrowRight } from "lucide-react";
+import { CheckCircle, Package, ArrowRight, Loader2, AlertCircle, DollarSign, Clock } from "lucide-react";
 import { Link } from "wouter";
 import type { WholesaleOrder } from "@shared/schema";
 
+interface PaymentVerification {
+  success: boolean;
+  paymentStatus: string;
+  amountPaid?: string;
+  depositType?: string;
+  orderNumber?: string;
+  order?: {
+    totalPrice: string;
+    paidAmount: string;
+    status: string;
+  } | null;
+}
+
 export default function OrderConfirmation() {
   const { orderNumber } = useParams<{ orderNumber: string }>();
-  const [location] = useLocation();
-  const isPaymentSuccess = location.includes("payment=success");
+  const urlParams = new URLSearchParams(window.location.search);
+  const sessionId = urlParams.get('session_id');
+  const isPaymentFlow = urlParams.get('payment') === 'success';
+  const [paymentVerified, setPaymentVerified] = useState<PaymentVerification | null>(null);
+  const [verifying, setVerifying] = useState(!!sessionId);
+
+  useEffect(() => {
+    if (!sessionId) return;
+
+    let attempts = 0;
+    const maxAttempts = 5;
+    let cancelled = false;
+
+    const verify = async () => {
+      setVerifying(true);
+      while (attempts < maxAttempts && !cancelled) {
+        try {
+          const res = await fetch(`/api/wholesale/verify-payment?session_id=${encodeURIComponent(sessionId)}`);
+          const data: PaymentVerification = await res.json();
+          if (cancelled) return;
+
+          if (data.paymentStatus === 'paid') {
+            setPaymentVerified(data);
+            setVerifying(false);
+            return;
+          }
+
+          attempts++;
+          if (attempts < maxAttempts) {
+            await new Promise(r => setTimeout(r, 2000));
+          }
+        } catch {
+          attempts++;
+          if (attempts < maxAttempts) {
+            await new Promise(r => setTimeout(r, 2000));
+          }
+        }
+      }
+      if (!cancelled) {
+        setPaymentVerified({ success: true, paymentStatus: 'processing' });
+        setVerifying(false);
+      }
+    };
+
+    verify();
+    return () => { cancelled = true; };
+  }, [sessionId]);
 
   const { data, isLoading } = useQuery<{ success: boolean; order: WholesaleOrder } | null>({
     queryKey: ["/api/wholesale/orders/lookup", orderNumber],
@@ -18,23 +77,24 @@ export default function OrderConfirmation() {
       if (!orderNumber) return null;
       const res = await fetch(`/api/wholesale/orders/lookup?orderNumber=${encodeURIComponent(orderNumber)}`);
       const result = await res.json();
-      if (!res.ok || !result.success) {
-        return null;
-      }
+      if (!res.ok || !result.success) return null;
       return result;
     },
-    enabled: !!orderNumber,
+    enabled: !!orderNumber && !verifying,
     retry: false,
   });
 
   const order = data?.order;
+  const isPaid = paymentVerified?.paymentStatus === 'paid';
 
-  if (isLoading) {
+  if (isLoading || verifying) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-pulse text-center">
-          <Package className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-          <p className="text-muted-foreground">Loading order details...</p>
+        <div className="text-center">
+          <Loader2 className="w-12 h-12 mx-auto mb-4 text-primary animate-spin" />
+          <p className="text-muted-foreground">
+            {verifying ? "Confirming your payment..." : "Loading order details..."}
+          </p>
         </div>
       </div>
     );
@@ -58,18 +118,35 @@ export default function OrderConfirmation() {
     );
   }
 
+  const totalPrice = parseFloat(order.totalPrice);
+  const paidAmount = isPaid && paymentVerified?.order
+    ? parseFloat(paymentVerified.order.paidAmount || '0')
+    : parseFloat(order.paidAmount || '0');
+  const remainingBalance = totalPrice - paidAmount;
+
   return (
     <div className="min-h-screen bg-background">
       <div className="container max-w-2xl mx-auto py-12 px-4">
         <div className="text-center mb-8">
-          {isPaymentSuccess ? (
+          {isPaid ? (
             <>
-              <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 mx-auto mb-4 flex items-center justify-center">
-                <CheckCircle className="w-8 h-8 text-green-600 dark:text-green-400" />
+              <div className="w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 mx-auto mb-4 flex items-center justify-center">
+                <CheckCircle className="w-10 h-10 text-green-600 dark:text-green-400" />
               </div>
-              <h1 className="text-3xl font-bold mb-2">Payment Successful</h1>
-              <p className="text-muted-foreground">
-                Thank you for your payment. Your order is being processed.
+              <h1 className="text-3xl font-bold mb-2" data-testid="text-payment-confirmed">Payment Confirmed!</h1>
+              <p className="text-lg text-muted-foreground">
+                We received your payment of <strong className="text-foreground">${parseFloat(paymentVerified?.amountPaid || '0').toFixed(2)}</strong>
+              </p>
+            </>
+          ) : isPaymentFlow ? (
+            <>
+              <div className="w-20 h-20 rounded-full bg-yellow-100 dark:bg-yellow-900/30 mx-auto mb-4 flex items-center justify-center">
+                <Clock className="w-10 h-10 text-yellow-600 dark:text-yellow-400" />
+              </div>
+              <h1 className="text-3xl font-bold mb-2">Payment Processing</h1>
+              <p className="text-lg text-muted-foreground">
+                Your payment is being processed. This usually takes just a moment.
+                Please do not pay again — check your order tracking page for the latest status.
               </p>
             </>
           ) : (
@@ -85,6 +162,34 @@ export default function OrderConfirmation() {
           )}
         </div>
 
+        {isPaid && (
+          <Card className="mb-6 border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-950/20">
+            <CardContent className="py-4">
+              <div className="flex items-center gap-3 justify-center">
+                <DollarSign className="w-5 h-5 text-green-600 dark:text-green-400" />
+                <div className="text-center">
+                  <p className="text-sm text-muted-foreground">
+                    {paymentVerified?.depositType === 'deposit' ? '50% Deposit Paid' :
+                     paymentVerified?.depositType === 'remaining' ? 'Remaining Balance Paid' : 'Payment Received'}
+                  </p>
+                  <div className="flex items-center gap-4 mt-1">
+                    <span className="text-sm">Total: <strong>${totalPrice.toFixed(2)}</strong></span>
+                    <span className="text-sm text-green-600 dark:text-green-400">Paid: <strong>${paidAmount.toFixed(2)}</strong></span>
+                    {remainingBalance > 0.01 && (
+                      <span className="text-sm text-orange-600 dark:text-orange-400">Remaining: <strong>${remainingBalance.toFixed(2)}</strong></span>
+                    )}
+                    {remainingBalance <= 0.01 && (
+                      <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                        Paid in Full
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card className="mb-6">
           <CardHeader>
             <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -95,7 +200,10 @@ export default function OrderConfirmation() {
                 </CardDescription>
               </div>
               <Badge variant="secondary" data-testid="badge-status">
-                {order.status.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
+                {(isPaid && paymentVerified?.order?.status
+                  ? paymentVerified.order.status
+                  : order.status
+                ).replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
               </Badge>
             </div>
           </CardHeader>
@@ -115,7 +223,7 @@ export default function OrderConfirmation() {
               </div>
               <div>
                 <p className="text-muted-foreground">Total</p>
-                <p className="font-medium" data-testid="text-total">${parseFloat(order.totalPrice).toFixed(2)}</p>
+                <p className="font-medium" data-testid="text-total">${totalPrice.toFixed(2)}</p>
               </div>
             </div>
           </CardContent>

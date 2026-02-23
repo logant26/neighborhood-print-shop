@@ -9,7 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { 
   Search, Package, Clock, CheckCircle, AlertCircle, Truck, FileText, 
   CreditCard, Send, Eye, ClipboardCheck, CircleDollarSign, XCircle,
-  CheckCircle2, ExternalLink
+  CheckCircle2, ExternalLink, Loader2
 } from "lucide-react";
 import type { WholesaleOrder } from "@shared/schema";
 import { ORDER_STATUS_CONFIG, orderStatusEnum, type OrderStatus } from "@shared/schema";
@@ -141,6 +141,7 @@ export default function OrderTracking() {
   const [searchNumber, setSearchNumber] = useState(initialOrderNumber || "");
   const [orderNumber, setOrderNumber] = useState<string | null>(initialOrderNumber);
   const [showFullHistory, setShowFullHistory] = useState(false);
+  const [paymentLoading, setPaymentLoading] = useState(false);
 
   const { data: orderData, isLoading, error } = useQuery<{ success: boolean; order: WholesaleOrder }>({
     queryKey: ["/api/wholesale/orders/lookup", orderNumber],
@@ -689,51 +690,66 @@ export default function OrderTracking() {
                         <>
                           <Button 
                             className="flex-1"
+                            disabled={paymentLoading}
                             data-testid="button-pay-deposit"
                             onClick={async () => {
-                              const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ depositType: "deposit" }),
-                              });
-                              const data = await res.json();
-                              if (data.url) window.location.href = data.url;
+                              setPaymentLoading(true);
+                              try {
+                                const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ depositType: "deposit" }),
+                                });
+                                const data = await res.json();
+                                if (data.url) window.location.href = data.url;
+                                else setPaymentLoading(false);
+                              } catch { setPaymentLoading(false); }
                             }}
                           >
-                            Pay 50% Deposit (${(totalPrice * 0.5).toFixed(2)})
+                            {paymentLoading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing...</> : `Pay 50% Deposit ($${(totalPrice * 0.5).toFixed(2)})`}
                           </Button>
                           <Button 
                             variant="outline" 
                             className="flex-1"
+                            disabled={paymentLoading}
                             data-testid="button-pay-full"
                             onClick={async () => {
-                              const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ depositType: "full" }),
-                              });
-                              const data = await res.json();
-                              if (data.url) window.location.href = data.url;
+                              setPaymentLoading(true);
+                              try {
+                                const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ depositType: "full" }),
+                                });
+                                const data = await res.json();
+                                if (data.url) window.location.href = data.url;
+                                else setPaymentLoading(false);
+                              } catch { setPaymentLoading(false); }
                             }}
                           >
-                            Pay Full Amount (${totalPrice.toFixed(2)})
+                            {paymentLoading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing...</> : `Pay Full Amount ($${totalPrice.toFixed(2)})`}
                           </Button>
                         </>
                       ) : (
                         <Button 
                           className="flex-1"
+                          disabled={paymentLoading}
                           data-testid="button-pay-remaining"
                           onClick={async () => {
-                            const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ depositType: "remaining" }),
-                            });
-                            const data = await res.json();
-                            if (data.url) window.location.href = data.url;
+                            setPaymentLoading(true);
+                            try {
+                              const res = await fetch(`/api/wholesale/orders/${order.id}/checkout`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ depositType: "remaining" }),
+                              });
+                              const data = await res.json();
+                              if (data.url) window.location.href = data.url;
+                              else setPaymentLoading(false);
+                            } catch { setPaymentLoading(false); }
                           }}
                         >
-                          Pay Outstanding Balance (${remainingBalance.toFixed(2)})
+                          {paymentLoading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing...</> : `Pay Outstanding Balance ($${remainingBalance.toFixed(2)})`}
                         </Button>
                       )}
                     </div>
