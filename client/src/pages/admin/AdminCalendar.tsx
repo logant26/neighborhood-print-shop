@@ -13,11 +13,10 @@ import {
   endOfWeek,
   parseISO,
 } from "date-fns";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Trash2, Package, GripVertical, Loader2 } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Trash2, Package, GripVertical, Loader2, X, User, Shirt, Hash } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -37,7 +36,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { CalendarEvent, WholesaleOrder } from "@shared/schema";
+import type { CalendarEvent, WholesaleOrder, Proof, ProofItem } from "@shared/schema";
 
 interface EventsResponse {
   success: boolean;
@@ -47,6 +46,11 @@ interface EventsResponse {
 interface OrdersResponse {
   success: boolean;
   orders: WholesaleOrder[];
+}
+
+interface ProofsResponse {
+  success: boolean;
+  proofs: (Proof & { items?: ProofItem[] })[];
 }
 
 const eventTypeColors: Record<string, string> = {
@@ -87,6 +91,137 @@ function EventBadge({ event, onClick }: { event: CalendarEvent; onClick: () => v
   );
 }
 
+function OrderPreviewDialog({ order, open, onClose }: { order: WholesaleOrder | null; open: boolean; onClose: () => void }) {
+  const { data: proofsData, isLoading: proofsLoading } = useQuery<ProofsResponse>({
+    queryKey: [`/api/proofs/order/${order?.id}`],
+    enabled: !!order?.id && open,
+  });
+
+  if (!order) return null;
+
+  const sizeBreakdown = order.sizeBreakdown as Record<string, number> | null;
+  const proofs = proofsData?.proofs || [];
+  const mockupImages: { name: string; url: string }[] = [];
+  proofs.forEach(proof => {
+    if (proof.items) {
+      proof.items.forEach(item => {
+        mockupImages.push({ name: item.name, url: item.imageUrl });
+      });
+    }
+  });
+
+  const displayColor = (() => {
+    if (!order.garmentColor || order.garmentColor === 'To be discussed' || order.garmentColor === '') {
+      const colorMatch = order.garmentStyle?.match(/\s-\s+(.+?)$/i);
+      if (colorMatch) return colorMatch[1].trim();
+    }
+    return order.garmentColor;
+  })();
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {order.nickname || order.orderNumber}
+            {order.nickname && (
+              <span className="text-sm font-normal text-muted-foreground">({order.orderNumber})</span>
+            )}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Badge className={orderStatusColors[order.status] || "bg-gray-100"}>
+              {order.status.replace(/_/g, " ")}
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="flex items-center gap-2">
+              <User className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <div className="text-muted-foreground text-xs">Customer</div>
+                <div className="font-medium">{order.contactName}</div>
+                {order.organizationName && (
+                  <div className="text-xs text-muted-foreground">{order.organizationName}</div>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Hash className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <div className="text-muted-foreground text-xs">Quantity</div>
+                <div className="font-medium">{order.quantity} pcs</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t pt-3">
+            <div className="flex items-center gap-2 mb-2">
+              <Shirt className="h-4 w-4 text-muted-foreground" />
+              <span className="font-medium text-sm">Garment</span>
+            </div>
+            <div className="text-sm bg-muted/50 rounded-md p-2">
+              <div>{order.garmentStyle}</div>
+              <div className="text-muted-foreground">Color: {displayColor}</div>
+            </div>
+          </div>
+
+          {sizeBreakdown && Object.keys(sizeBreakdown).length > 0 && (
+            <div className="border-t pt-3">
+              <div className="font-medium text-sm mb-2">Sizes & Quantities</div>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(sizeBreakdown)
+                  .filter(([, qty]) => qty > 0)
+                  .map(([size, qty]) => (
+                    <div key={size} className="bg-muted/50 rounded-md px-3 py-1 text-sm">
+                      <span className="font-medium">{size}</span>
+                      <span className="text-muted-foreground ml-1">x{qty}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {proofsLoading && (
+            <div className="border-t pt-3">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading mockups...
+              </div>
+            </div>
+          )}
+
+          {!proofsLoading && mockupImages.length > 0 && (
+            <div className="border-t pt-3">
+              <div className="font-medium text-sm mb-2">Mockups</div>
+              <div className="grid grid-cols-2 gap-2">
+                {mockupImages.map((img, i) => (
+                  <div key={i} className="rounded-md border overflow-hidden">
+                    <img
+                      src={img.url}
+                      alt={img.name}
+                      className="w-full h-32 object-contain bg-white"
+                    />
+                    <div className="text-xs text-center p-1 text-muted-foreground truncate">{img.name}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {order.notes && (
+            <div className="border-t pt-3">
+              <div className="font-medium text-sm mb-1">Notes</div>
+              <p className="text-sm text-muted-foreground">{order.notes}</p>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function AdminCalendar() {
   const { toast } = useToast();
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -94,6 +229,7 @@ export default function AdminCalendar() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [previewOrder, setPreviewOrder] = useState<WholesaleOrder | null>(null);
   const [draggedOrder, setDraggedOrder] = useState<WholesaleOrder | null>(null);
   const [formData, setFormData] = useState({
     title: "",
@@ -235,9 +371,14 @@ export default function AdminCalendar() {
     });
   };
 
+  const getOrderDisplayName = (order: WholesaleOrder) => {
+    return order.nickname || order.orderNumber;
+  };
+
   const handleDragStart = (e: React.DragEvent, order: WholesaleOrder) => {
     setDraggedOrder(order);
     e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", order.id);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -270,6 +411,11 @@ export default function AdminCalendar() {
 
   const handleDragEnd = () => {
     setDraggedOrder(null);
+  };
+
+  const handleOrderClick = (e: React.MouseEvent, order: WholesaleOrder) => {
+    e.stopPropagation();
+    setPreviewOrder(order);
   };
 
   return (
@@ -353,7 +499,7 @@ export default function AdminCalendar() {
                             draggable
                             onDragStart={(e) => handleDragStart(e, order)}
                             onDragEnd={handleDragEnd}
-                            onClick={(e) => e.stopPropagation()}
+                            onClick={(e) => handleOrderClick(e, order)}
                             className={`text-xs p-1 rounded border cursor-grab active:cursor-grabbing ${
                               orderStatusColors[order.status] || "bg-gray-100 border-gray-300"
                             }`}
@@ -361,7 +507,7 @@ export default function AdminCalendar() {
                           >
                             <div className="flex items-center gap-1">
                               <GripVertical className="h-3 w-3 flex-shrink-0 opacity-50" />
-                              <span className="truncate font-medium">{order.orderNumber}</span>
+                              <span className="truncate font-medium">{getOrderDisplayName(order)}</span>
                             </div>
                           </div>
                         ))}
@@ -411,6 +557,7 @@ export default function AdminCalendar() {
                       draggable
                       onDragStart={(e) => handleDragStart(e, order)}
                       onDragEnd={handleDragEnd}
+                      onClick={(e) => handleOrderClick(e, order)}
                       className={`p-2 rounded border cursor-grab active:cursor-grabbing ${
                         orderStatusColors[order.status] || "bg-gray-100 border-gray-300"
                       }`}
@@ -419,7 +566,7 @@ export default function AdminCalendar() {
                       <div className="flex items-center gap-2">
                         <GripVertical className="h-4 w-4 flex-shrink-0 opacity-50" />
                         <div className="flex-1 min-w-0">
-                          <div className="font-medium text-sm">{order.orderNumber}</div>
+                          <div className="font-medium text-sm">{getOrderDisplayName(order)}</div>
                           <div className="text-xs opacity-75 truncate">
                             {order.contactName} - {order.quantity} pcs
                           </div>
@@ -449,6 +596,12 @@ export default function AdminCalendar() {
           </Card>
         </div>
       </div>
+
+      <OrderPreviewDialog
+        order={previewOrder}
+        open={!!previewOrder}
+        onClose={() => setPreviewOrder(null)}
+      />
 
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent>

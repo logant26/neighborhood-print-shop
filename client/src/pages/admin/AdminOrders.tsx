@@ -752,6 +752,62 @@ function TrackingSection({ order }: { order: WholesaleOrder }) {
   );
 }
 
+function NicknameEditor({ order }: { order: WholesaleOrder }) {
+  const { toast } = useToast();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(order.nickname || "");
+
+  const updateNickname = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("PATCH", `/api/admin/orders/${order.id}`, {
+        nickname: value.trim() || null,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Nickname updated" });
+      setEditing(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to update nickname", variant: "destructive" });
+    },
+  });
+
+  if (!editing) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-sm text-muted-foreground">Nickname:</span>
+        <span className="text-sm font-medium">{order.nickname || "—"}</span>
+        <Button variant="ghost" size="sm" onClick={() => { setValue(order.nickname || ""); setEditing(true); }} data-testid={`button-edit-nickname-${order.id}`}>
+          <Pencil className="h-3 w-3" />
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-sm text-muted-foreground">Nickname:</span>
+      <Input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="e.g. Smith Family Reunion"
+        className="text-sm w-48"
+        autoFocus
+        onKeyDown={(e) => {
+          if (e.key === "Enter") updateNickname.mutate();
+          if (e.key === "Escape") setEditing(false);
+        }}
+        data-testid={`input-nickname-${order.id}`}
+      />
+      <Button variant="ghost" size="sm" onClick={() => updateNickname.mutate()} disabled={updateNickname.isPending} data-testid={`button-save-nickname-${order.id}`}>
+        <Check className="h-3 w-3" />
+      </Button>
+    </div>
+  );
+}
+
 function OrderDetails({ order }: { order: WholesaleOrder }) {
   const printLocations = order.printLocations as Array<{ location: string; colors: number }> | null;
   const { toast } = useToast();
@@ -830,7 +886,10 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
 
   return (
     <div className="p-4 space-y-6">
-      <StatusTimeline currentStatus={order.status} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <StatusTimeline currentStatus={order.status} />
+        <NicknameEditor order={order} />
+      </div>
       
       <Separator />
       
