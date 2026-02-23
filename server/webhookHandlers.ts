@@ -46,7 +46,7 @@ export class WebhookHandlers {
                 depositType || 'deposit'
               );
               
-              console.log(`Order ${orderNumber} payment confirmed and status updated to ${depositType === 'full' ? 'paid' : 'deposit_paid'}`);
+              console.log(`Order ${orderNumber} payment confirmed: $${amount} (${depositType})`);
             } catch (error) {
               console.error('Error updating order after payment:', error);
             }

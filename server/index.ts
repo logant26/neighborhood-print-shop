@@ -225,8 +225,113 @@ async function initializeApp() {
     })
     .catch(err => console.error('[Startup] Failed to seed:', err));
   
-  // Initialize Stripe asynchronously
-  initStripe().catch(err => {
-    console.error('Stripe initialization failed (non-blocking):', err);
-  });
+  // Initialize Stripe asynchronously, then reconcile pending payments
+  initStripe()
+    .then(() => reconcilePendingPayments())
+    .catch(err => {
+      console.error('Stripe initialization failed (non-blocking):', err);
+    });
+}
+
+async function reconcilePendingPayments() {
+  try {
+    const { getUncachableStripeClient } = await import('./stripeClient');
+    const { storage } = await import('./storage');
+    const stripe = await getUncachableStripeClient();
+    
+    const allPayments = await storage.getPayments({});
+    const pending = allPayments.filter(p => p.status === 'pending' && p.stripeSessionId);
+    
+    if (pending.length === 0) return;
+    console.log(`[PaymentReconcile] Checking ${pending.length} pending payment(s)...`);
+
+    const orderUpdates = new Map<string, boolean>();
+    let updated = 0;
+    
+    for (const payment of pending) {
+      try {
+        const session = await stripe.checkout.sessions.retrieve(payment.stripeSessionId!);
+        const { orderId, depositType, amount } = session.metadata || {};
+
+        if (session.payment_status === 'paid' && session.status === 'complete') {
+          let intentRefunded = false;
+          if (session.payment_intent) {
+            try {
+              const intent = await stripe.paymentIntents.retrieve(session.payment_intent as string);
+              if (intent.status === 'canceled' || (intent as any).charges?.data?.some((c: any) => c.refunded)) {
+                intentRefunded = true;
+              }
+            } catch {}
+          }
+
+          if (intentRefunded) {
+            await storage.updatePaymentStatus(payment.stripeSessionId!, 'refunded');
+            console.log(`[PaymentReconcile] Payment ${payment.id} marked as refunded`);
+          } else {
+            await storage.updatePaymentStatus(
+              payment.stripeSessionId!,
+              'completed',
+              session.payment_intent as string,
+              undefined
+            );
+            updated++;
+            if (orderId) orderUpdates.set(orderId, true);
+            console.log(`[PaymentReconcile] Payment ${payment.id} confirmed: $${amount || payment.amount}`);
+          }
+        } else if (session.status === 'expired' || session.payment_status === 'unpaid') {
+          await storage.updatePaymentStatus(payment.stripeSessionId!, 'failed');
+        }
+      } catch (err: any) {
+        console.error(`[PaymentReconcile] Error checking payment ${payment.id}:`, err.message);
+      }
+    }
+
+    const orderIds = Array.from(orderUpdates.keys());
+    for (const orderId of orderIds) {
+      try {
+        const orderPayments = await storage.getPayments({ orderId });
+        const completedTotal = orderPayments
+          .filter(p => p.status === 'completed')
+          .reduce((sum, p) => sum + parseFloat(p.amount), 0);
+        
+        const order = await storage.getWholesaleOrder(orderId);
+        if (order) {
+          const currentPaid = parseFloat(order.paidAmount || '0');
+          if (Math.abs(currentPaid - completedTotal) > 0.01) {
+            const totalPrice = parseFloat(order.totalPrice);
+            const isFullyPaid = completedTotal >= totalPrice - 0.01;
+            const newStatus = isFullyPaid ? 'paid' : 'pending_payment';
+            const completedPayments = orderPayments
+              .filter(p => p.status === 'completed' && p.completedAt)
+              .sort((a, b) => new Date(b.completedAt!).getTime() - new Date(a.completedAt!).getTime());
+            const lastCompletedPayment = completedPayments[0] || orderPayments.find(p => p.status === 'completed');
+            
+            await storage.updateWholesaleOrder(orderId, {
+              paidAmount: completedTotal.toFixed(2),
+              paymentStatus: isFullyPaid ? 'paid' : 'partial',
+              status: newStatus,
+              stripePaymentIntentId: lastCompletedPayment?.stripePaymentIntentId || order.stripePaymentIntentId,
+              lastPaymentDate: new Date(),
+              depositPaid: !isFullyPaid ? true : undefined,
+            });
+            
+            await storage.addOrderStatusHistoryEntry(orderId, newStatus,
+              `Payment reconciled: $${completedTotal.toFixed(2)} total paid`);
+            
+            console.log(`[PaymentReconcile] Order ${order.orderNumber} updated: $${completedTotal.toFixed(2)} paid`);
+          }
+        }
+      } catch (err: any) {
+        console.error(`[PaymentReconcile] Error updating order ${orderId}:`, err.message);
+      }
+    }
+    
+    if (updated > 0) {
+      console.log(`[PaymentReconcile] Reconciled ${updated} payment(s)`);
+    } else {
+      console.log(`[PaymentReconcile] No pending payments needed updating`);
+    }
+  } catch (err) {
+    console.error('[PaymentReconcile] Error:', err);
+  }
 }

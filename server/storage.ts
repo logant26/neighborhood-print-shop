@@ -993,27 +993,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateOrderPaymentConfirmed(orderId: string, paymentIntentId: string, amount: string, depositType: string): Promise<WholesaleOrder | undefined> {
-    const newStatus = depositType === 'full' ? 'paid' : 'deposit_paid';
     const currentOrder = await this.getWholesaleOrder(orderId);
     const currentPaid = parseFloat(currentOrder?.paidAmount || '0');
     const newPaidAmount = (currentPaid + parseFloat(amount)).toFixed(2);
+    const totalPrice = parseFloat(currentOrder?.totalPrice || '0');
+    const isFullyPaid = parseFloat(newPaidAmount) >= totalPrice - 0.01;
+    const newStatus = isFullyPaid ? 'paid' : 'pending_payment';
     
     const [updated] = await db.update(wholesaleOrders)
       .set({ 
         stripePaymentIntentId: paymentIntentId,
         paidAmount: newPaidAmount,
-        paymentStatus: depositType === 'full' ? 'paid' : 'deposit_paid',
-        depositPaid: depositType === 'deposit' ? true : undefined,
+        paymentStatus: isFullyPaid ? 'paid' : 'partial',
+        depositPaid: !isFullyPaid ? true : undefined,
         lastPaymentDate: new Date(),
         status: newStatus
       })
       .where(eq(wholesaleOrders.id, orderId))
       .returning();
     
-    // Add status history entry
     if (updated) {
+      const label = depositType === 'full' ? 'Full payment' : depositType === 'remaining' ? 'Remaining balance' : '50% deposit';
       await this.addOrderStatusHistoryEntry(orderId, newStatus, 
-        `Payment confirmed: $${amount} (${depositType === 'full' ? 'Full payment' : '50% deposit'})`);
+        `Payment confirmed: $${amount} (${label})`);
     }
     
     return updated;
