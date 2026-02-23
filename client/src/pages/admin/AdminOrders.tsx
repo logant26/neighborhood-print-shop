@@ -1529,9 +1529,10 @@ export default function AdminOrders() {
     o.status !== 'quote' && 
     o.status !== 'pending_payment' && 
     o.status !== 'delivered' && 
+    o.status !== 'shipped' &&
     o.status !== 'cancelled'
   );
-  const completedOrders = allOrders.filter(o => o.status === 'delivered');
+  const completedOrders = allOrders.filter(o => o.status === 'delivered' || o.status === 'shipped');
   const cancelledOrders = allOrders.filter(o => o.status === 'cancelled');
 
   const handleToggle = (orderId: string) => {
