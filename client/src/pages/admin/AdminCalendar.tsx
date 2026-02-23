@@ -9,6 +9,10 @@ import {
   isSameDay,
   addMonths,
   subMonths,
+  addWeeks,
+  subWeeks,
+  addDays,
+  subDays,
   startOfWeek,
   endOfWeek,
   parseISO,
@@ -222,9 +226,12 @@ function OrderPreviewDialog({ order, open, onClose }: { order: WholesaleOrder | 
   );
 }
 
+type ViewMode = "month" | "week" | "day";
+
 export default function AdminCalendar() {
   const { toast } = useToast();
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [viewMode, setViewMode] = useState<ViewMode>("month");
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -243,6 +250,28 @@ export default function AdminCalendar() {
   const calendarStart = startOfWeek(monthStart);
   const calendarEnd = endOfWeek(monthEnd);
   const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
+
+  const weekStart = startOfWeek(currentDate);
+  const weekEnd = endOfWeek(currentDate);
+  const weekDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
+
+  const navigateBack = () => {
+    if (viewMode === "month") setCurrentDate(subMonths(currentDate, 1));
+    else if (viewMode === "week") setCurrentDate(subWeeks(currentDate, 1));
+    else setCurrentDate(subDays(currentDate, 1));
+  };
+
+  const navigateForward = () => {
+    if (viewMode === "month") setCurrentDate(addMonths(currentDate, 1));
+    else if (viewMode === "week") setCurrentDate(addWeeks(currentDate, 1));
+    else setCurrentDate(addDays(currentDate, 1));
+  };
+
+  const getHeaderLabel = () => {
+    if (viewMode === "month") return format(currentDate, "MMMM yyyy");
+    if (viewMode === "week") return `${format(weekStart, "MMM d")} - ${format(weekEnd, "MMM d, yyyy")}`;
+    return format(currentDate, "EEEE, MMMM d, yyyy");
+  };
 
   const { data: eventsData, isLoading: loadingEvents } = useQuery<EventsResponse>({
     queryKey: ["/api/admin/calendar"],
@@ -429,6 +458,179 @@ export default function AdminCalendar() {
     handleAddEvent(day);
   };
 
+  const renderOrderChip = (order: WholesaleOrder, compact = false) => (
+    <div
+      key={order.id}
+      draggable
+      onDragStart={(e) => handleDragStart(e, order)}
+      onDragEnd={handleDragEnd}
+      onClick={(e) => handleOrderClick(e, order)}
+      className={`text-xs p-1 rounded border cursor-grab active:cursor-grabbing ${
+        orderStatusColors[order.status] || "bg-gray-100 border-gray-300"
+      }`}
+      data-testid={`calendar-order-${order.id}`}
+    >
+      <div className="flex items-center gap-1">
+        <GripVertical className="h-3 w-3 flex-shrink-0 opacity-50" />
+        <span className="truncate font-medium">{getOrderDisplayName(order)}</span>
+      </div>
+      {!compact && (
+        <div className="text-[10px] opacity-75 truncate ml-4">
+          {order.contactName} - {order.quantity} pcs
+        </div>
+      )}
+    </div>
+  );
+
+  const renderMonthView = () => (
+    <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
+      {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day, i) => (
+        <div key={day} className="text-center text-[10px] sm:text-sm font-medium text-muted-foreground py-1 sm:py-2">
+          <span className="sm:hidden">{day}</span>
+          <span className="hidden sm:inline">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][i]}</span>
+        </div>
+      ))}
+      {calendarDays.map((day) => {
+        const dayEvents = getEventsForDay(day);
+        const dayOrders = getOrdersForDay(day);
+        const isCurrentMonth = isSameMonth(day, currentDate);
+        const isToday = isSameDay(day, new Date());
+
+        return (
+          <div
+            key={day.toISOString()}
+            className={`min-h-28 p-1 border rounded-md ${
+              isCurrentMonth ? "bg-background" : "bg-muted/30"
+            } ${isToday ? "ring-2 ring-primary" : ""} ${
+              draggedOrder ? "hover:bg-primary/10" : "hover-elevate"
+            }`}
+            onClick={() => handleCellClick(day)}
+            onDragOver={handleDragOver}
+            onDrop={(e) => handleDrop(e, day)}
+            data-testid={`cell-day-${format(day, "yyyy-MM-dd")}`}
+          >
+            <div className={`text-sm font-medium mb-1 ${
+              isToday ? "h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center" : ""
+            } ${!isCurrentMonth ? "text-muted-foreground" : ""}`}>
+              {format(day, "d")}
+            </div>
+            <div className="space-y-1">
+              {dayOrders.slice(0, 2).map((order) => renderOrderChip(order, true))}
+              {dayEvents.slice(0, 2).map((event) => (
+                <EventBadge key={event.id} event={event} onClick={() => handleEditEvent(event)} />
+              ))}
+              {(dayOrders.length + dayEvents.length) > 4 && (
+                <span className="text-xs text-muted-foreground">
+                  +{dayOrders.length + dayEvents.length - 4} more
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const renderWeekView = () => (
+    <div className="grid grid-cols-7 gap-1">
+      {weekDays.map((day) => {
+        const dayEvents = getEventsForDay(day);
+        const dayOrders = getOrdersForDay(day);
+        const isToday = isSameDay(day, new Date());
+
+        return (
+          <div
+            key={day.toISOString()}
+            className={`min-h-[400px] p-2 border rounded-md bg-background ${
+              isToday ? "ring-2 ring-primary" : ""
+            } ${draggedOrder ? "hover:bg-primary/10" : "hover-elevate"}`}
+            onClick={() => handleCellClick(day)}
+            onDragOver={handleDragOver}
+            onDrop={(e) => handleDrop(e, day)}
+            data-testid={`cell-day-${format(day, "yyyy-MM-dd")}`}
+          >
+            <div className="text-center mb-2">
+              <div className="text-xs text-muted-foreground">{format(day, "EEE")}</div>
+              <div className={`text-lg font-semibold ${
+                isToday ? "h-8 w-8 mx-auto rounded-full bg-primary text-primary-foreground flex items-center justify-center" : ""
+              }`}>
+                {format(day, "d")}
+              </div>
+            </div>
+            <div className="space-y-1">
+              {dayOrders.map((order) => renderOrderChip(order))}
+              {dayEvents.map((event) => (
+                <EventBadge key={event.id} event={event} onClick={() => handleEditEvent(event)} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const renderDayView = () => {
+    const dayOrders = getOrdersForDay(currentDate);
+    const dayEvents = getEventsForDay(currentDate);
+    const hours = Array.from({ length: 12 }, (_, i) => i + 7);
+
+    return (
+      <div className="space-y-0">
+        <div
+          className={`p-4 border rounded-md mb-4 ${
+            draggedOrder ? "hover:bg-primary/10 ring-2 ring-dashed ring-primary/30" : ""
+          }`}
+          onDragOver={handleDragOver}
+          onDrop={(e) => handleDrop(e, currentDate)}
+          data-testid={`cell-day-${format(currentDate, "yyyy-MM-dd")}`}
+        >
+          <div className="font-medium text-sm mb-3">Scheduled Orders</div>
+          {dayOrders.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">
+              No orders scheduled for this day. Drag orders here to schedule them.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {dayOrders.map((order) => renderOrderChip(order))}
+            </div>
+          )}
+        </div>
+
+        {dayEvents.length > 0 && (
+          <div className="p-4 border rounded-md mb-4">
+            <div className="font-medium text-sm mb-3">Events</div>
+            <div className="space-y-2">
+              {dayEvents.map((event) => (
+                <div
+                  key={event.id}
+                  onClick={() => handleEditEvent(event)}
+                  className={`p-2 rounded border cursor-pointer ${eventTypeColors[event.eventType] || eventTypeColors.other}`}
+                >
+                  <div className="font-medium text-sm">{event.title}</div>
+                  {event.description && (
+                    <div className="text-xs mt-1 opacity-75">{event.description}</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="border rounded-md overflow-hidden">
+          <div className="font-medium text-sm p-3 border-b bg-muted/30">Timeline</div>
+          {hours.map((hour) => (
+            <div key={hour} className="flex border-b last:border-b-0">
+              <div className="w-16 sm:w-20 py-3 px-2 text-xs text-muted-foreground border-r text-right shrink-0">
+                {format(new Date(2000, 0, 1, hour), "h a")}
+              </div>
+              <div className="flex-1 py-3 px-2 min-h-[44px] hover:bg-muted/20" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
@@ -439,102 +641,69 @@ export default function AdminCalendar() {
             <p className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Drag orders to schedule production dates</p>
           </div>
         </div>
-        <Button onClick={() => handleAddEvent(new Date())} data-testid="button-add-event" className="w-full sm:w-auto">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Event
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex border rounded-md overflow-hidden" data-testid="view-mode-toggle">
+            {(["month", "week", "day"] as ViewMode[]).map((mode) => (
+              <Button
+                key={mode}
+                variant={viewMode === mode ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode(mode)}
+                className="rounded-none capitalize"
+                data-testid={`button-view-${mode}`}
+              >
+                {mode}
+              </Button>
+            ))}
+          </div>
+          <Button onClick={() => handleAddEvent(new Date())} data-testid="button-add-event" size="sm">
+            <Plus className="h-4 w-4 mr-2" />
+            Add Event
+          </Button>
+        </div>
       </div>
 
       <div className="grid lg:grid-cols-4 gap-4 sm:gap-6">
         <div className="lg:col-span-3">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
-              <CardTitle data-testid="text-current-month">
-                {format(currentDate, "MMMM yyyy")}
-              </CardTitle>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
+                <CardTitle data-testid="text-current-period" className="text-base sm:text-lg">
+                  {getHeaderLabel()}
+                </CardTitle>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentDate(new Date())}
+                  className="text-xs"
+                  data-testid="button-today"
+                >
+                  Today
+                </Button>
+              </div>
+              <div className="flex gap-1">
                 <Button
                   variant="outline"
                   size="icon"
-                  onClick={() => setCurrentDate(subMonths(currentDate, 1))}
-                  data-testid="button-prev-month"
+                  onClick={navigateBack}
+                  data-testid="button-prev"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
                 <Button
                   variant="outline"
                   size="icon"
-                  onClick={() => setCurrentDate(addMonths(currentDate, 1))}
-                  data-testid="button-next-month"
+                  onClick={navigateForward}
+                  data-testid="button-next"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
-                {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day, i) => (
-                  <div key={day} className="text-center text-[10px] sm:text-sm font-medium text-muted-foreground py-1 sm:py-2">
-                    <span className="sm:hidden">{day}</span>
-                    <span className="hidden sm:inline">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][i]}</span>
-                  </div>
-                ))}
-                {calendarDays.map((day) => {
-                  const dayEvents = getEventsForDay(day);
-                  const dayOrders = getOrdersForDay(day);
-                  const isCurrentMonth = isSameMonth(day, currentDate);
-                  const isToday = isSameDay(day, new Date());
-
-                  return (
-                    <div
-                      key={day.toISOString()}
-                      className={`min-h-28 p-1 border rounded-md ${
-                        isCurrentMonth ? "bg-background" : "bg-muted/30"
-                      } ${isToday ? "ring-2 ring-primary" : ""} ${
-                        draggedOrder ? "hover:bg-primary/10" : "hover-elevate"
-                      }`}
-                      onClick={() => handleCellClick(day)}
-                      onDragOver={handleDragOver}
-                      onDrop={(e) => handleDrop(e, day)}
-                      data-testid={`cell-day-${format(day, "yyyy-MM-dd")}`}
-                    >
-                      <div className={`text-sm font-medium mb-1 ${
-                        isToday ? "h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center" : ""
-                      } ${!isCurrentMonth ? "text-muted-foreground" : ""}`}>
-                        {format(day, "d")}
-                      </div>
-                      <div className="space-y-1">
-                        {dayOrders.slice(0, 2).map((order) => (
-                          <div
-                            key={order.id}
-                            draggable
-                            onDragStart={(e) => handleDragStart(e, order)}
-                            onDragEnd={handleDragEnd}
-                            onClick={(e) => handleOrderClick(e, order)}
-                            className={`text-xs p-1 rounded border cursor-grab active:cursor-grabbing ${
-                              orderStatusColors[order.status] || "bg-gray-100 border-gray-300"
-                            }`}
-                            data-testid={`calendar-order-${order.id}`}
-                          >
-                            <div className="flex items-center gap-1">
-                              <GripVertical className="h-3 w-3 flex-shrink-0 opacity-50" />
-                              <span className="truncate font-medium">{getOrderDisplayName(order)}</span>
-                            </div>
-                          </div>
-                        ))}
-                        {dayEvents.slice(0, 2).map((event) => (
-                          <EventBadge key={event.id} event={event} onClick={() => handleEditEvent(event)} />
-                        ))}
-                        {(dayOrders.length + dayEvents.length) > 4 && (
-                          <span className="text-xs text-muted-foreground">
-                            +{dayOrders.length + dayEvents.length - 4} more
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              {viewMode === "month" && renderMonthView()}
+              {viewMode === "week" && renderWeekView()}
+              {viewMode === "day" && renderDayView()}
             </CardContent>
           </Card>
         </div>
