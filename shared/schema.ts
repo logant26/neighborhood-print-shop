@@ -89,6 +89,7 @@ export const wholesaleOrders = pgTable("wholesale_orders", {
   lastPaymentDate: timestamp("last_payment_date"),
   proofUrl: text("proof_url"),
   proofApprovedAt: timestamp("proof_approved_at"),
+  nickname: text("nickname"),
   trackingNumber: text("tracking_number"),
   trackingCarrier: text("tracking_carrier"),
   estimatedDelivery: timestamp("estimated_delivery"),
