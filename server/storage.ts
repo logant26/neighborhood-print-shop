@@ -39,6 +39,8 @@ import {
   type InsertProof,
   type ProofItem,
   type InsertProofItem,
+  type OrderDesignFile,
+  type InsertOrderDesignFile,
   type CustomerPricing,
   type InsertCustomerPricing,
   retailProducts,
@@ -97,6 +99,7 @@ export interface IStorage {
     emailId?: string;
   }): Promise<OrderStatusHistory>;
   getOrderDesignFiles(orderId: string): Promise<any[]>;
+  createOrderDesignFile(file: InsertOrderDesignFile): Promise<OrderDesignFile>;
   
   getCustomStores(): Promise<CustomStore[]>;
   getCustomStore(id: string): Promise<CustomStore | undefined>;
@@ -395,6 +398,11 @@ export class DatabaseStorage implements IStorage {
 
   async getOrderDesignFiles(orderId: string): Promise<any[]> {
     return db.select().from(orderDesignFiles).where(eq(orderDesignFiles.orderId, orderId));
+  }
+
+  async createOrderDesignFile(file: InsertOrderDesignFile): Promise<OrderDesignFile> {
+    const [created] = await db.insert(orderDesignFiles).values(file).returning();
+    return created;
   }
 
   // Admin: User management

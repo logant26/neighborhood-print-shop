@@ -1954,6 +1954,21 @@ export async function registerRoutes(
       const url = `/objects/${uploadType}/${fileName}`;
       const objectPath = `/${bucketName}/${objectName}`;
 
+      // Save a record in order_design_files if orderId is provided
+      const orderId = req.body.orderId;
+      if (orderId) {
+        try {
+          await storage.createOrderDesignFile({
+            orderId,
+            fileName: req.file.originalname,
+            objectPath: url,
+            notes: req.body.notes || null,
+          });
+        } catch (err) {
+          console.error("Failed to save design file record:", err);
+        }
+      }
+
       res.json({ 
         success: true, 
         url,
