@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   format,
@@ -389,6 +389,7 @@ export default function AdminCalendar() {
   const handleDrop = (e: React.DragEvent, day: Date) => {
     e.preventDefault();
     e.stopPropagation();
+    justDroppedRef.current = true;
     if (draggedOrder) {
       updateScheduleMutation.mutate({
         orderId: draggedOrder.id,
@@ -409,6 +410,8 @@ export default function AdminCalendar() {
     setDraggedOrder(null);
   };
 
+  const justDroppedRef = useRef(false);
+
   const handleDragEnd = () => {
     setDraggedOrder(null);
   };
@@ -416,6 +419,14 @@ export default function AdminCalendar() {
   const handleOrderClick = (e: React.MouseEvent, order: WholesaleOrder) => {
     e.stopPropagation();
     setPreviewOrder(order);
+  };
+
+  const handleCellClick = (day: Date) => {
+    if (justDroppedRef.current) {
+      justDroppedRef.current = false;
+      return;
+    }
+    handleAddEvent(day);
   };
 
   return (
@@ -482,7 +493,7 @@ export default function AdminCalendar() {
                       } ${isToday ? "ring-2 ring-primary" : ""} ${
                         draggedOrder ? "hover:bg-primary/10" : "hover-elevate"
                       }`}
-                      onClick={() => handleAddEvent(day)}
+                      onClick={() => handleCellClick(day)}
                       onDragOver={handleDragOver}
                       onDrop={(e) => handleDrop(e, day)}
                       data-testid={`cell-day-${format(day, "yyyy-MM-dd")}`}
