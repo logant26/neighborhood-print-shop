@@ -12,6 +12,7 @@ import {
   DollarSign,
   Tag,
   UserCheck,
+  UserPlus,
   Users,
 } from "lucide-react";
 import {
@@ -45,6 +46,7 @@ import AdminPricing from "./AdminPricing";
 import AdminCoupons from "./AdminCoupons";
 import AdminCustomerPricing from "./AdminCustomerPricing";
 import AdminCustomers from "./AdminCustomers";
+import AdminLeads from "./AdminLeads";
 import CreateQuote from "./CreateQuote";
 import MockupEditor from "./MockupEditor";
 
@@ -71,6 +73,7 @@ const navItems = [
   { title: "Retail Shop", url: "/admin/retail", icon: Store },
   { title: "Pricing", url: "/admin/pricing", icon: DollarSign },
   { title: "Customers", url: "/admin/customers", icon: Users },
+  { title: "Leads", url: "/admin/leads", icon: UserPlus },
   { title: "Coupons", url: "/admin/coupons", icon: Tag },
   { title: "Artwork", url: "/admin/artwork", icon: Image },
   { title: "Calendar", url: "/admin/calendar", icon: Calendar },
@@ -246,6 +249,7 @@ export default function AdminLayout() {
               <Route path="/admin/retail" component={AdminRetailProducts} />
               <Route path="/admin/pricing" component={AdminPricing} />
               <Route path="/admin/customers" component={AdminCustomers} />
+              <Route path="/admin/leads" component={AdminLeads} />
               <Route path="/admin/customer-pricing" component={AdminCustomerPricing} />
               <Route path="/admin/coupons" component={AdminCoupons} />
               <Route path="/admin/artwork" component={AdminArtwork} />

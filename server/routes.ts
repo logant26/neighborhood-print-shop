@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema, insertCustomStoreProductSchema, insertCalendarEventSchema, insertBlogPostSchema } from "@shared/schema";
+import { quoteRequestSchema, insertRetailProductSchema, insertCustomStoreSchema, insertCustomStoreProductSchema, insertCalendarEventSchema, insertBlogPostSchema, insertLeadSchema } from "@shared/schema";
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
@@ -372,6 +372,39 @@ export async function registerRoutes(
   });
 
   // Abandoned Cart - save incomplete orders
+  // Leads capture
+  app.post("/api/leads", async (req, res) => {
+    try {
+      const parsed = insertLeadSchema.parse(req.body);
+      const lead = await storage.createLead(parsed);
+      res.json({ success: true, lead });
+    } catch (error: any) {
+      if (error.name === "ZodError") {
+        return res.status(400).json({ success: false, error: "Invalid lead data", details: error.errors });
+      }
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/admin/leads", requireAdmin, async (req, res) => {
+    try {
+      const leads = await storage.getLeads();
+      res.json(leads);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.delete("/api/admin/leads/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteLead(id);
+      res.json({ success: true, deleted });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   app.post("/api/abandoned-cart", async (req, res) => {
     try {
       const { customerName, customerEmail, cartData } = req.body;

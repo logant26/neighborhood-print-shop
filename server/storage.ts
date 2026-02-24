@@ -43,6 +43,8 @@ import {
   type InsertOrderDesignFile,
   type CustomerPricing,
   type InsertCustomerPricing,
+  type Lead,
+  type InsertLead,
   retailProducts,
   payments,
   proofs,
@@ -65,6 +67,7 @@ import {
   pricingConfig,
   coupons,
   abandonedCarts,
+  leads,
 } from "@shared/schema";
 import { users, type User } from "@shared/models/auth";
 import { db } from "./db";
@@ -228,6 +231,11 @@ export interface IStorage {
   createCustomerPricing(pricing: InsertCustomerPricing): Promise<CustomerPricing>;
   updateCustomerPricing(id: string, updates: Partial<InsertCustomerPricing>): Promise<CustomerPricing | undefined>;
   deleteCustomerPricing(id: string): Promise<boolean>;
+
+  // Leads
+  getLeads(): Promise<Lead[]>;
+  createLead(lead: InsertLead): Promise<Lead>;
+  deleteLead(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1156,6 +1164,25 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCustomerPricing(id: string): Promise<boolean> {
     const result = await db.delete(customerPricing).where(eq(customerPricing.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async getLeads(): Promise<Lead[]> {
+    return db.select().from(leads).orderBy(desc(leads.createdAt));
+  }
+
+  async createLead(lead: InsertLead): Promise<Lead> {
+    const [result] = await db.insert(leads).values(lead)
+      .onConflictDoUpdate({
+        target: leads.email,
+        set: { name: lead.name, phone: lead.phone, organization: lead.organization, createdAt: new Date() },
+      })
+      .returning();
+    return result;
+  }
+
+  async deleteLead(id: number): Promise<boolean> {
+    const result = await db.delete(leads).where(eq(leads.id, id));
     return result.rowCount !== null && result.rowCount > 0;
   }
 }

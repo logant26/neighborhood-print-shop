@@ -2228,7 +2228,12 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
           </Button>
           {step < 7 ? (
             <Button
-              onClick={() => setStep(s => s + 1)}
+              onClick={() => {
+                if (step === 1 && customerName && customerEmail && customerEmail.includes("@")) {
+                  apiRequest('POST', '/api/leads', { name: customerName, email: customerEmail }).catch(() => {});
+                }
+                setStep(s => s + 1);
+              }}
               disabled={!canProceed()}
               data-testid="button-next-step"
             >

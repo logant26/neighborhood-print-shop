@@ -601,6 +601,23 @@ export const coupons = pgTable("coupons", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const leads = pgTable("leads", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone"),
+  organization: text("organization"),
+  source: text("source").default("order_builder"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertLeadSchema = createInsertSchema(leads).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertLead = z.infer<typeof insertLeadSchema>;
+export type Lead = typeof leads.$inferSelect;
+
 export const insertCouponSchema = createInsertSchema(coupons, {
   discountValue: z.coerce.string(),
   minOrderAmount: z.coerce.string().optional(),
