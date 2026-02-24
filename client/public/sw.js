@@ -1,30 +1,17 @@
-const CACHE_NAME = 'nps-admin-v4';
-const STATIC_CACHE = 'nps-static-v4';
-const DYNAMIC_CACHE = 'nps-dynamic-v4';
+const CACHE_VERSION = 'v5';
+const STATIC_CACHE = 'nps-static-' + CACHE_VERSION;
+const DYNAMIC_CACHE = 'nps-dynamic-' + CACHE_VERSION;
 
-const STATIC_ASSETS = [
+const APP_SHELL = [
   '/',
-  '/admin',
   '/manifest.json',
-  '/index.html',
   '/favicon.png'
-];
-
-const ADMIN_ROUTES = [
-  '/admin',
-  '/admin/orders',
-  '/admin/calendar',
-  '/admin/messages',
-  '/admin/catalog',
-  '/admin/analytics',
-  '/admin/pricing',
-  '/admin/coupons'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(STATIC_CACHE)
-      .then((cache) => cache.addAll(STATIC_ASSETS))
+      .then((cache) => cache.addAll(APP_SHELL))
       .then(() => self.skipWaiting())
   );
 });
@@ -44,38 +31,37 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  
+
   if (request.method !== 'GET') return;
-  
+
   if (url.pathname.startsWith('/api/')) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkOnly(request));
     return;
   }
-  
-  // Use networkFirst for JS/CSS to ensure updates are picked up
-  if (url.pathname.match(/\.(js|css)$/)) {
-    event.respondWith(networkFirst(request));
-    return;
-  }
-  
-  // Cache images and fonts
-  if (url.pathname.match(/\.(png|jpg|jpeg|svg|woff2?)$/)) {
+
+  if (url.pathname.match(/\.(png|jpg|jpeg|gif|webp|svg|woff2?|ttf|eot|ico)$/)) {
     event.respondWith(cacheFirst(request));
     return;
   }
-  
-  if (ADMIN_ROUTES.some(route => url.pathname === route || url.pathname.startsWith(route + '/'))) {
-    event.respondWith(networkFirst(request));
-    return;
-  }
-  
-  event.respondWith(staleWhileRevalidate(request));
+
+  event.respondWith(networkFirst(request));
 });
+
+async function networkOnly(request) {
+  try {
+    return await fetch(request);
+  } catch (error) {
+    return new Response(JSON.stringify({ error: 'Offline' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  }
+}
 
 async function cacheFirst(request) {
   const cached = await caches.match(request);
   if (cached) return cached;
-  
+
   try {
     const response = await fetch(request);
     if (response.ok) {
@@ -99,11 +85,16 @@ async function networkFirst(request) {
   } catch (error) {
     const cached = await caches.match(request);
     if (cached) return cached;
-    
+
     if (request.headers.get('accept')?.includes('text/html')) {
-      return caches.match('/admin');
+      const shell = await caches.match('/');
+      if (shell) return shell;
+      return new Response('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Offline</title></head><body style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui"><p>You appear to be offline. Please check your connection and try again.</p></body></html>', {
+        status: 503,
+        headers: { 'Content-Type': 'text/html' }
+      });
     }
-    
+
     return new Response(JSON.stringify({ error: 'Offline' }), {
       status: 503,
       headers: { 'Content-Type': 'application/json' }
@@ -111,23 +102,9 @@ async function networkFirst(request) {
   }
 }
 
-async function staleWhileRevalidate(request) {
-  const cached = await caches.match(request);
-  
-  const fetchPromise = fetch(request).then((response) => {
-    if (response.ok) {
-      const cache = caches.open(DYNAMIC_CACHE);
-      cache.then(c => c.put(request, response.clone()));
-    }
-    return response;
-  }).catch(() => cached);
-  
-  return cached || fetchPromise;
-}
-
 self.addEventListener('push', (event) => {
   if (!event.data) return;
-  
+
   const data = event.data.json();
   const options = {
     body: data.body || 'New notification',
@@ -142,7 +119,7 @@ self.addEventListener('push', (event) => {
       { action: 'close', title: 'Dismiss' }
     ]
   };
-  
+
   event.waitUntil(
     self.registration.showNotification(data.title || 'NPS Admin', options)
   );
@@ -150,16 +127,16 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  
+
   if (event.action === 'close') return;
-  
+
   const url = event.notification.data?.url || '/admin';
-  
+
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true })
       .then((clientList) => {
         for (const client of clientList) {
-          if (client.url.includes('/admin') && 'focus' in client) {
+          if ('focus' in client) {
             client.navigate(url);
             return client.focus();
           }
