@@ -1282,7 +1282,7 @@ export async function registerRoutes(
   app.patch("/api/admin/orders/:id/schedule", requireAdmin, async (req, res) => {
     try {
       const { date } = req.body;
-      const scheduledProductionDate = date ? new Date(date) : null;
+      const scheduledProductionDate = date ? new Date(date + "T12:00:00") : null;
       
       const order = await storage.updateWholesaleOrder(req.params.id, {
         scheduledProductionDate,

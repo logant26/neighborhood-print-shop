@@ -393,10 +393,11 @@ export default function AdminCalendar() {
   const getOrdersForDay = (day: Date) => {
     return scheduledOrders.filter(order => {
       if (!order.scheduledProductionDate) return false;
-      const orderDate = typeof order.scheduledProductionDate === "string"
-        ? parseISO(order.scheduledProductionDate)
-        : order.scheduledProductionDate;
-      return isSameDay(orderDate, day);
+      const dateStr = typeof order.scheduledProductionDate === "string"
+        ? order.scheduledProductionDate
+        : order.scheduledProductionDate.toISOString();
+      const dateOnly = dateStr.substring(0, 10);
+      return dateOnly === format(day, "yyyy-MM-dd");
     });
   };
 
