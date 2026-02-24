@@ -30,7 +30,21 @@ export function log(message: string, source = "express") {
   console.log(`${formattedTime} [${source}] ${message}`);
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+    ),
+  ]);
+}
+
+let stripeInitStarted = false;
+
 async function initStripe() {
+  if (stripeInitStarted) return;
+  stripeInitStarted = true;
+
   const databaseUrl = process.env.DATABASE_URL;
 
   if (!databaseUrl) {
@@ -40,12 +54,10 @@ async function initStripe() {
 
   try {
     console.log('Initializing Stripe schema...');
-    await runMigrations({ 
-      databaseUrl
-    });
+    await withTimeout(runMigrations({ databaseUrl }), 15000, 'Stripe migrations');
     console.log('Stripe schema ready');
 
-    const stripeSync = await getStripeSync();
+    const stripeSync = await withTimeout(getStripeSync(), 10000, 'Stripe sync client');
 
     const domain = process.env.REPLIT_DOMAINS?.split(',')[0] || process.env.REPLIT_DEV_DOMAIN;
     if (!domain) {
@@ -53,13 +65,19 @@ async function initStripe() {
     } else {
       console.log('Setting up managed webhook...');
       const webhookBaseUrl = `https://${domain}`;
-      const result = await stripeSync.findOrCreateManagedWebhook(
-        `${webhookBaseUrl}/api/stripe/webhook`
-      );
-      if (result?.webhook?.url) {
-        console.log(`Webhook configured: ${result.webhook.url}`);
-      } else {
-        console.log('Webhook setup completed (no URL returned)');
+      try {
+        const result = await withTimeout(
+          stripeSync.findOrCreateManagedWebhook(`${webhookBaseUrl}/api/stripe/webhook`),
+          10000,
+          'Webhook setup'
+        );
+        if (result?.webhook?.url) {
+          console.log(`Webhook configured: ${result.webhook.url}`);
+        } else {
+          console.log('Webhook setup completed (no URL returned)');
+        }
+      } catch (whErr: any) {
+        console.error('Webhook setup failed (non-critical):', whErr.message);
       }
     }
 
@@ -204,40 +222,39 @@ async function initializeApp() {
     console.error('Failed to initialize routes:', error);
   }
   
-  // Auto-seed products (non-blocking)
-  console.log('[Startup] Initializing product catalog and blog...');
-  Promise.all([
-    autoSeedCuratedProducts(),
-    autoSeedRetailProducts(),
-    autoSeedBlogPosts()
-  ])
-    .then(() => {
+  // Delay and serialize background tasks so initial page loads aren't competing for DB connections
+  setTimeout(async () => {
+    try {
+      console.log('[Startup] Initializing product catalog and blog...');
+      await autoSeedCuratedProducts();
+      await autoSeedRetailProducts();
+      await autoSeedBlogPosts();
       console.log('[Startup] Product catalog and blog ready.');
-      return syncProductBrandNames();
-    })
-    .then(() => {
-      return syncProductDescriptions();
-    })
-    .then(() => {
+      await syncProductBrandNames();
+      await syncProductDescriptions();
       if (process.env.SANMAR_USERNAME && process.env.SANMAR_PASSWORD) {
         startHourlySanMarSync();
       }
-    })
-    .catch(err => console.error('[Startup] Failed to seed:', err));
-  
-  // Initialize Stripe asynchronously, then reconcile pending payments
-  initStripe()
-    .then(() => reconcilePendingPayments())
-    .catch(err => {
-      console.error('Stripe initialization failed (non-blocking):', err);
-    });
+    } catch (err) {
+      console.error('[Startup] Failed to seed:', err);
+    }
+  }, 3000);
+
+  // Stagger Stripe init further to avoid DB contention
+  setTimeout(() => {
+    initStripe()
+      .then(() => reconcilePendingPayments())
+      .catch(err => {
+        console.error('Stripe initialization failed (non-blocking):', err);
+      });
+  }, 6000);
 }
 
 async function reconcilePendingPayments() {
   try {
     const { getUncachableStripeClient } = await import('./stripeClient');
     const { storage } = await import('./storage');
-    const stripe = await getUncachableStripeClient();
+    const stripe = await withTimeout(getUncachableStripeClient(), 10000, 'Stripe client for reconcile');
     
     const allPayments = await storage.getPayments({});
     const pending = allPayments.filter(p => p.status === 'pending' && p.stripeSessionId);
