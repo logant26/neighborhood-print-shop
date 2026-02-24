@@ -98,9 +98,9 @@ export default function Mission() {
                 Want to learn more about the work Home Front Ministries is doing? Visit their website 
                 to see how they're making an impact and how you can get involved beyond placing an order.
               </p>
-              <a href="https://www.homefrontministries.com" target="_blank" rel="noopener noreferrer">
+              <a href="https://homefrontministries.org" target="_blank" rel="noopener noreferrer">
                 <Button size="lg" data-testid="button-visit-homefront">
-                  Visit HomeFrontMinistries.com
+                  Visit HomeFrontMinistries.org
                   <ExternalLink className="h-4 w-4 ml-2" />
                 </Button>
               </a>
