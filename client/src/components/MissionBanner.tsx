@@ -1,4 +1,6 @@
 import { Heart } from "lucide-react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
 
 export default function MissionBanner() {
   return (
@@ -10,9 +12,14 @@ export default function MissionBanner() {
           </div>
           <div className="max-w-2xl">
             <h3 className="text-xl font-semibold mb-2" data-testid="text-mission-title">Apparel With Purpose</h3>
-            <p className="text-muted-foreground" data-testid="text-mission-description">
-              All proceeds from Neighborhood Print Shop support Home Front ministries. Home Front equips our neighbors with the Gospel through education and training programs. Every order you place helps make a difference in our community.
+            <p className="text-muted-foreground mb-3" data-testid="text-mission-description">
+              All proceeds from Neighborhood Print Shop support Home Front Ministries — equipping our neighbors with the Gospel through education and training programs. Every order makes a difference.
             </p>
+            <Link href="/mission">
+              <Button variant="outline" size="sm" data-testid="link-learn-mission">
+                Learn More About Our Mission
+              </Button>
+            </Link>
           </div>
         </div>
       </div>

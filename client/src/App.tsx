@@ -31,6 +31,7 @@ import SizeGuide from "@/pages/size-guide";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import ProofApproval from "@/pages/ProofApproval";
+import Mission from "@/pages/mission";
 
 // Cart storage key - must match shop.tsx
 const CART_STORAGE_KEY = "nps_cart";
@@ -89,6 +90,7 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
       <Route path="/size-guide" component={SizeGuide} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
+      <Route path="/mission" component={Mission} />
       <Route path="/proof/:token" component={ProofApproval} />
       <Route component={NotFound} />
     </Switch>

@@ -15,6 +15,7 @@ export default function Footer() {
     ],
     company: [
       { label: "About Us", href: "/about" },
+      { label: "Our Mission", href: "/mission" },
       { label: "Contact", href: "/contact" },
       { label: "Blog", href: "/blog" },
     ],
