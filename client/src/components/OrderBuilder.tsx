@@ -210,8 +210,8 @@ const getDefaultLocationSetting = (locationId: string): LocationSetting => {
   // Fallback to standard front sizing
   return {
     artworkPreset: 'full-front',
-    artworkWidth: 11,
-    artworkHeight: 13,
+    artworkWidth: 10,
+    artworkHeight: 12,
     colorCount: 1,
   };
 };
@@ -856,6 +856,21 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
 
   const updateDesignSettings = (id: string, updates: Partial<DesignUpload>) => {
     setDesigns(prev => prev.map(d => d.id === id ? { ...d, ...updates } : d));
+    
+    if (updates.artworkWidth !== undefined || updates.artworkHeight !== undefined) {
+      const locationId = Object.entries(designAssignments).find(([, dId]) => dId === id)?.[0];
+      if (locationId) {
+        setLocationSettings(prev => ({
+          ...prev,
+          [locationId]: {
+            ...prev[locationId],
+            ...(updates.artworkWidth !== undefined ? { artworkWidth: updates.artworkWidth } : {}),
+            ...(updates.artworkHeight !== undefined ? { artworkHeight: updates.artworkHeight } : {}),
+            artworkPreset: 'custom',
+          },
+        }));
+      }
+    }
   };
 
   const updateDesignPreset = (id: string, presetId: string) => {
@@ -1656,46 +1671,54 @@ export default function OrderBuilder({ onQuoteUpdate, onSubmit, onRequestQuote }
                           )}
                         </div>
                         
-                        {design.artworkPreset === 'custom' && (
-                          <div className="grid grid-cols-2 gap-3 mt-2">
+                        <div className="mt-2">
+                          <Label className="text-xs font-medium text-foreground">Print Size (inches)</Label>
+                          <div className="grid grid-cols-2 gap-3 mt-1">
                             <div>
-                              <Label className="text-xs text-muted-foreground">Width (inches)</Label>
+                              <Label className="text-xs text-muted-foreground">Width</Label>
                               <Input
                                 type="number"
                                 min={1}
-                                max={22}
+                                max={14}
+                                step={0.5}
                                 value={design.artworkWidth}
-                                onChange={(e) => updateDesignSettings(design.id, { artworkWidth: parseFloat(e.target.value) || 1 })}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  if (!isNaN(val)) updateDesignSettings(design.id, { artworkWidth: val, artworkPreset: 'custom' });
+                                }}
                                 onBlur={(e) => {
                                   const val = parseFloat(e.target.value);
                                   if (isNaN(val) || val < 1) updateDesignSettings(design.id, { artworkWidth: 1 });
-                                  if (val > 22) updateDesignSettings(design.id, { artworkWidth: 22 });
+                                  if (val > 14) updateDesignSettings(design.id, { artworkWidth: 14 });
                                 }}
                                 className="mt-1"
                                 data-testid={`input-width-design-${index}`}
                               />
                             </div>
                             <div>
-                              <Label className="text-xs text-muted-foreground">Height (inches)</Label>
+                              <Label className="text-xs text-muted-foreground">Height</Label>
                               <Input
                                 type="number"
                                 min={1}
-                                max={22}
+                                max={19}
+                                step={0.5}
                                 value={design.artworkHeight}
-                                onChange={(e) => updateDesignSettings(design.id, { artworkHeight: parseFloat(e.target.value) || 1 })}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  if (!isNaN(val)) updateDesignSettings(design.id, { artworkHeight: val, artworkPreset: 'custom' });
+                                }}
                                 onBlur={(e) => {
                                   const val = parseFloat(e.target.value);
                                   if (isNaN(val) || val < 1) updateDesignSettings(design.id, { artworkHeight: 1 });
-                                  if (val > 22) updateDesignSettings(design.id, { artworkHeight: 22 });
+                                  if (val > 19) updateDesignSettings(design.id, { artworkHeight: 19 });
                                 }}
                                 className="mt-1"
                                 data-testid={`input-height-design-${index}`}
                               />
                             </div>
                           </div>
-                        )}
-                        
-{/* Dimensions hidden from customer - admin will finalize */}
+                          <p className="text-[10px] text-muted-foreground mt-1">Set the print dimensions for your design. Max: 14" × 19"</p>
+                        </div>
                       </div>
                     </div>
                     
