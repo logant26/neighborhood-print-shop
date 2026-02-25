@@ -272,7 +272,7 @@ function ActionItemsCard({ orders, isLoading }: { orders: WholesaleOrder[]; isLo
                         <config.icon className={`h-4 w-4 ${config.color.replace('bg-', 'text-')}`} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{order.orderNumber}</p>
+                        <p className="text-sm font-medium truncate">{order.nickname || order.orderNumber}</p>
                         <p className="text-xs text-muted-foreground truncate">{getActionText(order.status)}</p>
                       </div>
                       <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -329,7 +329,7 @@ function RecentOrdersCard({ orders, isLoading }: { orders: WholesaleOrder[]; isL
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={`h-2 w-2 rounded-full ${config.color} shrink-0`} />
                         <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">{order.orderNumber}</p>
+                          <p className="text-sm font-medium truncate">{order.nickname || order.orderNumber}</p>
                           <p className="text-xs text-muted-foreground truncate">{order.contactName}</p>
                         </div>
                       </div>
@@ -402,7 +402,7 @@ function InProductionCard({ orders, isLoading }: { orders: WholesaleOrder[]; isL
                       <div className="flex items-center gap-2 min-w-0">
                         <div className={`h-2 w-2 rounded-full ${config.color} shrink-0`} />
                         <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">{order.orderNumber}</p>
+                          <p className="text-sm font-medium truncate">{order.nickname || order.orderNumber}</p>
                           <p className="text-xs text-muted-foreground truncate">{order.contactName}</p>
                         </div>
                       </div>

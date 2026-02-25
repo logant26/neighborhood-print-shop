@@ -1445,7 +1445,7 @@ export async function registerRoutes(
         items: items,
         fees: quoteData.fees || [],
         mockups: quoteData.mockups || [],
-        nickname: quoteData.nickname || order.orderNumber,
+        nickname: order.nickname || quoteData.nickname || '',
         customerNotes: quoteData.customerNotes || order.specialInstructions || '',
         productionNotes: quoteData.productionNotes || '',
         totalQuantity: quoteData.totalQuantity || order.quantity,
@@ -1582,6 +1582,7 @@ export async function registerRoutes(
         pricePerItem: totalQuantity > 0 ? ((totalPrice || 0) / totalQuantity).toFixed(2) : "0",
         isRushOrder: rushOrder || isRush || false,
         rushFee: (rushFeeAmount || 0).toFixed(2),
+        nickname: nickname || null,
         notes: JSON.stringify(quoteData),
       });
       
@@ -1804,6 +1805,7 @@ export async function registerRoutes(
       if (contactEmail !== undefined) updateData.contactEmail = contactEmail;
       if (contactPhone !== undefined) updateData.contactPhone = contactPhone;
       if (organization !== undefined) updateData.organizationName = organization;
+      if (nickname !== undefined) updateData.nickname = nickname || null;
       
       // Update the quote
       const updatedOrder = await storage.updateWholesaleOrder(order.id, updateData);

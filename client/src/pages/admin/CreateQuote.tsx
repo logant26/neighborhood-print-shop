@@ -1000,7 +1000,7 @@ export default function CreateQuote() {
         <Button variant="ghost" size="icon" onClick={() => setLocation("/admin/orders")} data-testid="button-back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-2xl font-bold">{isEditMode ? `Edit Quote: ${existingQuoteData?.orderNumber || ''}` : 'New Quote'}</h1>
+        <h1 className="text-2xl font-bold">{isEditMode ? `Edit Quote: ${existingQuoteData?.nickname || existingQuoteData?.orderNumber || ''}` : 'New Quote'}</h1>
       </div>
 
       {/* Quote Header Section */}

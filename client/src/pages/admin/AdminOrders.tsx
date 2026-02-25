@@ -1390,7 +1390,7 @@ function OrderRow({
           </Button>
         </TableCell>
         <TableCell className="font-medium" data-testid={`text-order-number-${order.id}`}>
-          {order.orderNumber}
+          {order.nickname || order.orderNumber}
         </TableCell>
         <TableCell className="max-w-[100px] sm:max-w-none truncate" data-testid={`text-customer-${order.id}`}>
           {order.contactName}
