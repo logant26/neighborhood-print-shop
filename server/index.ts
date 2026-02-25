@@ -231,6 +231,28 @@ async function initializeApp() {
       await autoSeedRetailProducts();
       await autoSeedBlogPosts();
       console.log('[Startup] Product catalog and blog ready.');
+      
+      // Backfill nicknames from notes JSON for orders missing top-level nickname
+      try {
+        const { db } = await import("./db");
+        const { sql } = await import("drizzle-orm");
+        const result = await db.execute(sql`
+          UPDATE wholesale_orders 
+          SET nickname = (notes::jsonb->>'nickname')
+          WHERE nickname IS NULL 
+            AND notes IS NOT NULL 
+            AND notes != ''
+            AND (notes::jsonb->>'nickname') IS NOT NULL
+            AND (notes::jsonb->>'nickname') != ''
+        `);
+        const count = (result as any).rowCount || 0;
+        if (count > 0) {
+          console.log(`[NicknameSync] Backfilled ${count} order nicknames from notes JSON`);
+        }
+      } catch (err) {
+        console.error('[NicknameSync] Error backfilling nicknames:', err);
+      }
+      
       await syncProductBrandNames();
       await syncProductDescriptions();
       if (process.env.SANMAR_USERNAME && process.env.SANMAR_PASSWORD) {
