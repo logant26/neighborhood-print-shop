@@ -955,10 +955,11 @@ export default function CreateQuote() {
       });
       setLocation("/admin/orders");
     },
-    onError: () => {
+    onError: (error: any) => {
+      console.error("Quote save error:", error);
       toast({
         title: "Error",
-        description: `Failed to ${isEditMode ? 'update' : 'create'} quote. Please try again.`,
+        description: error?.message || `Failed to ${isEditMode ? 'update' : 'create'} quote. Please try again.`,
         variant: "destructive",
       });
     },
