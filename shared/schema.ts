@@ -317,6 +317,13 @@ export const quoteRequestSchema = z.object({
   contactPhone: z.string().optional(),
   organizationName: z.string().optional(),
   notes: z.string().optional(),
+  rushOrder: z.boolean().optional(),
+  printMethod: z.enum(['screen', 'dtf', 'embroidery']).optional(),
+  artworkWidth: z.number().optional(),
+  artworkHeight: z.number().optional(),
+  stitchCount: z.number().optional(),
+  shippingMethod: z.enum(['standard', 'expedited', 'pickup']).optional(),
+  sizeQuantities: z.record(z.string(), z.number()).optional(),
 });
 
 export type QuoteRequest = z.infer<typeof quoteRequestSchema>;

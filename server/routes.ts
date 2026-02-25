@@ -7,6 +7,7 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { syncSSCatalog } from "./ssActivewear";
 import { sendAdminOrderNotification, sendOrderConfirmation, sendQuoteConfirmation, sendAbandonedCartEmail, getEmailPreview } from "./emailService";
+import { calculateDecorationPricing, calculateShippingCost } from "@shared/pricing";
 import multer from "multer";
 import { exec } from "child_process";
 import { promisify } from "util";
@@ -123,23 +124,33 @@ interface SSProductImage {
 let ssProductCache: Map<string, { data: SSProductImage[], allVariants: Array<{colorName: string; colorCode: string; sizeName: string; piecePrice: number; qty: number; inStock: boolean; colorFrontImage: string; colorBackImage: string; colorSideImage: string; colorDirectSideImage: string;}>, timestamp: number }> = new Map();
 const CACHE_TTL = 3600000;
 
-function calculateQuote(data: z.infer<typeof quoteRequestSchema>) {
+function calculateQuoteFromPricingEngine(data: z.infer<typeof quoteRequestSchema>) {
   const { garmentCost, quantity, printLocations } = data;
-  
-  const laborRatePerColor = 1.50;
   const totalPrintColors = printLocations.reduce((sum, loc) => sum + loc.colors, 0);
-  const laborCost = totalPrintColors * laborRatePerColor * quantity;
-  const garmentTotal = Number(garmentCost) * quantity;
-  const subtotal = garmentTotal + laborCost;
-  const profitMargin = 35;
-  const totalPrice = subtotal * (1 + profitMargin / 100);
+  
+  const pricing = calculateDecorationPricing({
+    garmentCostPerPiece: garmentCost,
+    quantity,
+    printMethod: data.printMethod || 'screen',
+    colorCount: totalPrintColors,
+    artworkWidth: data.artworkWidth || 10,
+    artworkHeight: data.artworkHeight || 12,
+    stitchCount: data.stitchCount || 7000,
+    printLocations: printLocations.length,
+    rushOrder: data.rushOrder || false,
+    sizeQuantities: data.sizeQuantities || {},
+  });
+  
+  const shippingCost = calculateShippingCost(data.shippingMethod || 'standard', quantity);
+  const totalPrice = pricing.total + shippingCost;
   const pricePerItem = totalPrice / quantity;
 
   return {
-    garmentCost: garmentTotal,
-    laborCost,
-    subtotal,
-    profitMargin,
+    garmentTotal: pricing.breakdown.garmentTotal,
+    decorationCost: pricing.breakdown.decorationTotal,
+    overheadAmount: pricing.breakdown.overheadAmount,
+    subtotal: pricing.total,
+    shippingCost,
     totalPrice,
     pricePerItem,
     totalPrintColors,
@@ -154,7 +165,7 @@ export async function registerRoutes(
   app.post("/api/quote/calculate", async (req, res) => {
     try {
       const data = quoteRequestSchema.parse(req.body);
-      const quote = calculateQuote(data);
+      const quote = calculateQuoteFromPricingEngine(data);
       res.json({ success: true, quote });
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -168,7 +179,7 @@ export async function registerRoutes(
   app.post("/api/wholesale/orders", async (req, res) => {
     try {
       const data = quoteRequestSchema.parse(req.body);
-      const quote = calculateQuote(data);
+      const quote = calculateQuoteFromPricingEngine(data);
       
       const order = await storage.createWholesaleOrder({
         orderNumber: generateOrderNumber(),
@@ -183,18 +194,16 @@ export async function registerRoutes(
         quantity: data.quantity,
         printLocations: data.printLocations,
         totalPrintColors: quote.totalPrintColors,
-        laborCost: String(quote.laborCost),
+        laborCost: String(quote.decorationCost),
         subtotal: String(quote.subtotal),
-        profitMargin: String(quote.profitMargin),
+        profitMargin: "0",
         totalPrice: String(quote.totalPrice),
         pricePerItem: String(quote.pricePerItem),
         notes: data.notes,
       });
       
-      // Send email notifications
       const orderDetails = `Style: ${data.garmentStyle}\nColor: ${data.garmentColor}\nQuantity: ${data.quantity}\nLocations: ${data.printLocations.map((l: any) => `${l.location} (${l.colors} colors)`).join(', ')}\n${data.notes ? `Notes: ${data.notes}` : ''}`;
       
-      // Notify admin of new order
       sendAdminOrderNotification(
         order.orderNumber,
         data.contactName,
@@ -204,7 +213,6 @@ export async function registerRoutes(
         orderDetails
       ).catch(err => console.error('[Email] Failed to send admin notification:', err));
       
-      // Send quote confirmation to customer
       if (data.contactEmail) {
         sendQuoteConfirmation(
           data.contactEmail,
@@ -249,7 +257,7 @@ export async function registerRoutes(
   app.post("/api/wholesale/checkout", async (req, res) => {
     try {
       const data = quoteRequestSchema.parse(req.body);
-      const quote = calculateQuote(data);
+      const quote = calculateQuoteFromPricingEngine(data);
       
       const order = await storage.createWholesaleOrder({
         orderNumber: generateOrderNumber(),
@@ -264,18 +272,16 @@ export async function registerRoutes(
         quantity: data.quantity,
         printLocations: data.printLocations,
         totalPrintColors: quote.totalPrintColors,
-        laborCost: String(quote.laborCost),
+        laborCost: String(quote.decorationCost),
         subtotal: String(quote.subtotal),
-        profitMargin: String(quote.profitMargin),
+        profitMargin: "0",
         totalPrice: String(quote.totalPrice),
         pricePerItem: String(quote.pricePerItem),
         notes: data.notes,
       });
 
-      // Send email notifications for checkout order
       const orderDetails = `Style: ${data.garmentStyle}\nColor: ${data.garmentColor}\nQuantity: ${data.quantity}\nLocations: ${data.printLocations.map((l: any) => `${l.location} (${l.colors} colors)`).join(', ')}\n${data.notes ? `Notes: ${data.notes}` : ''}`;
       
-      // Notify admin of new order (payment pending)
       sendAdminOrderNotification(
         order.orderNumber,
         data.contactName,
@@ -285,7 +291,6 @@ export async function registerRoutes(
         orderDetails + '\n\nStatus: Pending Payment (checkout initiated)'
       ).catch(err => console.error('[Email] Failed to send admin notification:', err));
       
-      // Send confirmation to customer
       if (data.contactEmail) {
         sendOrderConfirmation(
           data.contactEmail,
@@ -297,7 +302,6 @@ export async function registerRoutes(
 
       const stripe = await getUncachableStripeClient();
       
-      // Calculate sales tax (applied to order total including markup)
       const taxRate = await getSalesTaxRate('wholesale');
       const taxAmount = quote.totalPrice * taxRate;
       
@@ -342,7 +346,7 @@ export async function registerRoutes(
           orderNumber: order.orderNumber,
           orderId: order.id.toString(),
           depositType: 'full',
-          amount: totalPrice.toFixed(2),
+          amount: quote.totalPrice.toFixed(2),
           taxAmount: taxAmount.toFixed(2),
           taxRate: (taxRate * 100).toFixed(2),
         },

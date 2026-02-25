@@ -52,7 +52,7 @@ Preferred communication style: Simple, everyday language.
 - **Retail Shop**: Display and purchase pre-designed products.
 - **Custom Stores**: Fundraising store creation for organizations.
 - **Admin Dashboard**: Management of orders, pricing, coupons, and production workflow.
-- **Pricing System**: Comprehensive calculation for garments, decoration (screen print tiers, DTF, embroidery), overhead, handling, and rush fees. Configurable pricing parameters.
+- **Pricing System**: Unified pricing engine in `shared/pricing.ts` used by both frontend (QuoteCalculator, OrderBuilder) and backend (order/checkout routes via `calculateQuoteFromPricingEngine`). Covers garments with 30% markup, decoration (screen print tiers, DTF, embroidery) with 2x/1.65x markup, 9% overhead, size upcharges, shipping, and rush fees.
 - **Order Tracking**: Customer-facing order tracking page and order confirmation.
 - **Coupon System**: Percentage and fixed amount discounts with validation and usage limits.
 - **Email Service**: Resend integration for order confirmations, abandoned cart recovery, and admin notifications (new orders, quotes ready).
