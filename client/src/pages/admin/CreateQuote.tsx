@@ -310,7 +310,7 @@ export default function CreateQuote() {
       if (data.items && data.items.length > 0) {
         const existingItems: LineItem[] = data.items.map((item: any, index: number) => ({
           id: crypto.randomUUID(),
-          categoryId: defaultCategoryId,
+          categoryId: item.categoryId || defaultCategoryId,
           productId: item.productId || null,
           supplierStyleId: item.supplierStyleId || item.styleNumber || null,
           productName: item.productName || "",
@@ -352,6 +352,34 @@ export default function CreateQuote() {
         if (usedSizes.size > 0) {
           setVisibleSizes(new Set([...Array.from(DEFAULT_VISIBLE_SIZES), ...Array.from(usedSizes)]));
         }
+        
+        existingItems.forEach(item => {
+          if (item.supplierStyleId && (!item.colorData || item.colorData.length === 0)) {
+            fetch(`/api/ss-activewear/products/${item.supplierStyleId}`, { credentials: 'include' })
+              .then(res => res.json())
+              .then(data => {
+                if (data.success && data.products) {
+                  const colorMap = new Map<string, ColorData>();
+                  data.products.forEach((p: SSProductData) => {
+                    if (!colorMap.has(p.colorName)) {
+                      colorMap.set(p.colorName, {
+                        colorName: p.colorName,
+                        colorFrontImage: p.colorFrontImage,
+                        colorBackImage: p.colorBackImage,
+                        colorSideImage: p.colorSideImage
+                      });
+                    }
+                  });
+                  setLineItems(prev => prev.map(li => 
+                    li.id === item.id 
+                      ? { ...li, availableColors: Array.from(colorMap.keys()), colorData: Array.from(colorMap.values()) }
+                      : li
+                  ));
+                }
+              })
+              .catch(() => {});
+          }
+        });
       }
       
       // Populate fees
@@ -866,6 +894,7 @@ export default function CreateQuote() {
   // Create quote mutation
   const saveQuote = useMutation({
     mutationFn: async (sendEmail: boolean) => {
+      const ohMultiplier = 1 + OVERHEAD_CONFIG.overheadPercentage;
       const orderData = {
         contactName: customerName,
         contactEmail: customerEmail,
@@ -879,50 +908,47 @@ export default function CreateQuote() {
           const colorSpecificImage = item.color && item.colorData?.length
             ? item.colorData.find(c => c.colorName === item.color)?.colorFrontImage
             : null;
-          const ohMultiplier = 1 + OVERHEAD_CONFIG.overheadPercentage;
           return {
-          productId: item.productId,
-          supplierStyleId: item.supplierStyleId,
-          productName: item.productName,
-          color: item.color,
-          imageUrl: colorSpecificImage || item.imageUrl,
-          description: item.description,
-          sizeQuantities: item.sizeQuantities,
-          availableColors: item.availableColors,
-          colorData: item.colorData,
-          quantity: getTotalQuantity(item),
-          unitCost: item.unitCost,
-          unitPrice: parseFloat((item.unitPrice * ohMultiplier).toFixed(2)),
-          total: parseFloat((getLineItemTotal(item) * ohMultiplier).toFixed(2)),
-          imprints: item.imprints
-        }}),
-        fees: fees.map(fee => {
-          const ohMultiplier = 1 + OVERHEAD_CONFIG.overheadPercentage;
-          return {
+            productId: item.productId,
+            supplierStyleId: item.supplierStyleId,
+            productName: item.productName,
+            color: item.color,
+            imageUrl: colorSpecificImage || item.imageUrl,
+            description: item.description,
+            sizeQuantities: item.sizeQuantities,
+            categoryId: item.categoryId,
+            quantity: getTotalQuantity(item),
+            unitCost: item.unitCost,
+            unitPrice: parseFloat((item.unitPrice * ohMultiplier).toFixed(2)),
+            total: parseFloat((getLineItemTotal(item) * ohMultiplier).toFixed(2)),
+            imprints: item.imprints
+          };
+        }),
+        fees: fees.map(fee => ({
           name: fee.name,
           description: fee.description,
           quantity: fee.quantity,
           amount: parseFloat((fee.amount * ohMultiplier).toFixed(2)),
           total: parseFloat((fee.quantity * fee.amount * ohMultiplier).toFixed(2)),
           isTaxed: fee.isTaxed
-        }}),
+        })),
         totalQuantity,
-        itemTotal,
-        garmentTotal,
-        imprintTotal,
-        sizeUpchargeTotal,
-        overheadAmount,
+        itemTotal: isFinite(itemTotal) ? itemTotal : 0,
+        garmentTotal: isFinite(garmentTotal) ? garmentTotal : 0,
+        imprintTotal: isFinite(imprintTotal) ? imprintTotal : 0,
+        sizeUpchargeTotal: isFinite(sizeUpchargeTotal) ? sizeUpchargeTotal : 0,
+        overheadAmount: isFinite(overheadAmount) ? overheadAmount : 0,
         overheadBaked: true,
         rushOrder,
-        rushFeeAmount,
-        feesTotal,
-        salesTax,
+        rushFeeAmount: isFinite(rushFeeAmount) ? rushFeeAmount : 0,
+        feesTotal: isFinite(feesTotal) ? feesTotal : 0,
+        salesTax: isFinite(salesTax) ? salesTax : 0,
         taxExempt,
-        shippingCost,
+        shippingCost: isFinite(shippingCost) ? shippingCost : 0,
         shippingMethod,
         creditCardFeeEnabled,
         creditCardFeeRate,
-        creditCardFeeAmount,
+        creditCardFeeAmount: isFinite(creditCardFeeAmount) ? creditCardFeeAmount : 0,
         customerDiscountPercent: customerDiscountPercent || 0,
         customerDiscountAmount: customerDiscountAmount || 0,
         manualDiscountEnabled,
@@ -930,7 +956,7 @@ export default function CreateQuote() {
         manualDiscountValue: manualDiscountEnabled ? manualDiscountValue : 0,
         manualDiscountAmount: manualDiscountAmount || 0,
         manualDiscountNote: manualDiscountNote || "",
-        totalPrice: grandTotal,
+        totalPrice: isFinite(grandTotal) ? grandTotal : 0,
         sendEmail,
         mockups: savedMockups,
         tempQuoteId: isEditMode ? undefined : tempQuoteId,

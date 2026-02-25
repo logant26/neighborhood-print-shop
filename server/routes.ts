@@ -1483,7 +1483,6 @@ export async function registerRoutes(
   // Admin: Create quote manually
   app.post("/api/admin/quotes", requireAdmin, async (req, res) => {
     try {
-      console.log("Admin quote creation request body:", JSON.stringify(req.body, null, 2).substring(0, 2000));
       const { 
         contactName, contactEmail, contactPhone, organization, 
         nickname, customerNotes, productionNotes,
