@@ -689,15 +689,29 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
   
+  useEffect(() => {
+    if (isOpen) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => { document.body.style.overflow = prev; };
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
   
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby="mockup-editor-title"
       data-testid="mockup-editor-overlay"
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => {
+        const target = e.target as HTMLElement;
+        const scrollable = target.closest('[data-scrollable]');
+        if (!scrollable) e.preventDefault();
+      }}
     >
       {/* Backdrop - prevent close on click to avoid accidental dismissal during editing */}
       <div 
@@ -729,7 +743,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
           {/* Main Content - 3 Column Layout */}
           <div className="flex flex-1 min-h-0">
             {/* Left Sidebar - Product Selection */}
-            <div className="w-64 border-r bg-muted/20 p-4 overflow-y-auto">
+            <div className="w-64 border-r bg-muted/20 p-4 overflow-y-auto" data-scrollable>
               <h3 className="font-medium mb-1">Choose a line item product</h3>
               <p className="text-xs text-muted-foreground mb-4">
                 Start by picking a line item product to create a mockup for.
@@ -834,7 +848,7 @@ export function AdminMockupEditor({ isOpen, onClose, productsFromOrder, orderId,
             </div>
             
             {/* Right Sidebar - Imprint Designs */}
-            <div className="w-72 border-l bg-muted/20 p-4 overflow-y-auto">
+            <div className="w-72 border-l bg-muted/20 p-4 overflow-y-auto" data-scrollable>
               <h3 className="font-medium mb-1">Add imprint designs</h3>
               <p className="text-xs text-muted-foreground mb-4">
                 Add designs to a product mockup from an imprint.
