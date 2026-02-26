@@ -266,7 +266,7 @@ export default function Wholesale() {
 
     const orderData = {
       garmentStyle: quoteData.garment,
-      garmentColor: quoteData.selectedColor || "To be discussed",
+      garmentColor: quoteData.selectedColor || (quoteData.garment.includes(' - ') ? quoteData.garment.split(' - ').slice(1).join(' - ') : "To be discussed"),
       garmentCost: quoteData.garmentCost,
       quantity: quoteData.quantity,
       printLocations,

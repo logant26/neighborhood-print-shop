@@ -189,7 +189,9 @@ export async function registerRoutes(
         organizationName: data.organizationName,
         status: "quote",
         garmentStyle: data.garmentStyle,
-        garmentColor: data.garmentColor,
+        garmentColor: (!data.garmentColor || data.garmentColor === 'To be discussed') && data.garmentStyle?.includes(' - ')
+          ? data.garmentStyle.split(' - ').slice(1).join(' - ')
+          : data.garmentColor,
         garmentCost: String(data.garmentCost),
         quantity: data.quantity,
         printLocations: data.printLocations,
@@ -201,8 +203,9 @@ export async function registerRoutes(
         pricePerItem: String(quote.pricePerItem),
         notes: data.notes,
       });
-      
-      const orderDetails = `Style: ${data.garmentStyle}\nColor: ${data.garmentColor}\nQuantity: ${data.quantity}\nLocations: ${data.printLocations.map((l: any) => `${l.location} (${l.colors} colors)`).join(', ')}\n${data.notes ? `Notes: ${data.notes}` : ''}`;
+
+      const resolvedColor = order.garmentColor || data.garmentColor;
+      const orderDetails = `Style: ${data.garmentStyle}\nColor: ${resolvedColor}\nQuantity: ${data.quantity}\nLocations: ${data.printLocations.map((l: any) => `${l.location} (${l.colors} colors)`).join(', ')}\n${data.notes ? `Notes: ${data.notes}` : ''}`;
       
       sendAdminOrderNotification(
         order.orderNumber,
@@ -267,7 +270,9 @@ export async function registerRoutes(
         organizationName: data.organizationName,
         status: "pending_payment",
         garmentStyle: data.garmentStyle,
-        garmentColor: data.garmentColor,
+        garmentColor: (!data.garmentColor || data.garmentColor === 'To be discussed') && data.garmentStyle?.includes(' - ')
+          ? data.garmentStyle.split(' - ').slice(1).join(' - ')
+          : data.garmentColor,
         garmentCost: String(data.garmentCost),
         quantity: data.quantity,
         printLocations: data.printLocations,
@@ -280,7 +285,8 @@ export async function registerRoutes(
         notes: data.notes,
       });
 
-      const orderDetails = `Style: ${data.garmentStyle}\nColor: ${data.garmentColor}\nQuantity: ${data.quantity}\nLocations: ${data.printLocations.map((l: any) => `${l.location} (${l.colors} colors)`).join(', ')}\n${data.notes ? `Notes: ${data.notes}` : ''}`;
+      const resolvedColor = order.garmentColor || data.garmentColor;
+      const orderDetails = `Style: ${data.garmentStyle}\nColor: ${resolvedColor}\nQuantity: ${data.quantity}\nLocations: ${data.printLocations.map((l: any) => `${l.location} (${l.colors} colors)`).join(', ')}\n${data.notes ? `Notes: ${data.notes}` : ''}`;
       
       sendAdminOrderNotification(
         order.orderNumber,
