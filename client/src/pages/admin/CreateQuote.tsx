@@ -168,6 +168,8 @@ export default function CreateQuote() {
   const [customerOrganization, setCustomerOrganization] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
   const [productionNotes, setProductionNotes] = useState("");
+  const [customerDueDate, setCustomerDueDate] = useState<string>("");
+  const [productionDueDate, setProductionDueDate] = useState<string>("");
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   
   // Customer autocomplete state
@@ -305,6 +307,12 @@ export default function CreateQuote() {
       setCustomerOrganization(data.organizationName || "");
       setCustomerNotes(data.customerNotes || "");
       setProductionNotes(data.productionNotes || "");
+      if (data.customerDueDate) {
+        setCustomerDueDate(new Date(data.customerDueDate).toISOString().split('T')[0]);
+      }
+      if (data.productionDueDate) {
+        setProductionDueDate(new Date(data.productionDueDate).toISOString().split('T')[0]);
+      }
       
       // Populate line items from quote
       if (data.items && data.items.length > 0) {
@@ -977,6 +985,8 @@ export default function CreateQuote() {
         sendEmail,
         mockups: savedMockups,
         tempQuoteId: isEditMode ? undefined : tempQuoteId,
+        customerDueDate: customerDueDate || null,
+        productionDueDate: productionDueDate || null,
       };
 
       if (isEditMode && editingQuoteId) {
@@ -1145,6 +1155,28 @@ export default function CreateQuote() {
                   rows={3}
                   data-testid="input-production-notes"
                 />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="customerDueDate">Customer Due Date</Label>
+                  <Input
+                    id="customerDueDate"
+                    type="date"
+                    value={customerDueDate}
+                    onChange={(e) => setCustomerDueDate(e.target.value)}
+                    data-testid="input-customer-due-date"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="productionDueDate">Production Due Date</Label>
+                  <Input
+                    id="productionDueDate"
+                    type="date"
+                    value={productionDueDate}
+                    onChange={(e) => setProductionDueDate(e.target.value)}
+                    data-testid="input-production-due-date"
+                  />
+                </div>
               </div>
             </div>
           </div>

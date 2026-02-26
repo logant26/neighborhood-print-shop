@@ -53,6 +53,7 @@ Preferred communication style: Simple, everyday language.
 - **Custom Stores**: Fundraising store creation for organizations.
 - **Admin Dashboard**: Management of orders, pricing, coupons, and production workflow.
 - **Pricing System**: Unified pricing engine in `shared/pricing.ts` used by both frontend (QuoteCalculator, OrderBuilder) and backend (order/checkout routes via `calculateQuoteFromPricingEngine`). Covers garments with 30% markup, decoration (screen print tiers, DTF, embroidery) with 2x/1.65x markup, 9% overhead, size upcharges, shipping, and rush fees. DTF is enforced for orders under 40 pieces; 40+ compares screen vs DTF and picks cheaper. Customer-visible print size inputs (width/height in inches) drive DTF pricing directly.
+- **Due Dates**: Customer Due Date (estimatedDelivery) and Production Due Date (scheduledProductionDate) on quotes. Calendar drag/drop only updates Production Due Date; Customer Due Date is manual-only. Both editable in quote editor.
 - **Order Tracking**: Customer-facing order tracking page and order confirmation.
 - **Coupon System**: Percentage and fixed amount discounts with validation and usage limits.
 - **Email Service**: Resend integration for order confirmations, abandoned cart recovery, and admin notifications (new orders, quotes ready).

@@ -160,6 +160,23 @@ function OrderPreviewDialog({ order, open, onClose }: { order: WholesaleOrder | 
             </div>
           </div>
 
+          {(order.estimatedDelivery || order.scheduledProductionDate) && (
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              {order.estimatedDelivery && (
+                <div>
+                  <div className="text-muted-foreground text-xs">Customer Due</div>
+                  <div className="font-medium">{format(new Date(order.estimatedDelivery), "MMM d, yyyy")}</div>
+                </div>
+              )}
+              {order.scheduledProductionDate && (
+                <div>
+                  <div className="text-muted-foreground text-xs">Production Due</div>
+                  <div className="font-medium">{format(new Date(order.scheduledProductionDate), "MMM d, yyyy")}</div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="border-t pt-3">
             <div className="flex items-center gap-2 mb-2">
               <Shirt className="h-4 w-4 text-muted-foreground" />

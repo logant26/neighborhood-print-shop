@@ -1473,6 +1473,8 @@ export async function registerRoutes(
         manualDiscountValue: quoteData.manualDiscountValue || 0,
         manualDiscountAmount: quoteData.manualDiscountAmount || 0,
         manualDiscountNote: quoteData.manualDiscountNote || "",
+        customerDueDate: order.estimatedDelivery ? order.estimatedDelivery.toISOString ? order.estimatedDelivery.toISOString() : order.estimatedDelivery : null,
+        productionDueDate: order.scheduledProductionDate ? order.scheduledProductionDate.toISOString ? order.scheduledProductionDate.toISOString() : order.scheduledProductionDate : null,
       });
     } catch (error: any) {
       console.error("Get quote error:", error);
@@ -1493,7 +1495,8 @@ export async function registerRoutes(
         sendEmail, isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
         garmentTotal, imprintTotal, sizeUpchargeTotal,
         overheadAmount, overheadBaked, rushFeeAmount,
-        creditCardFeeEnabled, creditCardFeeRate, creditCardFeeAmount
+        creditCardFeeEnabled, creditCardFeeRate, creditCardFeeAmount,
+        customerDueDate, productionDueDate
       } = req.body;
       
       // Generate order number
@@ -1584,6 +1587,8 @@ export async function registerRoutes(
         rushFee: (rushFeeAmount || 0).toFixed(2),
         nickname: nickname || null,
         notes: JSON.stringify(quoteData),
+        estimatedDelivery: customerDueDate ? new Date(customerDueDate) : null,
+        scheduledProductionDate: productionDueDate ? new Date(productionDueDate) : null,
       });
       
       // Add status history entry
@@ -1709,7 +1714,8 @@ export async function registerRoutes(
         isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
         garmentTotal, imprintTotal, sizeUpchargeTotal,
         overheadAmount, overheadBaked, rushFeeAmount,
-        creditCardFeeEnabled, creditCardFeeRate, creditCardFeeAmount
+        creditCardFeeEnabled, creditCardFeeRate, creditCardFeeAmount,
+        customerDueDate, productionDueDate
       } = req.body;
       
       // Parse existing quote data from notes
@@ -1806,6 +1812,8 @@ export async function registerRoutes(
       if (contactPhone !== undefined) updateData.contactPhone = contactPhone;
       if (organization !== undefined) updateData.organizationName = organization;
       if (nickname !== undefined) updateData.nickname = nickname || null;
+      if (customerDueDate !== undefined) updateData.estimatedDelivery = customerDueDate ? new Date(customerDueDate) : null;
+      if (productionDueDate !== undefined) updateData.scheduledProductionDate = productionDueDate ? new Date(productionDueDate) : null;
       
       // Update the quote
       const updatedOrder = await storage.updateWholesaleOrder(order.id, updateData);
