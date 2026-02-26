@@ -308,9 +308,26 @@ export default function CreateQuote() {
       
       // Populate line items from quote
       if (data.items && data.items.length > 0) {
+        const quoteCategoryIds = [...new Set(data.items.map((item: any) => item.categoryId).filter(Boolean))];
+        const hasMultipleCategories = quoteCategoryIds.length > 1;
+        
+        const categoryIdMap = new Map<string, string>();
+        if (hasMultipleCategories) {
+          const newCategories: Category[] = quoteCategoryIds.map((catId: string, idx: number) => {
+            const newId = idx === 0 ? defaultCategoryId : crypto.randomUUID();
+            categoryIdMap.set(catId, newId);
+            return { id: newId, name: `Category ${idx + 1}`, isExpanded: true };
+          });
+          setCategories(newCategories);
+        } else {
+          if (quoteCategoryIds.length === 1) {
+            categoryIdMap.set(quoteCategoryIds[0], defaultCategoryId);
+          }
+        }
+        
         const existingItems: LineItem[] = data.items.map((item: any, index: number) => ({
           id: crypto.randomUUID(),
-          categoryId: item.categoryId || defaultCategoryId,
+          categoryId: categoryIdMap.get(item.categoryId) || defaultCategoryId,
           productId: item.productId || null,
           supplierStyleId: item.supplierStyleId || item.styleNumber || null,
           productName: item.productName || "",
