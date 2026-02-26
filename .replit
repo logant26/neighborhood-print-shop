@@ -4,7 +4,7 @@ hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["imagemagick", "ghostscript"]
+packages = ["imagemagick", "ghostscript", "pkg-config", "cairo", "pango", "libjpeg", "giflib", "librsvg", "pixman", "util-linux"]
 
 [[ports]]
 localPort = 5000

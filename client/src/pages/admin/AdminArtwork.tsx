@@ -101,6 +101,10 @@ export default function AdminArtwork() {
     enabled: orderIds.length > 0,
   }));
 
+  const { data: shopAssetsData } = useQuery<FilesResponse>({
+    queryKey: ["/api/admin/shop-assets/files"],
+  });
+
   const { data: allFilesData, isLoading: filesLoading } = useQuery<ArtworkItem[]>({
     queryKey: ["/api/admin/artwork/all", orderIds],
     enabled: orderIds.length > 0,
@@ -129,7 +133,12 @@ export default function AdminArtwork() {
   });
 
   const isLoading = ordersLoading || filesLoading;
-  const artworkItems = allFilesData || [];
+  const shopAssetItems: ArtworkItem[] = (shopAssetsData?.files || []).map((file) => ({
+    file,
+    orderNumber: "Shop Assets",
+    orderId: "shop-assets",
+  }));
+  const artworkItems = [...shopAssetItems, ...(allFilesData || [])];
 
   return (
     <div className="p-6 space-y-6">
