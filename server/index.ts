@@ -40,9 +40,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 }
 
 let stripeInitStarted = false;
+let stripeInitialized = false;
 
-async function initStripe() {
-  if (stripeInitStarted) return;
+async function initStripe(attempt = 1) {
+  if (stripeInitStarted && stripeInitialized) return;
   stripeInitStarted = true;
 
   const databaseUrl = process.env.DATABASE_URL;
@@ -53,11 +54,11 @@ async function initStripe() {
   }
 
   try {
-    console.log('Initializing Stripe schema...');
-    await withTimeout(runMigrations({ databaseUrl }), 15000, 'Stripe migrations');
+    console.log(`Initializing Stripe schema... (attempt ${attempt})`);
+    await withTimeout(runMigrations({ databaseUrl }), 30000, 'Stripe migrations');
     console.log('Stripe schema ready');
 
-    const stripeSync = await withTimeout(getStripeSync(), 10000, 'Stripe sync client');
+    const stripeSync = await withTimeout(getStripeSync(), 20000, 'Stripe sync client');
 
     const domain = process.env.REPLIT_DOMAINS?.split(',')[0] || process.env.REPLIT_DEV_DOMAIN;
     if (!domain) {
@@ -68,7 +69,7 @@ async function initStripe() {
       try {
         const result = await withTimeout(
           stripeSync.findOrCreateManagedWebhook(`${webhookBaseUrl}/api/stripe/webhook`),
-          10000,
+          15000,
           'Webhook setup'
         );
         if (result?.webhook?.url) {
@@ -81,6 +82,8 @@ async function initStripe() {
       }
     }
 
+    stripeInitialized = true;
+
     console.log('Syncing Stripe data...');
     stripeSync.syncBackfill()
       .then(() => {
@@ -91,6 +94,14 @@ async function initStripe() {
       });
   } catch (error) {
     console.error('Failed to initialize Stripe:', error);
+    if (attempt < 3) {
+      const delay = attempt * 10000;
+      console.log(`Retrying Stripe init in ${delay / 1000}s...`);
+      stripeInitStarted = false;
+      setTimeout(() => initStripe(attempt + 1), delay);
+    } else {
+      console.error('Stripe initialization failed after 3 attempts');
+    }
   }
 }
 
