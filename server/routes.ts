@@ -1917,15 +1917,6 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/admin/shop-assets/files", requireAdmin, async (req, res) => {
-    try {
-      const files = await storage.getOrderDesignFiles("shop-assets");
-      res.json({ success: true, files });
-    } catch (error) {
-      res.status(500).json({ success: false, error: "Failed to fetch shop assets" });
-    }
-  });
-
   // Admin: Calendar events
   app.get("/api/admin/calendar", requireAdmin, async (req, res) => {
     try {
