@@ -8,6 +8,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { HelpCircle, Mail } from "lucide-react";
+import SEOHead from "@/components/SEOHead";
 
 const faqs = [
   {
@@ -120,6 +121,7 @@ const faqs = [
 export default function FAQ() {
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Frequently Asked Questions" description="Common questions about custom apparel orders, pricing, turnaround times, artwork requirements, and more. Find answers to your printing questions." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">

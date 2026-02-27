@@ -1,9 +1,11 @@
 import Footer from "@/components/Footer";
+import SEOHead from "@/components/SEOHead";
 import { FileText } from "lucide-react";
 
 export default function Terms() {
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Terms of Service" description="Terms and conditions for ordering custom apparel from Neighborhood Print Shop. Production policies, payment terms, and more." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">

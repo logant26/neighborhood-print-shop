@@ -2,10 +2,12 @@ import { Heart, ExternalLink, Users, BookOpen, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import Footer from "@/components/Footer";
+import SEOHead from "@/components/SEOHead";
 
 export default function Mission() {
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Our Mission" description="Every order supports Home Front Ministries' Gospel education and training programs. Learn how your custom apparel purchase makes a difference in our community." />
       <main className="flex-1">
         <div className="bg-primary/5 py-16">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">

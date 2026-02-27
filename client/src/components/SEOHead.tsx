@@ -103,9 +103,17 @@ export default function SEOHead({
       Object.assign(baseSchema, {
         "@type": "LocalBusiness",
         name: siteName,
-        description: "Custom apparel printing including screen printing and DTF. Serving businesses, teams, and organizations.",
+        description: "Custom apparel printing including screen printing, DTF, and embroidery. Serving businesses, teams, and organizations in Charlotte, NC.",
+        url: "https://neighborhoodclt.com",
+        telephone: "(704) 286-6505",
+        email: "support@neighborhoodclt.com",
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: "Charlotte",
+          addressRegion: "NC",
+          addressCountry: "US",
+        },
         priceRange: "$$",
-        servesCuisine: "Custom Apparel",
         hasOfferCatalog: {
           "@type": "OfferCatalog",
           name: "Custom Apparel Services",
@@ -122,6 +130,13 @@ export default function SEOHead({
               itemOffered: {
                 "@type": "Service",
                 name: "DTF Printing",
+              },
+            },
+            {
+              "@type": "Offer",
+              itemOffered: {
+                "@type": "Service",
+                name: "Embroidery",
               },
             },
             {

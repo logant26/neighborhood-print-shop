@@ -1,8 +1,10 @@
 import Footer from "@/components/Footer";
+import SEOHead from "@/components/SEOHead";
 
 export default function About() {
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="About Us" description="Learn about Neighborhood Print Shop - custom apparel printing that supports Home Front Ministries' Gospel education and training programs in Charlotte, NC." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

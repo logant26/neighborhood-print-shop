@@ -1,9 +1,11 @@
 import Footer from "@/components/Footer";
+import SEOHead from "@/components/SEOHead";
 import { Shield } from "lucide-react";
 
 export default function Privacy() {
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Privacy Policy" description="How Neighborhood Print Shop collects, uses, and protects your personal information when you use our custom apparel services." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">

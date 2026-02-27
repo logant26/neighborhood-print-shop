@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { BlogPost } from "@shared/schema";
+import SEOHead from "@/components/SEOHead";
 
 export default function Blog() {
   const { data, isLoading } = useQuery<{ success: boolean; posts: BlogPost[] }>({
@@ -25,6 +26,7 @@ export default function Blog() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Blog - Custom Apparel Tips & News" description="Tips, guides, and news about custom apparel printing, screen printing, embroidery, and DTF. Stay informed with Neighborhood Print Shop." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

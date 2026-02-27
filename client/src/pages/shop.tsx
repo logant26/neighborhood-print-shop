@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, ShoppingCart, Shirt, X, Minus, Plus, Trash2, CreditCard, ChevronRight, Info, Palette, Check } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { RetailProduct } from "@shared/schema";
+import SEOHead from "@/components/SEOHead";
 
 interface RetailProductsResponse {
   success: boolean;
@@ -181,6 +182,7 @@ export default function Shop({ onAddToCart }: ShopProps) {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Shop Custom Apparel" description="Browse and purchase pre-designed custom apparel including t-shirts, hoodies, and more. Quality screen printed and embroidered products ready to order." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

@@ -15,6 +15,7 @@ import {
   Store, Calendar, DollarSign, Package, ArrowRight, ArrowLeft, 
   Check, Users, Clock, Shirt, Plus, Trash2, Settings, Loader2
 } from "lucide-react";
+import SEOHead from "@/components/SEOHead";
 
 interface StoreProduct {
   id: number;
@@ -415,6 +416,7 @@ export default function CustomStores() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Custom Fundraising Stores" description="Create your own online store for fundraising, team spirit wear, or organization merchandise. We handle printing, fulfillment, and shipping." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

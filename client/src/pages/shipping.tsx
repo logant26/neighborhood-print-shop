@@ -1,4 +1,5 @@
 import Footer from "@/components/Footer";
+import SEOHead from "@/components/SEOHead";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,6 +8,7 @@ import { Truck, Package, MapPin, Clock, CheckCircle } from "lucide-react";
 export default function Shipping() {
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Shipping Information" description="Shipping policies and delivery information for custom apparel orders. Free local pickup in Charlotte, NC. Standard and expedited shipping available." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">

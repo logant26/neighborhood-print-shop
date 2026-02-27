@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loader2, CreditCard, FileText, UserPlus } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { PrintMethod, ShippingMethod } from "@shared/pricing";
+import SEOHead from "@/components/SEOHead";
 
 interface OrderData {
   garment: string;
@@ -296,6 +297,7 @@ export default function Wholesale() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Wholesale Custom Apparel Orders" description="Order custom printed apparel in bulk. Screen printing, DTF, and embroidery for businesses, teams, events, and organizations. Get a free quote today." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

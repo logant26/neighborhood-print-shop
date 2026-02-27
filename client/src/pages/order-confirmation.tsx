@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams } from "wouter";
+import SEOHead from "@/components/SEOHead";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -126,6 +127,7 @@ export default function OrderConfirmation() {
 
   return (
     <div className="min-h-screen bg-background">
+      <SEOHead title="Order Confirmation" description="Thank you for your order! View your order details and confirmation from Neighborhood Print Shop." />
       <div className="container max-w-2xl mx-auto py-12 px-4">
         <div className="text-center mb-8">
           {isPaid ? (

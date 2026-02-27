@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
+import SEOHead from "@/components/SEOHead";
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -85,6 +86,7 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="My Account" description="View your order history, track current orders, and manage your Neighborhood Print Shop account." />
       <main className="flex-1">
         <div className="bg-muted/30 py-8">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">

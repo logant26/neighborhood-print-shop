@@ -8,6 +8,7 @@ import {
   Printer, Sparkles, Palette, Zap, CheckCircle, ArrowRight,
   Clock, DollarSign, Users, Award
 } from "lucide-react";
+import SEOHead from "@/components/SEOHead";
 
 const services = {
   "screen-printing": {
@@ -114,6 +115,7 @@ export default function Services() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title={service.title + " Services"} description={service.description} />
       <main className="flex-1">
         <div className="bg-primary text-primary-foreground py-16">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

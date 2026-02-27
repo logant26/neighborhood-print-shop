@@ -59,6 +59,7 @@ Preferred communication style: Simple, everyday language.
 - **Email Service**: Resend integration for order confirmations, abandoned cart recovery, and admin notifications (new orders, quotes ready).
 - **PWA Support**: Manifest, service worker, and mobile optimization for installability and offline access.
 - **Quote Generation**: PDF quote generation for customer approval.
+- **SEO**: Per-page meta tags, Open Graph, Twitter Cards, and JSON-LD structured data via `SEOHead` component on all 20 public pages. Server-side meta tag injection in production (`server/seo.ts` + `server/static.ts`) for social media crawler compatibility.
 
 ## External Dependencies
 

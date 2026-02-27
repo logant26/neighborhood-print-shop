@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import SEOHead from "@/components/SEOHead";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -186,6 +187,7 @@ export default function OrderTracking() {
 
   return (
     <div className="min-h-screen bg-background">
+      <SEOHead title="Track Your Order" description="Check the status of your custom apparel order. Enter your order number to see production progress, estimated delivery, and tracking information." />
       <div className="container max-w-4xl mx-auto py-8 px-4">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold mb-2">Track Your Order</h1>

@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import Footer from "@/components/Footer";
 import { useToast } from "@/hooks/use-toast";
 import { Mail, Phone, Send } from "lucide-react";
+import SEOHead from "@/components/SEOHead";
 
 export default function Contact() {
   const { toast } = useToast();
@@ -35,6 +36,7 @@ export default function Contact() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Contact Us" description="Get in touch with Neighborhood Print Shop. Call (704) 286-6505, email support@neighborhoodclt.com, or fill out our contact form for a free quote." />
       <main className="flex-1">
         <div className="bg-muted/30 py-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

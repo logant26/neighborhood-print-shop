@@ -4,6 +4,7 @@ import { CheckCircle, Package, ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Footer from "@/components/Footer";
+import SEOHead from "@/components/SEOHead";
 
 const CART_STORAGE_KEY = "nps_cart";
 
@@ -28,6 +29,7 @@ export default function ShopSuccess() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <SEOHead title="Order Confirmed" description="Thank you for your purchase from Neighborhood Print Shop! Your order has been confirmed." />
       <main className="flex-1 flex items-center justify-center p-4">
         <Card className="max-w-md w-full text-center">
           <CardHeader>
