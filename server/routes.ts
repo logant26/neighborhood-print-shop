@@ -162,6 +162,69 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
 
+  app.get("/sitemap.xml", async (_req, res) => {
+    try {
+      const domain = process.env.REPLIT_DOMAINS?.split(",")[0]
+        ? "https://" + process.env.REPLIT_DOMAINS.split(",")[0]
+        : "https://neighborhoodclt.com";
+
+      const staticPages = [
+        { url: "/", priority: "1.0", changefreq: "weekly" },
+        { url: "/shop", priority: "0.9", changefreq: "weekly" },
+        { url: "/wholesale", priority: "0.9", changefreq: "monthly" },
+        { url: "/custom-stores", priority: "0.8", changefreq: "monthly" },
+        { url: "/services/screen-printing", priority: "0.8", changefreq: "monthly" },
+        { url: "/services/embroidery", priority: "0.8", changefreq: "monthly" },
+        { url: "/services/design", priority: "0.7", changefreq: "monthly" },
+        { url: "/services/rush", priority: "0.7", changefreq: "monthly" },
+        { url: "/about", priority: "0.7", changefreq: "monthly" },
+        { url: "/contact", priority: "0.7", changefreq: "monthly" },
+        { url: "/mission", priority: "0.7", changefreq: "monthly" },
+        { url: "/blog", priority: "0.8", changefreq: "weekly" },
+        { url: "/faq", priority: "0.6", changefreq: "monthly" },
+        { url: "/shipping", priority: "0.5", changefreq: "monthly" },
+        { url: "/returns", priority: "0.5", changefreq: "monthly" },
+        { url: "/size-guide", priority: "0.5", changefreq: "monthly" },
+        { url: "/privacy", priority: "0.3", changefreq: "yearly" },
+        { url: "/terms", priority: "0.3", changefreq: "yearly" },
+        { url: "/track-order", priority: "0.6", changefreq: "monthly" },
+      ];
+
+      const blogPosts = await storage.getBlogPosts(true);
+
+      const urls = staticPages.map(
+        (p) =>
+          `  <url>\n    <loc>${domain}${p.url}</loc>\n    <changefreq>${p.changefreq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>`
+      );
+
+      for (const post of blogPosts) {
+        const lastmod = post.updatedAt || post.createdAt;
+        urls.push(
+          `  <url>\n    <loc>${domain}/blog/${post.slug}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.6</priority>${lastmod ? `\n    <lastmod>${new Date(lastmod).toISOString().split("T")[0]}</lastmod>` : ""}\n  </url>`
+        );
+      }
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`;
+
+      res.set("Content-Type", "application/xml");
+      res.send(xml);
+    } catch (error) {
+      console.error("Sitemap error:", error);
+      res.status(500).send("Error generating sitemap");
+    }
+  });
+
+  app.get("/robots.txt", (_req, res) => {
+    const domain = process.env.REPLIT_DOMAINS?.split(",")[0]
+      ? "https://" + process.env.REPLIT_DOMAINS.split(",")[0]
+      : "https://neighborhoodclt.com";
+
+    const robots = `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${domain}/sitemap.xml`;
+
+    res.set("Content-Type", "text/plain");
+    res.send(robots);
+  });
+
   app.post("/api/quote/calculate", async (req, res) => {
     try {
       const data = quoteRequestSchema.parse(req.body);
