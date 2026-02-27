@@ -1614,39 +1614,73 @@ export async function registerRoutes(
       // Send email to customer if requested
       if (sendEmail && contactEmail) {
         const hasMockups = mockups && mockups.length > 0 && mockups.some((m: any) => m.imageUrl);
-        if (hasMockups) {
-          const { sendHtmlEmail } = await import("./emailService");
-          const siteUrl = process.env.REPLIT_DOMAINS?.split(',')[0] ? 'https://' + process.env.REPLIT_DOMAINS.split(',')[0] : 'http://localhost:5000';
-          const trackingUrl = `${siteUrl}/track-order?order=${orderNumber}`;
-          const mockupsHtml = mockups.filter((m: any) => m.imageUrl).map((m: any) => `
-            <div style="margin-bottom: 16px; text-align: center;">
-              <img src="${m.imageUrl.startsWith('/') ? siteUrl + m.imageUrl : m.imageUrl}" alt="${m.name || 'Mockup'}" style="max-width: 100%; max-height: 400px; border-radius: 8px; border: 1px solid #e5e7eb;" />
-              ${m.name ? `<p style="color: #666; font-size: 14px; margin-top: 8px;">${m.name}</p>` : ''}
-            </div>
-          `).join('');
-          const html = `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2 style="color: #333;">Your Quote from Neighborhood Print Shop</h2>
-              <p>Hello ${contactName || 'Customer'},</p>
-              <p>Thank you for your quote request! Here are your mockups:</p>
-              ${mockupsHtml}
-              <p>Reference Number: <strong>${orderNumber}</strong></p>
-              ${totalPrice ? `<p>Estimated Total: <strong>$${Number(totalPrice).toFixed(2)}</strong></p>` : ''}
-              <div style="margin: 30px 0; text-align: center;">
-                <a href="${trackingUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Quote Details</a>
+        const user = req.user as any;
+        let emailSubject = '';
+        let emailText = '';
+        
+        try {
+          if (hasMockups) {
+            const { sendHtmlEmail } = await import("./emailService");
+            const siteUrl = process.env.REPLIT_DOMAINS?.split(',')[0] ? 'https://' + process.env.REPLIT_DOMAINS.split(',')[0] : 'http://localhost:5000';
+            const trackingUrl = `${siteUrl}/track-order?order=${orderNumber}`;
+            const mockupsHtml = mockups.filter((m: any) => m.imageUrl).map((m: any) => `
+              <div style="margin-bottom: 16px; text-align: center;">
+                <img src="${m.imageUrl.startsWith('/') ? siteUrl + m.imageUrl : m.imageUrl}" alt="${m.name || 'Mockup'}" style="max-width: 100%; max-height: 400px; border-radius: 8px; border: 1px solid #e5e7eb;" />
+                ${m.name ? `<p style="color: #666; font-size: 14px; margin-top: 8px;">${m.name}</p>` : ''}
               </div>
-              <p style="color: #666; font-size: 14px;">Reply to this email or contact us at support@neighborhoodclt.com with any questions.</p>
-              <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
-              <p style="color: #999; font-size: 12px;">All proceeds support Home Front ministries' Gospel education and training programs.</p>
-              <p style="color: #999; font-size: 12px;">Neighborhood Print Shop</p>
-            </div>
-          `;
-          sendHtmlEmail(contactEmail, `Quote Ready - ${orderNumber} - Neighborhood Print Shop`, html, `Your quote ${orderNumber} is ready. View at: ${trackingUrl}`)
-            .catch(err => console.error("Quote email error:", err));
-        } else {
-          const { sendQuoteConfirmation } = await import("./emailService");
-          sendQuoteConfirmation(contactEmail, orderNumber, contactName, totalPrice || 0)
-            .catch(err => console.error("Quote email error:", err));
+            `).join('');
+            emailSubject = `Quote Ready - ${orderNumber} - Neighborhood Print Shop`;
+            emailText = `Your quote ${orderNumber} is ready. View at: ${trackingUrl}`;
+            const html = `
+              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <h2 style="color: #333;">Your Quote from Neighborhood Print Shop</h2>
+                <p>Hello ${contactName || 'Customer'},</p>
+                <p>Thank you for your quote request! Here are your mockups:</p>
+                ${mockupsHtml}
+                <p>Reference Number: <strong>${orderNumber}</strong></p>
+                ${totalPrice ? `<p>Estimated Total: <strong>$${Number(totalPrice).toFixed(2)}</strong></p>` : ''}
+                <div style="margin: 30px 0; text-align: center;">
+                  <a href="${trackingUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Quote Details</a>
+                </div>
+                <p style="color: #666; font-size: 14px;">Reply to this email or contact us at support@neighborhoodclt.com with any questions.</p>
+                <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+                <p style="color: #999; font-size: 12px;">All proceeds support Home Front ministries' Gospel education and training programs.</p>
+                <p style="color: #999; font-size: 12px;">Neighborhood Print Shop</p>
+              </div>
+            `;
+            await sendHtmlEmail(contactEmail, emailSubject, html, emailText);
+          } else {
+            const { sendQuoteConfirmation } = await import("./emailService");
+            emailSubject = `Quote Confirmation - ${orderNumber} - Neighborhood Print Shop`;
+            emailText = `Your quote ${orderNumber} has been created.`;
+            await sendQuoteConfirmation(contactEmail, orderNumber, contactName, totalPrice || 0);
+          }
+          
+          // Log the email so it appears in admin Messages tab
+          await storage.createEmailLog({
+            orderId: order.id,
+            recipientEmail: contactEmail,
+            recipientName: contactName || null,
+            emailType: "quote",
+            subject: emailSubject,
+            body: emailText,
+            status: "sent",
+            sentAt: new Date(),
+            sentBy: user?.id || null,
+          });
+        } catch (emailError: any) {
+          console.error("Quote email error:", emailError);
+          await storage.createEmailLog({
+            orderId: order.id,
+            recipientEmail: contactEmail,
+            recipientName: contactName || null,
+            emailType: "quote",
+            subject: emailSubject || `Quote - ${orderNumber}`,
+            body: emailText || '',
+            status: "failed",
+            sentBy: user?.id || null,
+            errorMessage: emailError.message,
+          }).catch(err => console.error("Email log error:", err));
         }
       }
       
@@ -1717,7 +1751,7 @@ export async function registerRoutes(
         totalQuantity, itemTotal, feesTotal, salesTax, totalPrice,
         customerDiscountPercent, customerDiscountAmount,
         manualDiscountEnabled, manualDiscountType, manualDiscountValue, manualDiscountAmount, manualDiscountNote,
-        isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
+        sendEmail, isRush, rushOrder, taxExempt, shippingCost, shippingMethod,
         garmentTotal, imprintTotal, sizeUpchargeTotal,
         overheadAmount, overheadBaked, rushFeeAmount,
         creditCardFeeEnabled, creditCardFeeRate, creditCardFeeAmount,
@@ -1837,6 +1871,88 @@ export async function registerRoutes(
           company: organization || order.organizationName || null,
           incrementOrders: false,
         }).catch(err => console.error("Customer upsert error:", err));
+      }
+      
+      // Send email to customer if requested
+      if (sendEmail && finalEmail) {
+        const finalName = contactName || order.contactName || 'Customer';
+        const orderNum = updatedOrder?.orderNumber || order.orderNumber;
+        const rawTotal = totalPrice ?? (order.totalPrice ? parseFloat(order.totalPrice) : 0);
+        const finalTotal = isFinite(rawTotal) ? rawTotal : 0;
+        const allMockups = mockups ?? existingQuoteData.mockups ?? [];
+        const hasMockups = allMockups.length > 0 && allMockups.some((m: any) => m.imageUrl);
+        const user = req.user as any;
+        
+        let emailSubject = '';
+        let emailHtml = '';
+        let emailText = '';
+        
+        try {
+          const siteUrl = process.env.REPLIT_DOMAINS?.split(',')[0] ? 'https://' + process.env.REPLIT_DOMAINS.split(',')[0] : 'http://localhost:5000';
+          const trackingUrl = `${siteUrl}/track-order?order=${orderNum}`;
+          
+          if (hasMockups) {
+            const { sendHtmlEmail } = await import("./emailService");
+            const mockupsHtml = allMockups.filter((m: any) => m.imageUrl).map((m: any) => `
+              <div style="margin-bottom: 16px; text-align: center;">
+                <img src="${m.imageUrl.startsWith('/') ? siteUrl + m.imageUrl : m.imageUrl}" alt="${m.name || 'Mockup'}" style="max-width: 100%; max-height: 400px; border-radius: 8px; border: 1px solid #e5e7eb;" />
+                ${m.name ? `<p style="color: #666; font-size: 14px; margin-top: 8px;">${m.name}</p>` : ''}
+              </div>
+            `).join('');
+            emailSubject = `Updated Quote - ${orderNum} - Neighborhood Print Shop`;
+            emailHtml = `
+              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <h2 style="color: #333;">Your Updated Quote from Neighborhood Print Shop</h2>
+                <p>Hello ${finalName},</p>
+                <p>Your quote has been updated! Here are your mockups:</p>
+                ${mockupsHtml}
+                <p>Reference Number: <strong>${orderNum}</strong></p>
+                ${finalTotal ? `<p>Estimated Total: <strong>$${Number(finalTotal).toFixed(2)}</strong></p>` : ''}
+                <div style="margin: 30px 0; text-align: center;">
+                  <a href="${trackingUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Quote Details</a>
+                </div>
+                <p style="color: #666; font-size: 14px;">Reply to this email or contact us at support@neighborhoodclt.com with any questions.</p>
+                <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+                <p style="color: #999; font-size: 12px;">All proceeds support Home Front ministries' Gospel education and training programs.</p>
+                <p style="color: #999; font-size: 12px;">Neighborhood Print Shop</p>
+              </div>
+            `;
+            emailText = `Your quote ${orderNum} has been updated. View at: ${trackingUrl}`;
+            await sendHtmlEmail(finalEmail, emailSubject, emailHtml, emailText);
+          } else {
+            const { sendQuoteConfirmation } = await import("./emailService");
+            emailSubject = `Quote Updated - ${orderNum} - Neighborhood Print Shop`;
+            emailText = `Your quote ${orderNum} has been updated.`;
+            await sendQuoteConfirmation(finalEmail, orderNum, finalName, finalTotal || 0);
+          }
+          
+          // Log the email in email_log so it appears in admin Messages tab
+          await storage.createEmailLog({
+            orderId: order.id,
+            recipientEmail: finalEmail,
+            recipientName: finalName,
+            emailType: "quote",
+            subject: emailSubject,
+            body: emailText || emailHtml,
+            status: "sent",
+            sentAt: new Date(),
+            sentBy: user?.id || null,
+          });
+        } catch (emailError: any) {
+          console.error("Quote update email error:", emailError);
+          // Log the failed email attempt
+          await storage.createEmailLog({
+            orderId: order.id,
+            recipientEmail: finalEmail,
+            recipientName: finalName || null,
+            emailType: "quote",
+            subject: emailSubject || `Quote Updated - ${orderNum}`,
+            body: emailText || '',
+            status: "failed",
+            sentBy: user?.id || null,
+            errorMessage: emailError.message,
+          }).catch(err => console.error("Email log error:", err));
+        }
       }
       
       res.json({ success: true, order: updatedOrder });
