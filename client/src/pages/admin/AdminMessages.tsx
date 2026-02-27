@@ -610,7 +610,7 @@ export default function AdminMessages() {
                     <SelectItem value="none">No order</SelectItem>
                     {orders.map((order) => (
                       <SelectItem key={order.id} value={order.id}>
-                        {order.orderNumber} - {order.contactName}
+                        {order.nickname ? `${order.nickname} (${order.orderNumber})` : `${order.orderNumber} - ${order.contactName}`}
                       </SelectItem>
                     ))}
                   </SelectContent>
