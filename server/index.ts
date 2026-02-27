@@ -13,6 +13,24 @@ import { startHourlySanMarSync } from "./sanmarService";
 const app = express();
 const httpServer = createServer(app);
 
+let appReady = false;
+
+app.use((req, res, next) => {
+  if (req.path === '/health') {
+    return res.status(200).json({ status: appReady ? 'ok' : 'starting', timestamp: new Date().toISOString() });
+  }
+
+  if (appReady) {
+    return next();
+  }
+
+  if (req.path.startsWith('/api')) {
+    return next();
+  }
+
+  res.status(200).send(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Neighborhood Print Shop</title><meta http-equiv="refresh" content="2"></head><body style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:system-ui;background:#111;color:#fff;margin:0"><div style="width:40px;height:40px;border:3px solid #333;border-top:3px solid #fff;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:16px"></div><p style="opacity:0.7;font-size:14px">Loading...</p><style>@keyframes spin{to{transform:rotate(360deg)}}</style></body></html>`);
+});
+
 declare module "http" {
   interface IncomingMessage {
     rawBody: unknown;
@@ -172,20 +190,6 @@ app.use((req, res, next) => {
 
 const port = parseInt(process.env.PORT || "5000", 10);
 
-// Health check endpoint - responds immediately for deployment verification
-app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-let appReady = false;
-
-app.use((req, res, next) => {
-  if (appReady || req.path.startsWith('/api') || req.path === '/health') {
-    return next();
-  }
-  res.status(200).send(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Neighborhood Print Shop</title><meta http-equiv="refresh" content="1"></head><body style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:system-ui;background:#111;color:#fff;margin:0"><div style="width:40px;height:40px;border:3px solid #333;border-top:3px solid #fff;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:16px"></div><p style="opacity:0.7;font-size:14px">Loading...</p><style>@keyframes spin{to{transform:rotate(360deg)}}</style></body></html>`);
-});
-
 // Start listening IMMEDIATELY so health checks pass during deployment
 httpServer.listen(
   {
@@ -253,6 +257,7 @@ async function initializeApp() {
           WHERE nickname IS NULL 
             AND notes IS NOT NULL 
             AND notes != ''
+            AND notes LIKE '{%'
             AND (notes::jsonb->>'nickname') IS NOT NULL
             AND (notes::jsonb->>'nickname') != ''
         `);
