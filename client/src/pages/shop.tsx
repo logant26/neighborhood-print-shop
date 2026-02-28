@@ -226,21 +226,35 @@ export default function Shop({ onAddToCart }: ShopProps) {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {products.map((product) => (
+              {products.map((product, index) => (
                 <Card
                   key={product.id}
                   className="overflow-hidden cursor-pointer hover-elevate"
                   onClick={() => openProductModal(product)}
                   data-testid={`product-card-${product.id}`}
                 >
-                  <div className="aspect-square bg-muted relative overflow-hidden">
+                  <div className="aspect-square bg-muted relative overflow-hidden shimmer-bg">
                     {product.imageUrl ? (
                       <img
                         src={product.imageUrl}
                         alt={product.name}
-                        loading="lazy"
+                        width={400}
+                        height={400}
+                        loading={index < 4 ? "eager" : "lazy"}
                         decoding="async"
+                        fetchPriority={index < 4 ? "high" : "auto"}
                         className="w-full h-full object-cover transition-opacity duration-300"
+                        onLoad={(e) => {
+                          (e.target as HTMLImageElement).style.opacity = '1';
+                          const parent = (e.target as HTMLImageElement).parentElement;
+                          if (parent) parent.classList.remove('shimmer-bg');
+                        }}
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                          const parent = (e.target as HTMLImageElement).parentElement;
+                          if (parent) parent.classList.remove('shimmer-bg');
+                        }}
+                        style={{ opacity: 0 }}
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">

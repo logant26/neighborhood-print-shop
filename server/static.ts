@@ -16,8 +16,10 @@ export function serveStatic(app: Express) {
     setHeaders: (res, filePath) => {
       if (noCacheFiles.some(f => filePath.endsWith(f))) {
         res.setHeader('Cache-Control', 'no-cache');
-      } else if (filePath.includes('/assets/')) {
+      } else if (filePath.includes('/assets/') || filePath.includes('/products/')) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (filePath.match(/\.(png|jpg|jpeg|gif|webp|svg|avif|ico)$/i)) {
+        res.setHeader('Cache-Control', 'public, max-age=2592000');
       } else {
         res.setHeader('Cache-Control', 'public, max-age=3600');
       }
