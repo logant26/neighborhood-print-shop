@@ -23,6 +23,7 @@ export default function Navbar({ cartItemCount = 0, onCartClick }: NavbarProps) 
     { href: "/", label: "Home" },
     { href: "/wholesale", label: "Wholesale Orders" },
     { href: "/shop", label: "Shop Retail" },
+    { href: "/custom-stores", label: "Custom Stores" },
     { href: "/track-order", label: "Track Order" },
     { href: "/about", label: "About" },
     { href: "/mission", label: "Our Mission" },
