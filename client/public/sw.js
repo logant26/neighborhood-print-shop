@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const STATIC_CACHE = 'nps-static-' + CACHE_VERSION;
 const DYNAMIC_CACHE = 'nps-dynamic-' + CACHE_VERSION;
 
