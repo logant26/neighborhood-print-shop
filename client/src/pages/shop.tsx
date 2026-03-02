@@ -242,7 +242,6 @@ export default function Shop({ onAddToCart }: ShopProps) {
                         height={400}
                         loading={index < 4 ? "eager" : "lazy"}
                         decoding="async"
-                        fetchPriority={index < 4 ? "high" : "auto"}
                         className="w-full h-full object-cover transition-opacity duration-300"
                         onLoad={(e) => {
                           (e.target as HTMLImageElement).style.opacity = '1';
