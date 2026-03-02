@@ -9,12 +9,15 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Footer from "@/components/Footer";
 import { useToast } from "@/hooks/use-toast";
+import { useUpload } from "@/hooks/use-upload";
 import { apiRequest } from "@/lib/queryClient";
 import { 
   Store, Calendar, DollarSign, Package, ArrowRight, ArrowLeft, 
-  Check, Users, Clock, Shirt, Plus, Trash2, Settings, Loader2, Search, X
+  Check, Users, Clock, Shirt, Plus, Trash2, Settings, Loader2, Search, X,
+  Upload, Image, Palette, Phone, Target
 } from "lucide-react";
 import SEOHead from "@/components/SEOHead";
 import type { ProductCategory, SupplierProduct } from "@shared/schema";
@@ -98,10 +101,46 @@ export default function CustomStores() {
     endDate: "",
     contactEmail: "",
     contactPhone: "",
+    logoUrl: "",
+    bannerUrl: "",
+    primaryColor: "#2563eb",
+    secondaryColor: "#1e40af",
+    organizationType: "",
+    fundraisingGoal: "",
   });
   const [selectedProducts, setSelectedProducts] = useState<SelectedStoreProduct[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [productSearch, setProductSearch] = useState("");
+
+  const logoUpload = useUpload({
+    onSuccess: (response) => {
+      setStoreData(prev => ({ ...prev, logoUrl: response.objectPath }));
+      toast({ title: "Logo uploaded", description: "Your logo has been uploaded successfully." });
+    },
+    onError: () => {
+      toast({ title: "Upload failed", description: "Failed to upload logo. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const bannerUpload = useUpload({
+    onSuccess: (response) => {
+      setStoreData(prev => ({ ...prev, bannerUrl: response.objectPath }));
+      toast({ title: "Banner uploaded", description: "Your banner has been uploaded successfully." });
+    },
+    onError: () => {
+      toast({ title: "Upload failed", description: "Failed to upload banner. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) await logoUpload.uploadFile(file);
+  };
+
+  const handleBannerChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) await bannerUpload.uploadFile(file);
+  };
 
   const { data: categoriesData, isLoading: isLoadingCategories } = useQuery<CategoriesResponse>({
     queryKey: ["/api/catalog/categories"],
@@ -176,6 +215,13 @@ export default function CustomStores() {
         slug: storeData.storeUrl,
         description: storeData.description || undefined,
         contactEmail: storeData.contactEmail,
+        phone: storeData.contactPhone || undefined,
+        logoUrl: storeData.logoUrl || undefined,
+        bannerUrl: storeData.bannerUrl || undefined,
+        primaryColor: storeData.primaryColor || undefined,
+        secondaryColor: storeData.secondaryColor || undefined,
+        organizationType: storeData.organizationType || undefined,
+        fundraisingGoal: storeData.fundraisingGoal ? storeData.fundraisingGoal : undefined,
         startDate: today.toISOString(),
         endDate: endDate.toISOString(),
         isActive: true,
@@ -205,7 +251,7 @@ export default function CustomStores() {
         description: `Your store "${store.name}" is now live! Share the link with your customers.`,
       });
       setStep(1);
-      setStoreData({ storeName: "", storeUrl: "", description: "", endDate: "", contactEmail: "", contactPhone: "" });
+      setStoreData({ storeName: "", storeUrl: "", description: "", endDate: "", contactEmail: "", contactPhone: "", logoUrl: "", bannerUrl: "", primaryColor: "#2563eb", secondaryColor: "#1e40af", organizationType: "", fundraisingGoal: "" });
       setSelectedProducts([]);
       setSelectedCategory("");
     },
@@ -293,6 +339,195 @@ export default function CustomStores() {
                 />
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="organizationType">Organization Type</Label>
+                <Select
+                  value={storeData.organizationType}
+                  onValueChange={(value) => setStoreData(prev => ({ ...prev, organizationType: value }))}
+                >
+                  <SelectTrigger data-testid="select-organization-type">
+                    <SelectValue placeholder="Select organization type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sports_team">Sports Team</SelectItem>
+                    <SelectItem value="school">School</SelectItem>
+                    <SelectItem value="church_nonprofit">Church / Nonprofit</SelectItem>
+                    <SelectItem value="fundraising_campaign">Fundraising Campaign</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Separator />
+
+              <div>
+                <Label className="text-base font-medium flex items-center gap-2">
+                  <Image className="h-4 w-4" />
+                  Branding (optional)
+                </Label>
+                <p className="text-sm text-muted-foreground mb-4">Add your logo and banner to personalize your store</p>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Logo</Label>
+                  <div className="border rounded-md p-4 flex flex-col items-center gap-3">
+                    {storeData.logoUrl ? (
+                      <div className="relative">
+                        <img
+                          src={`/api/uploads/${storeData.logoUrl}`}
+                          alt="Store logo"
+                          className="h-20 w-20 object-contain rounded-md border"
+                          data-testid="img-store-logo"
+                        />
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="absolute -top-2 -right-2"
+                          onClick={() => setStoreData(prev => ({ ...prev, logoUrl: "" }))}
+                          data-testid="button-remove-logo"
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="h-20 w-20 rounded-md border border-dashed flex items-center justify-center bg-muted/50">
+                        <Upload className="h-6 w-6 text-muted-foreground" />
+                      </div>
+                    )}
+                    <label className="cursor-pointer">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleLogoChange}
+                        disabled={logoUpload.isUploading}
+                        data-testid="input-logo-upload"
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={logoUpload.isUploading}
+                        asChild
+                      >
+                        <span data-testid="button-upload-logo">
+                          {logoUpload.isUploading ? (
+                            <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Uploading...</>
+                          ) : (
+                            <><Upload className="h-3 w-3 mr-1" /> Upload Logo</>
+                          )}
+                        </span>
+                      </Button>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Banner Image</Label>
+                  <div className="border rounded-md p-4 flex flex-col items-center gap-3">
+                    {storeData.bannerUrl ? (
+                      <div className="relative w-full">
+                        <img
+                          src={`/api/uploads/${storeData.bannerUrl}`}
+                          alt="Store banner"
+                          className="h-20 w-full object-cover rounded-md border"
+                          data-testid="img-store-banner"
+                        />
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="absolute -top-2 -right-2"
+                          onClick={() => setStoreData(prev => ({ ...prev, bannerUrl: "" }))}
+                          data-testid="button-remove-banner"
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="h-20 w-full rounded-md border border-dashed flex items-center justify-center bg-muted/50">
+                        <Image className="h-6 w-6 text-muted-foreground" />
+                      </div>
+                    )}
+                    <label className="cursor-pointer">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleBannerChange}
+                        disabled={bannerUpload.isUploading}
+                        data-testid="input-banner-upload"
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={bannerUpload.isUploading}
+                        asChild
+                      >
+                        <span data-testid="button-upload-banner">
+                          {bannerUpload.isUploading ? (
+                            <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Uploading...</>
+                          ) : (
+                            <><Upload className="h-3 w-3 mr-1" /> Upload Banner</>
+                          )}
+                        </span>
+                      </Button>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="primaryColor" className="flex items-center gap-2">
+                    <Palette className="h-3 w-3" />
+                    Primary Color
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="primaryColor"
+                      type="color"
+                      value={storeData.primaryColor}
+                      onChange={(e) => setStoreData(prev => ({ ...prev, primaryColor: e.target.value }))}
+                      className="h-9 w-12 rounded-md border cursor-pointer"
+                      data-testid="input-primary-color"
+                    />
+                    <Input
+                      value={storeData.primaryColor}
+                      onChange={(e) => setStoreData(prev => ({ ...prev, primaryColor: e.target.value }))}
+                      placeholder="#2563eb"
+                      className="flex-1"
+                      data-testid="input-primary-color-text"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="secondaryColor" className="flex items-center gap-2">
+                    <Palette className="h-3 w-3" />
+                    Secondary Color
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="secondaryColor"
+                      type="color"
+                      value={storeData.secondaryColor}
+                      onChange={(e) => setStoreData(prev => ({ ...prev, secondaryColor: e.target.value }))}
+                      className="h-9 w-12 rounded-md border cursor-pointer"
+                      data-testid="input-secondary-color"
+                    />
+                    <Input
+                      value={storeData.secondaryColor}
+                      onChange={(e) => setStoreData(prev => ({ ...prev, secondaryColor: e.target.value }))}
+                      placeholder="#1e40af"
+                      className="flex-1"
+                      data-testid="input-secondary-color-text"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="endDate">Store Closing Date</Label>
@@ -307,6 +542,29 @@ export default function CustomStores() {
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="fundraisingGoal" className="flex items-center gap-2">
+                    <Target className="h-3 w-3" />
+                    Fundraising Goal (optional)
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">$</span>
+                    <Input
+                      id="fundraisingGoal"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="e.g., 5000"
+                      value={storeData.fundraisingGoal}
+                      onChange={(e) => setStoreData(prev => ({ ...prev, fundraisingGoal: e.target.value }))}
+                      data-testid="input-fundraising-goal"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">Set a goal to display a progress bar on your store</p>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
                   <Label htmlFor="contactEmail">Your Email</Label>
                   <Input
                     id="contactEmail"
@@ -315,6 +573,21 @@ export default function CustomStores() {
                     value={storeData.contactEmail}
                     onChange={(e) => setStoreData(prev => ({ ...prev, contactEmail: e.target.value }))}
                     data-testid="input-contact-email"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="contactPhone" className="flex items-center gap-2">
+                    <Phone className="h-3 w-3" />
+                    Phone Number
+                  </Label>
+                  <Input
+                    id="contactPhone"
+                    type="tel"
+                    placeholder="(555) 555-5555"
+                    value={storeData.contactPhone}
+                    onChange={(e) => setStoreData(prev => ({ ...prev, contactPhone: e.target.value }))}
+                    data-testid="input-contact-phone"
                   />
                 </div>
               </div>
@@ -602,11 +875,47 @@ export default function CustomStores() {
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div className="text-muted-foreground">Name:</div>
-                  <div>{storeData.storeName}</div>
+                  <div data-testid="text-review-name">{storeData.storeName}</div>
                   <div className="text-muted-foreground">URL:</div>
-                  <div>neighborhoodprintshop.com/store/{storeData.storeUrl}</div>
+                  <div data-testid="text-review-url">neighborhoodprintshop.com/store/{storeData.storeUrl}</div>
                   <div className="text-muted-foreground">Closes:</div>
-                  <div>{storeData.endDate}</div>
+                  <div data-testid="text-review-end-date">{storeData.endDate}</div>
+                  {storeData.organizationType && (
+                    <>
+                      <div className="text-muted-foreground">Organization:</div>
+                      <div data-testid="text-review-org-type">{storeData.organizationType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</div>
+                    </>
+                  )}
+                  {storeData.contactPhone && (
+                    <>
+                      <div className="text-muted-foreground">Phone:</div>
+                      <div data-testid="text-review-phone">{storeData.contactPhone}</div>
+                    </>
+                  )}
+                  {storeData.fundraisingGoal && (
+                    <>
+                      <div className="text-muted-foreground">Fundraising Goal:</div>
+                      <div data-testid="text-review-goal">${parseFloat(storeData.fundraisingGoal).toLocaleString()}</div>
+                    </>
+                  )}
+                  {(storeData.logoUrl || storeData.bannerUrl) && (
+                    <>
+                      <div className="text-muted-foreground">Branding:</div>
+                      <div className="flex items-center gap-2">
+                        {storeData.logoUrl && <Badge variant="secondary">Logo</Badge>}
+                        {storeData.bannerUrl && <Badge variant="secondary">Banner</Badge>}
+                      </div>
+                    </>
+                  )}
+                  {storeData.primaryColor && (
+                    <>
+                      <div className="text-muted-foreground">Brand Colors:</div>
+                      <div className="flex items-center gap-2">
+                        <div className="h-5 w-5 rounded-full border" style={{ backgroundColor: storeData.primaryColor }} />
+                        <div className="h-5 w-5 rounded-full border" style={{ backgroundColor: storeData.secondaryColor }} />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 

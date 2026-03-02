@@ -6,7 +6,7 @@ import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { syncSSCatalog } from "./ssActivewear";
-import { sendAdminOrderNotification, sendOrderConfirmation, sendQuoteConfirmation, sendAbandonedCartEmail, getEmailPreview } from "./emailService";
+import { sendAdminOrderNotification, sendOrderConfirmation, sendQuoteConfirmation, sendAbandonedCartEmail, getEmailPreview, sendStoreRequestNotification, sendStoreApprovedNotification, sendStoreClosedNotification, sendStoreFulfilledNotification } from "./emailService";
 import { calculateDecorationPricing, calculateShippingCost } from "@shared/pricing";
 import multer from "multer";
 import { exec } from "child_process";
@@ -635,18 +635,13 @@ export async function registerRoutes(
       const data = insertCustomStoreSchema.parse(req.body);
       const store = await storage.createCustomStore(data);
 
-      try {
-        const { sendStoreRequestNotification } = await import("./emailService.js");
-        await sendStoreRequestNotification({
-          storeName: store.name,
-          storeSlug: store.slug,
-          contactEmail: store.contactEmail || "",
-          description: store.description || "",
-          endDate: store.endDate ? new Date(store.endDate).toLocaleDateString() : "",
-        });
-      } catch (emailErr) {
-        console.error("[Email] Failed to send store request notification:", emailErr);
-      }
+      sendStoreRequestNotification({
+        storeName: store.name,
+        storeSlug: store.slug,
+        contactEmail: store.contactEmail || "",
+        description: store.description || "",
+        endDate: store.endDate ? new Date(store.endDate).toLocaleDateString() : "",
+      }).catch(err => console.error("[Email] Failed to send store request notification:", err));
 
       res.json({ success: true, store });
     } catch (error) {
@@ -672,6 +667,262 @@ export async function registerRoutes(
       } else {
         res.status(500).json({ success: false, error: "Failed to create product" });
       }
+    }
+  });
+
+  // Store checkout
+  app.post("/api/stores/:slug/checkout", async (req, res) => {
+    try {
+      const store = await storage.getCustomStoreBySlug(req.params.slug);
+      if (!store) return res.status(404).json({ success: false, error: "Store not found" });
+      if (store.status !== 'active') return res.status(400).json({ success: false, error: "Store is not currently accepting orders" });
+
+      const { customerName, customerEmail, items } = req.body;
+      if (!customerName || !customerEmail || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ success: false, error: "Missing required fields" });
+      }
+
+      const products = await storage.getCustomStoreProducts(store.id);
+      const productMap = new Map(products.map(p => [p.id, p]));
+
+      let subtotal = 0;
+      const validatedItems: any[] = [];
+      const lineItems: any[] = [];
+
+      for (const item of items) {
+        const product = productMap.get(item.productId);
+        if (!product) return res.status(400).json({ success: false, error: `Product not found: ${item.productId}` });
+        const price = parseFloat(product.sellingPrice);
+        const itemTotal = price * item.quantity;
+        subtotal += itemTotal;
+        validatedItems.push({
+          productId: item.productId,
+          productName: product.productName,
+          size: item.size,
+          color: item.color,
+          quantity: item.quantity,
+          unitPrice: price,
+          totalPrice: itemTotal,
+        });
+        lineItems.push({
+          price_data: {
+            currency: 'usd',
+            product_data: {
+              name: product.productName,
+              description: `Size: ${item.size}${item.color ? ` | Color: ${item.color}` : ''}`,
+            },
+            unit_amount: Math.round(price * 100),
+          },
+          quantity: item.quantity,
+        });
+      }
+
+      const orderNumber = `CS-${Date.now().toString(36).toUpperCase()}`;
+      const order = await storage.createCustomStoreOrder({
+        storeId: store.id,
+        orderNumber,
+        customerName,
+        customerEmail,
+        items: validatedItems,
+        subtotal: subtotal.toFixed(2),
+        totalPrice: subtotal.toFixed(2),
+        paymentStatus: "pending",
+      });
+
+      const stripe = await getUncachableStripeClient();
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: lineItems,
+        mode: 'payment',
+        success_url: `${baseUrl}/store/${store.slug}/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/store/${store.slug}`,
+        customer_email: customerEmail,
+        shipping_address_collection: { allowed_countries: ['US'] },
+        metadata: {
+          storeOrderId: order.id,
+          storeId: store.id,
+          storeSlug: store.slug,
+          orderNumber,
+        },
+      });
+
+      await storage.updateCustomStoreOrder(order.id, { stripeSessionId: session.id } as any);
+      res.json({ success: true, checkoutUrl: session.url, orderNumber });
+    } catch (error) {
+      console.error("[StoreCheckout] Error:", error);
+      res.status(500).json({ success: false, error: "Checkout failed" });
+    }
+  });
+
+  app.get("/api/stores/:slug/verify-payment", async (req, res) => {
+    try {
+      const { session_id } = req.query;
+      if (!session_id) return res.status(400).json({ success: false, error: "Missing session_id" });
+
+      const order = await storage.getCustomStoreOrderBySession(session_id as string);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+
+      if (order.paymentStatus === 'completed') {
+        return res.json({ success: true, order });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const session = await stripe.checkout.sessions.retrieve(session_id as string);
+
+      if (session.payment_status === 'paid') {
+        const updated = await storage.updateCustomStoreOrder(order.id, {
+          paymentStatus: "completed",
+          stripePaymentIntentId: session.payment_intent as string,
+          shippingAddress: session.shipping_details?.address || null,
+        } as any);
+
+        const store = await storage.getCustomStore(order.storeId);
+        if (store) {
+          const currentRaised = parseFloat(store.amountRaised || "0");
+          const orderTotal = parseFloat(order.totalPrice);
+          await storage.updateCustomStore(store.id, {
+            amountRaised: (currentRaised + orderTotal).toFixed(2),
+          } as any);
+        }
+
+        return res.json({ success: true, order: updated || order });
+      }
+
+      res.json({ success: true, order, paymentPending: true });
+    } catch (error) {
+      console.error("[StorePayment] Verify error:", error);
+      res.status(500).json({ success: false, error: "Payment verification failed" });
+    }
+  });
+
+  // Admin: Custom Stores management
+  app.get("/api/admin/stores", requireAdmin, async (req, res) => {
+    try {
+      const stores = await storage.getCustomStores();
+      const storesWithStats = await Promise.all(stores.map(async (store) => {
+        const orders = await storage.getCustomStoreOrders(store.id);
+        const products = await storage.getCustomStoreProducts(store.id);
+        const completedOrders = orders.filter(o => o.paymentStatus === 'completed');
+        const totalRevenue = completedOrders.reduce((sum, o) => sum + parseFloat(o.totalPrice), 0);
+        return { ...store, orderCount: completedOrders.length, totalRevenue, productCount: products.length };
+      }));
+      res.json({ success: true, stores: storesWithStats });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch stores" });
+    }
+  });
+
+  app.get("/api/admin/stores/:id", requireAdmin, async (req, res) => {
+    try {
+      const store = await storage.getCustomStore(req.params.id);
+      if (!store) return res.status(404).json({ success: false, error: "Store not found" });
+      const products = await storage.getCustomStoreProducts(store.id);
+      const orders = await storage.getCustomStoreOrders(store.id);
+      res.json({ success: true, store, products, orders });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch store" });
+    }
+  });
+
+  app.patch("/api/admin/stores/:id", requireAdmin, async (req, res) => {
+    try {
+      const updates = req.body;
+      const previousStore = await storage.getCustomStore(req.params.id);
+      const store = await storage.updateCustomStore(req.params.id, updates);
+      if (!store) return res.status(404).json({ success: false, error: "Store not found" });
+
+      if (updates.status === 'active' && previousStore?.status !== 'active') {
+        sendStoreApprovedNotification(store).catch(err =>
+          console.error('[Email] Failed to send store approved notification:', err)
+        );
+      }
+
+      if (updates.status === 'fulfilled' && previousStore?.status !== 'fulfilled') {
+        sendStoreFulfilledNotification(store).catch(err =>
+          console.error('[Email] Failed to send store fulfilled notification:', err)
+        );
+      }
+
+      if (updates.status === 'closed' && previousStore?.status !== 'closed') {
+        const orders = await storage.getCustomStoreOrders(store.id);
+        const completedOrders = orders.filter(o => o.paymentStatus === 'completed');
+        const productTotals: Record<string, { productName: string; quantity: number; revenue: number }> = {};
+        for (const order of completedOrders) {
+          const orderItems = (order.items as any[]) || [];
+          for (const item of orderItems) {
+            const key = item.productName || 'Unknown';
+            if (!productTotals[key]) {
+              productTotals[key] = { productName: key, quantity: 0, revenue: 0 };
+            }
+            productTotals[key].quantity += Number(item.quantity || 0);
+            productTotals[key].revenue += Number(item.unitPrice || item.totalPrice || 0) * Number(item.quantity || 0);
+          }
+        }
+        sendStoreClosedNotification(store, {
+          totalOrders: completedOrders.length,
+          totalRevenue: completedOrders.reduce((sum, o) => sum + Number(o.totalPrice || 0), 0),
+          items: Object.values(productTotals),
+        }).catch(err => console.error('[Email] Failed to send store closed notification:', err));
+      }
+
+      res.json({ success: true, store });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update store" });
+    }
+  });
+
+  app.delete("/api/admin/stores/:id", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteCustomStore(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete store" });
+    }
+  });
+
+  app.post("/api/admin/stores/:id/products", requireAdmin, async (req, res) => {
+    try {
+      const data = insertCustomStoreProductSchema.parse({
+        ...req.body,
+        storeId: req.params.id,
+      });
+      const product = await storage.createCustomStoreProduct(data);
+      res.json({ success: true, product });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ success: false, errors: error.errors });
+      } else {
+        res.status(500).json({ success: false, error: "Failed to add product" });
+      }
+    }
+  });
+
+  app.patch("/api/admin/stores/:id/products/:productId", requireAdmin, async (req, res) => {
+    try {
+      const product = await storage.updateCustomStoreProduct(req.params.productId, req.body);
+      if (!product) return res.status(404).json({ success: false, error: "Product not found" });
+      res.json({ success: true, product });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update product" });
+    }
+  });
+
+  app.delete("/api/admin/stores/:id/products/:productId", requireAdmin, async (req, res) => {
+    try {
+      await storage.deleteCustomStoreProduct(req.params.productId);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to delete product" });
+    }
+  });
+
+  app.get("/api/admin/stores/:id/orders", requireAdmin, async (req, res) => {
+    try {
+      const orders = await storage.getCustomStoreOrders(req.params.id);
+      res.json({ success: true, orders });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch orders" });
     }
   });
 
@@ -4591,6 +4842,48 @@ Neighborhood Print Shop Team`,
     } catch (error) {
       console.error("Send proof email error:", error);
       res.status(500).json({ success: false, error: "Failed to send proof email" });
+    }
+  });
+
+  // On-access store close check: auto-close expired stores and send notification
+  app.get("/api/stores/:slug/check-status", async (req, res) => {
+    try {
+      const store = await storage.getCustomStoreBySlug(req.params.slug);
+      if (!store) {
+        return res.status(404).json({ success: false, error: "Store not found" });
+      }
+
+      if (store.status === 'active' && store.endDate && new Date(store.endDate) < new Date()) {
+        await storage.updateCustomStore(store.id, { status: 'closed' } as any);
+
+        const orders = await storage.getCustomStoreOrders(store.id);
+        const completedOrders = orders.filter(o => o.paymentStatus === 'completed');
+
+        const productTotals: Record<string, { productName: string; quantity: number; revenue: number }> = {};
+        for (const order of completedOrders) {
+          const orderItems = (order.items as any[]) || [];
+          for (const item of orderItems) {
+            const key = item.productName || 'Unknown';
+            if (!productTotals[key]) {
+              productTotals[key] = { productName: key, quantity: 0, revenue: 0 };
+            }
+            productTotals[key].quantity += Number(item.quantity || 0);
+            productTotals[key].revenue += Number(item.unitPrice || item.totalPrice || 0) * Number(item.quantity || 0);
+          }
+        }
+
+        sendStoreClosedNotification(store, {
+          totalOrders: completedOrders.length,
+          totalRevenue: completedOrders.reduce((sum, o) => sum + Number(o.totalPrice || 0), 0),
+          items: Object.values(productTotals),
+        }).catch(err => console.error('[Email] Failed to send store closed notification:', err));
+
+        return res.json({ success: true, status: 'closed', justClosed: true });
+      }
+
+      res.json({ success: true, status: store.status });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to check store status" });
     }
   });
 

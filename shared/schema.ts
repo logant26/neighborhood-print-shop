@@ -262,8 +262,16 @@ export const customStores = pgTable("custom_stores", {
   slug: text("slug").notNull().unique(),
   description: text("description"),
   logoUrl: text("logo_url"),
+  bannerUrl: text("banner_url"),
+  primaryColor: text("primary_color"),
+  secondaryColor: text("secondary_color"),
   organizationName: text("organization_name"),
+  organizationType: text("organization_type"),
   contactEmail: text("contact_email").notNull(),
+  phone: text("phone"),
+  fundraisingGoal: decimal("fundraising_goal", { precision: 10, scale: 2 }),
+  amountRaised: decimal("amount_raised", { precision: 10, scale: 2 }).default("0"),
+  status: text("status").default("pending"),
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date").notNull(),
   isActive: boolean("is_active").default(true),
@@ -290,6 +298,7 @@ export const customStoreProducts = pgTable("custom_store_products", {
   sizes: text("sizes").array(),
   colors: text("colors").array(),
   imageUrl: text("image_url"),
+  catalogProductId: varchar("catalog_product_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -302,6 +311,32 @@ export const insertCustomStoreProductSchema = createInsertSchema(customStoreProd
 });
 export type InsertCustomStoreProduct = z.infer<typeof insertCustomStoreProductSchema>;
 export type CustomStoreProduct = typeof customStoreProducts.$inferSelect;
+
+export const customStoreOrders = pgTable("custom_store_orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  storeId: varchar("store_id").notNull(),
+  orderNumber: text("order_number").notNull(),
+  customerName: text("customer_name").notNull(),
+  customerEmail: text("customer_email").notNull(),
+  shippingAddress: jsonb("shipping_address"),
+  items: jsonb("items").notNull(),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull(),
+  stripeSessionId: text("stripe_session_id"),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  paymentStatus: text("payment_status").default("pending"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCustomStoreOrderSchema = createInsertSchema(customStoreOrders, {
+  subtotal: z.coerce.string(),
+  totalPrice: z.coerce.string(),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertCustomStoreOrder = z.infer<typeof insertCustomStoreOrderSchema>;
+export type CustomStoreOrder = typeof customStoreOrders.$inferSelect;
 
 export const quoteRequestSchema = z.object({
   garmentStyle: z.string().min(1, "Garment style is required"),

@@ -7,6 +7,8 @@ import {
   type InsertCustomStore,
   type CustomStoreProduct,
   type InsertCustomStoreProduct,
+  type CustomStoreOrder,
+  type InsertCustomStoreOrder,
   type OrderStatusHistory,
   type InsertOrderStatusHistory,
   type CalendarEvent,
@@ -53,6 +55,7 @@ import {
   wholesaleOrders,
   customStores,
   customStoreProducts,
+  customStoreOrders,
   orderStatusHistory,
   calendarEvents,
   emailLog,
@@ -111,6 +114,14 @@ export interface IStorage {
   
   getCustomStoreProducts(storeId: string): Promise<CustomStoreProduct[]>;
   createCustomStoreProduct(product: InsertCustomStoreProduct): Promise<CustomStoreProduct>;
+  updateCustomStore(id: string, updates: Partial<InsertCustomStore>): Promise<CustomStore | undefined>;
+  deleteCustomStore(id: string): Promise<boolean>;
+  updateCustomStoreProduct(id: string, updates: Partial<InsertCustomStoreProduct>): Promise<CustomStoreProduct | undefined>;
+  deleteCustomStoreProduct(id: string): Promise<boolean>;
+  getCustomStoreOrders(storeId: string): Promise<CustomStoreOrder[]>;
+  createCustomStoreOrder(order: InsertCustomStoreOrder): Promise<CustomStoreOrder>;
+  updateCustomStoreOrder(id: string, updates: Partial<CustomStoreOrder>): Promise<CustomStoreOrder | undefined>;
+  getCustomStoreOrderBySession(sessionId: string): Promise<CustomStoreOrder | undefined>;
 
   // Admin: User management
   getUser(id: string): Promise<User | undefined>;
@@ -385,6 +396,47 @@ export class DatabaseStorage implements IStorage {
   async createCustomStoreProduct(product: InsertCustomStoreProduct): Promise<CustomStoreProduct> {
     const [created] = await db.insert(customStoreProducts).values(product).returning();
     return created;
+  }
+
+  async updateCustomStore(id: string, updates: Partial<InsertCustomStore>): Promise<CustomStore | undefined> {
+    const [updated] = await db.update(customStores).set(updates).where(eq(customStores.id, id)).returning();
+    return updated;
+  }
+
+  async deleteCustomStore(id: string): Promise<boolean> {
+    await db.delete(customStoreProducts).where(eq(customStoreProducts.storeId, id));
+    await db.delete(customStoreOrders).where(eq(customStoreOrders.storeId, id));
+    const result = await db.delete(customStores).where(eq(customStores.id, id));
+    return true;
+  }
+
+  async updateCustomStoreProduct(id: string, updates: Partial<InsertCustomStoreProduct>): Promise<CustomStoreProduct | undefined> {
+    const [updated] = await db.update(customStoreProducts).set(updates).where(eq(customStoreProducts.id, id)).returning();
+    return updated;
+  }
+
+  async deleteCustomStoreProduct(id: string): Promise<boolean> {
+    await db.delete(customStoreProducts).where(eq(customStoreProducts.id, id));
+    return true;
+  }
+
+  async getCustomStoreOrders(storeId: string): Promise<CustomStoreOrder[]> {
+    return db.select().from(customStoreOrders).where(eq(customStoreOrders.storeId, storeId)).orderBy(desc(customStoreOrders.createdAt));
+  }
+
+  async createCustomStoreOrder(order: InsertCustomStoreOrder): Promise<CustomStoreOrder> {
+    const [created] = await db.insert(customStoreOrders).values(order).returning();
+    return created;
+  }
+
+  async updateCustomStoreOrder(id: string, updates: Partial<CustomStoreOrder>): Promise<CustomStoreOrder | undefined> {
+    const [updated] = await db.update(customStoreOrders).set(updates).where(eq(customStoreOrders.id, id)).returning();
+    return updated;
+  }
+
+  async getCustomStoreOrderBySession(sessionId: string): Promise<CustomStoreOrder | undefined> {
+    const [order] = await db.select().from(customStoreOrders).where(eq(customStoreOrders.stripeSessionId, sessionId));
+    return order;
   }
 
   async updateWholesaleOrder(id: string, updates: Partial<WholesaleOrder>): Promise<WholesaleOrder | undefined> {

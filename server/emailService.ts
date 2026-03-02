@@ -453,6 +453,127 @@ interface StoreRequestData {
   endDate: string;
 }
 
+interface StoreData {
+  name: string;
+  slug: string;
+  contactEmail: string;
+  description?: string | null;
+  endDate?: Date | string | null;
+  organizationName?: string | null;
+  fundraisingGoal?: string | null;
+  amountRaised?: string | null;
+}
+
+interface OrderSummaryData {
+  totalOrders: number;
+  totalRevenue: number;
+  items: Array<{ productName: string; quantity: number; revenue: number }>;
+}
+
+export async function sendStoreApprovedNotification(store: StoreData): Promise<boolean> {
+  const siteUrl = getSiteUrl();
+  const storeUrl = `${siteUrl}/store/${store.slug}`;
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: #1a1a2e; color: white; padding: 20px; text-align: center;">
+        <h1 style="margin: 0; font-size: 24px;">Your Custom Store Has Been Approved!</h1>
+      </div>
+      <div style="padding: 24px; background: #f9f9f9;">
+        <p>Great news! Your custom store <strong>${store.name}</strong> has been reviewed and approved by our team.</p>
+        <p>Your store is now live and ready to accept orders. Share the link below with your community:</p>
+        <div style="text-align: center; margin: 24px 0;">
+          <a href="${storeUrl}" style="background-color: #2563eb; color: white; padding: 14px 28px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: bold;">View Your Store</a>
+        </div>
+        <p style="word-break: break-all; color: #666; font-size: 14px;">Direct link: <a href="${storeUrl}">${storeUrl}</a></p>
+        ${store.endDate ? `<p style="color: #666;">Store closing date: <strong>${new Date(store.endDate).toLocaleDateString()}</strong></p>` : ''}
+        ${store.fundraisingGoal ? `<p style="color: #666;">Fundraising goal: <strong>$${Number(store.fundraisingGoal).toFixed(2)}</strong></p>` : ''}
+        <p style="margin-top: 16px;">What happens next:</p>
+        <ol style="color: #555;">
+          <li>Share your store link with your community</li>
+          <li>Customers place orders through your branded store page</li>
+          <li>Once the store closes, we fulfill all orders together</li>
+          <li>You'll receive a notification when orders are shipped</li>
+        </ol>
+      </div>
+      <div style="padding: 16px; text-align: center; color: #999; font-size: 12px;">
+        <p>Neighborhood Print Shop | support@neighborhoodclt.com</p>
+      </div>
+    </div>
+  `;
+
+  const text = `Your Custom Store Has Been Approved!\n\nGreat news! Your custom store "${store.name}" has been reviewed and approved.\n\nYour store is now live: ${storeUrl}\n\nShare this link with your community to start collecting orders.\n\nNeighborhood Print Shop`;
+
+  return sendHtmlEmail(store.contactEmail, `Your Store "${store.name}" is Live! - Neighborhood Print Shop`, html, text);
+}
+
+export async function sendStoreClosedNotification(store: StoreData, orderSummary: OrderSummaryData): Promise<boolean> {
+  const siteUrl = getSiteUrl();
+  const itemRows = orderSummary.items.map(item =>
+    `<tr><td style="padding: 8px; border-bottom: 1px solid #ddd;">${item.productName}</td><td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: center;">${item.quantity}</td><td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">$${item.revenue.toFixed(2)}</td></tr>`
+  ).join('');
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: #1a1a2e; color: white; padding: 20px; text-align: center;">
+        <h1 style="margin: 0; font-size: 24px;">Custom Store Closed - Ready for Fulfillment</h1>
+      </div>
+      <div style="padding: 24px; background: #f9f9f9;">
+        <p>The custom store <strong>${store.name}</strong> has closed and is ready for order fulfillment.</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+          <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Contact</td><td style="padding: 8px; border-bottom: 1px solid #ddd;"><a href="mailto:${store.contactEmail}">${store.contactEmail}</a></td></tr>
+          <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Total Orders</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">${orderSummary.totalOrders}</td></tr>
+          <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Total Revenue</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">$${orderSummary.totalRevenue.toFixed(2)}</td></tr>
+          ${store.fundraisingGoal ? `<tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Fundraising Goal</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">$${Number(store.fundraisingGoal).toFixed(2)}</td></tr>` : ''}
+        </table>
+        ${orderSummary.items.length > 0 ? `
+        <h3 style="margin-top: 20px;">Order Breakdown</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr style="background: #e5e7eb;">
+              <th style="padding: 8px; text-align: left;">Product</th>
+              <th style="padding: 8px; text-align: center;">Qty</th>
+              <th style="padding: 8px; text-align: right;">Revenue</th>
+            </tr>
+          </thead>
+          <tbody>${itemRows}</tbody>
+        </table>` : ''}
+        <p style="margin: 16px 0 0; color: #666; font-size: 14px;">Log in to the <a href="${siteUrl}/admin">admin dashboard</a> to begin fulfillment.</p>
+      </div>
+      <div style="padding: 16px; text-align: center; color: #999; font-size: 12px;">
+        <p>Neighborhood Print Shop | support@neighborhoodclt.com</p>
+      </div>
+    </div>
+  `;
+
+  const text = `Custom Store Closed - Ready for Fulfillment\n\nStore: ${store.name}\nContact: ${store.contactEmail}\nTotal Orders: ${orderSummary.totalOrders}\nTotal Revenue: $${orderSummary.totalRevenue.toFixed(2)}\n\nLog in to the admin dashboard to begin fulfillment.`;
+
+  return sendHtmlEmail(ADMIN_EMAIL, `Store Closed: ${store.name} - ${orderSummary.totalOrders} Orders Ready`, html, text);
+}
+
+export async function sendStoreFulfilledNotification(store: StoreData): Promise<boolean> {
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: #1a1a2e; color: white; padding: 20px; text-align: center;">
+        <h1 style="margin: 0; font-size: 24px;">Your Store Orders Have Been Fulfilled!</h1>
+      </div>
+      <div style="padding: 24px; background: #f9f9f9;">
+        <p>Great news! All orders from your custom store <strong>${store.name}</strong> have been fulfilled and are on their way.</p>
+        ${store.amountRaised && Number(store.amountRaised) > 0 ? `<p>Total raised: <strong>$${Number(store.amountRaised).toFixed(2)}</strong>${store.fundraisingGoal ? ` of your $${Number(store.fundraisingGoal).toFixed(2)} goal` : ''}</p>` : ''}
+        <p>Each customer will receive their items at the shipping address they provided during checkout.</p>
+        <p style="margin-top: 16px;">Thank you for choosing Neighborhood Print Shop for your fundraiser! We appreciate your support and hope to work with you again.</p>
+        <p>If you have any questions about your orders, please don't hesitate to reach out.</p>
+      </div>
+      <div style="padding: 16px; text-align: center; color: #999; font-size: 12px;">
+        <p>Neighborhood Print Shop | support@neighborhoodclt.com</p>
+      </div>
+    </div>
+  `;
+
+  const text = `Your Store Orders Have Been Fulfilled!\n\nAll orders from your custom store "${store.name}" have been fulfilled and are on their way.\n\n${store.amountRaised && Number(store.amountRaised) > 0 ? `Total raised: $${Number(store.amountRaised).toFixed(2)}` : ''}\n\nThank you for choosing Neighborhood Print Shop!\nsupport@neighborhoodclt.com`;
+
+  return sendHtmlEmail(store.contactEmail, `Orders Fulfilled - ${store.name} - Neighborhood Print Shop`, html, text);
+}
+
 export async function sendStoreRequestNotification(data: StoreRequestData) {
   const siteUrl = getSiteUrl();
   const html = `

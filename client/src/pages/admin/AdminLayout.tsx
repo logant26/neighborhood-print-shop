@@ -9,6 +9,7 @@ import {
   BarChart3,
   ShoppingBag,
   Store,
+  ShoppingCart,
   DollarSign,
   Tag,
   UserCheck,
@@ -47,6 +48,7 @@ import AdminCoupons from "./AdminCoupons";
 import AdminCustomerPricing from "./AdminCustomerPricing";
 import AdminCustomers from "./AdminCustomers";
 import AdminLeads from "./AdminLeads";
+import AdminCustomStores from "./AdminCustomStores";
 import CreateQuote from "./CreateQuote";
 import MockupEditor from "./MockupEditor";
 
@@ -74,6 +76,7 @@ const navItems = [
   { title: "Pricing", url: "/admin/pricing", icon: DollarSign },
   { title: "Customers", url: "/admin/customers", icon: Users },
   { title: "Leads", url: "/admin/leads", icon: UserPlus },
+  { title: "Custom Stores", url: "/admin/stores", icon: ShoppingCart },
   { title: "Coupons", url: "/admin/coupons", icon: Tag },
   { title: "Artwork", url: "/admin/artwork", icon: Image },
   { title: "Calendar", url: "/admin/calendar", icon: Calendar },
@@ -251,6 +254,7 @@ export default function AdminLayout() {
               <Route path="/admin/customers" component={AdminCustomers} />
               <Route path="/admin/leads" component={AdminLeads} />
               <Route path="/admin/customer-pricing" component={AdminCustomerPricing} />
+              <Route path="/admin/stores" component={AdminCustomStores} />
               <Route path="/admin/coupons" component={AdminCoupons} />
               <Route path="/admin/artwork" component={AdminArtwork} />
               <Route path="/admin/calendar" component={AdminCalendar} />
