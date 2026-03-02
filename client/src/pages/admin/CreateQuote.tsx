@@ -1021,13 +1021,13 @@ export default function CreateQuote() {
   const isValid = customerName.trim() && customerEmail.trim() && lineItems.some(item => getTotalQuantity(item) > 0);
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-6">
+    <div className="p-3 sm:p-6 max-w-6xl mx-auto space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 sm:gap-4">
         <Button variant="ghost" size="icon" onClick={() => setLocation("/admin/orders")} data-testid="button-back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <h1 className="text-2xl font-bold">{isEditMode ? `Edit Quote: ${existingQuoteData?.nickname || existingQuoteData?.orderNumber || ''}` : 'New Quote'}</h1>
+        <h1 className="text-lg sm:text-2xl font-bold truncate">{isEditMode ? `Edit Quote: ${existingQuoteData?.nickname || existingQuoteData?.orderNumber || ''}` : 'New Quote'}</h1>
       </div>
 
       {/* Quote Header Section */}
@@ -1045,7 +1045,7 @@ export default function CreateQuote() {
                   data-testid="input-nickname"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2 relative" ref={customerSearchRef}>
                   <Label htmlFor="customerName">Customer Name *</Label>
                   <Input
@@ -1109,7 +1109,7 @@ export default function CreateQuote() {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="customerPhone">Phone</Label>
                   <Input
@@ -1156,7 +1156,7 @@ export default function CreateQuote() {
                   data-testid="input-production-notes"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="customerDueDate">Customer Due Date</Label>
                   <Input
@@ -1185,17 +1185,17 @@ export default function CreateQuote() {
 
       {/* Line Items Section */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4 pb-4 flex-wrap">
+        <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 pb-4">
           <CardTitle className="text-lg">Line Items</CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Button 
               variant="outline" 
               size="sm" 
               onClick={() => addLineItem()}
               data-testid="button-add-line-item-header"
             >
-              <Plus className="h-4 w-4 mr-1" />
-              Line Item
+              <Plus className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">Line Item</span>
             </Button>
             <Button 
               variant="outline" 
@@ -1203,8 +1203,8 @@ export default function CreateQuote() {
               onClick={addCategory}
               data-testid="button-add-category"
             >
-              <FolderPlus className="h-4 w-4 mr-1" />
-              New Category
+              <FolderPlus className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">New Category</span>
             </Button>
             <Button 
               variant="outline" 
@@ -1213,14 +1213,14 @@ export default function CreateQuote() {
               disabled={lineItems.filter(li => li.productId || li.productName).length === 0}
               data-testid="button-mockup-builder"
             >
-              <Wand2 className="h-4 w-4 mr-1" />
-              Mockup Builder
+              <Wand2 className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">Mockup Builder</span>
             </Button>
             <Popover open={sizeSettingsOpen} onOpenChange={setSizeSettingsOpen}>
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" data-testid="button-manage-sizes">
-                  <Settings2 className="h-4 w-4 mr-1" />
-                  Manage Sizes
+                  <Settings2 className="h-4 w-4 sm:mr-1" />
+                  <span className="hidden sm:inline">Manage Sizes</span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-64" align="end">
@@ -1303,12 +1303,12 @@ export default function CreateQuote() {
             return (
               <div key={category.id} className="border rounded-lg overflow-hidden">
                 {/* Category Header */}
-                <div className="flex items-center justify-between gap-2 p-3 bg-muted/50 border-b">
-                  <div className="flex items-center gap-2 flex-1">
+                <div className="flex items-center justify-between gap-2 p-3 bg-muted/50 border-b flex-wrap">
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6"
+                      className="h-6 w-6 flex-shrink-0"
                       onClick={() => toggleCategoryExpanded(category.id)}
                       data-testid={`button-toggle-category-${category.id}`}
                     >
@@ -1321,10 +1321,10 @@ export default function CreateQuote() {
                     <Input
                       value={category.name}
                       onChange={(e) => updateCategoryName(category.id, e.target.value)}
-                      className="h-8 font-medium bg-transparent border-0 focus-visible:ring-1 max-w-48"
+                      className="h-8 font-medium bg-transparent border-0 focus-visible:ring-1 max-w-32 sm:max-w-48"
                       data-testid={`input-category-name-${category.id}`}
                     />
-                    <Badge variant="secondary" className="ml-2">
+                    <Badge variant="secondary" className="ml-1 sm:ml-2 text-xs whitespace-nowrap">
                       {categoryItems.length} item{categoryItems.length !== 1 ? 's' : ''} | {categoryQty} pcs
                     </Badge>
                   </div>
@@ -1354,12 +1354,12 @@ export default function CreateQuote() {
                 
                 {/* Category Items */}
                 {category.isExpanded && (
-                  <div className="p-4 space-y-4">
+                  <div className="p-2 sm:p-4 space-y-4">
                     {categoryItems.map((item) => (
-                      <div key={item.id} className="border rounded-lg p-4 space-y-4 bg-muted/20">
+                      <div key={item.id} className="border rounded-lg p-2 sm:p-4 space-y-4 bg-muted/20">
               {/* Product Selection Row */}
-              <div className="grid grid-cols-12 gap-3 items-end">
-                <div className="col-span-4">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-4">
                   <Label className="text-xs text-muted-foreground">Item #</Label>
                   <Popover open={searchOpen === item.id} onOpenChange={(open) => setSearchOpen(open ? item.id : null)}>
                     <PopoverTrigger asChild>
@@ -1414,7 +1414,7 @@ export default function CreateQuote() {
                     </PopoverContent>
                   </Popover>
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <Label className="text-xs text-muted-foreground">Color</Label>
                   {item.availableColors.length > 0 ? (
                     <Select
@@ -1439,7 +1439,7 @@ export default function CreateQuote() {
                     />
                   )}
                 </div>
-                <div className="col-span-3">
+                <div className="sm:col-span-3">
                   <Label className="text-xs text-muted-foreground">Description</Label>
                   <Input
                     value={item.description}
@@ -1448,7 +1448,7 @@ export default function CreateQuote() {
                     data-testid={`input-description-${item.id}`}
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <Label className="text-xs text-muted-foreground">Price/Unit</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -1474,7 +1474,7 @@ export default function CreateQuote() {
                     />
                   </div>
                 </div>
-                <div className="col-span-1 flex justify-end">
+                <div className="sm:col-span-1 flex justify-end">
                   <Button
                     size="icon"
                     variant="ghost"
@@ -1645,8 +1645,8 @@ export default function CreateQuote() {
                     const impCost = getImprintCost(imprint, qty, categoryQty);
                     return (
                     <div key={imprint.id} className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2 p-2 bg-background rounded">
-                      <Palette className="h-4 w-4 text-muted-foreground" />
+                    <div className="flex flex-wrap items-center gap-2 p-2 bg-background rounded overflow-x-auto">
+                      <Palette className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                       {/* Location */}
                       <Select
                         value={imprint.location}
@@ -1762,7 +1762,7 @@ export default function CreateQuote() {
                       </Button>
                     </div>
                     {/* Artwork Upload & Mockup Preview below imprint controls */}
-                    <div className="flex gap-4 items-start mt-2 p-3 bg-muted/30 rounded-lg">
+                    <div className="flex flex-col sm:flex-row gap-4 items-start mt-2 p-3 bg-muted/30 rounded-lg">
                       {/* Upload Section */}
                       <div className="flex-shrink-0">
                         {imprint.artworkUrl ? (
@@ -2027,7 +2027,7 @@ export default function CreateQuote() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex justify-end">
-            <div className="w-72 space-y-2">
+            <div className="w-full sm:w-72 space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="font-medium">Total Quantity</span>
                 <span className="font-medium">{totalQuantity}</span>
@@ -2272,7 +2272,7 @@ export default function CreateQuote() {
       </Card>
 
       {/* Action Buttons */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-center gap-3">
         <Button
           variant="outline"
           onClick={() => setLocation("/admin/orders")}
@@ -2283,6 +2283,7 @@ export default function CreateQuote() {
         <div className="flex gap-3">
           <Button
             variant="secondary"
+            className="flex-1 sm:flex-initial"
             onClick={() => saveQuote.mutate(false)}
             disabled={!isValid || saveQuote.isPending}
             data-testid="button-save"
@@ -2290,6 +2291,7 @@ export default function CreateQuote() {
             Save
           </Button>
           <Button
+            className="flex-1 sm:flex-initial"
             onClick={() => saveQuote.mutate(true)}
             disabled={!isValid || saveQuote.isPending}
             data-testid="button-save-finish"

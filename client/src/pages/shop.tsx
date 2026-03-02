@@ -254,6 +254,12 @@ export default function Shop({ onAddToCart }: ShopProps) {
                           const parent = (e.target as HTMLImageElement).parentElement;
                           if (parent) parent.classList.remove('shimmer-bg');
                         }}
+                        ref={(img) => {
+                          if (img?.complete && img.naturalWidth > 0) {
+                            img.style.opacity = '1';
+                            img.parentElement?.classList.remove('shimmer-bg');
+                          }
+                        }}
                         style={{ opacity: 0 }}
                       />
                     ) : (

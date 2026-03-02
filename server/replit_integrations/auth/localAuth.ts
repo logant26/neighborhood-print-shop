@@ -99,17 +99,22 @@ async function seedAdminUser() {
 export function registerLocalAuthRoutes(app: Express) {
   // Login endpoint
   app.post("/api/login", (req, res, next) => {
+    console.log(`[Auth] Login attempt for user: ${req.body?.username}`);
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) {
+        console.error("[Auth] Login error:", err.message);
         return res.status(500).json({ success: false, message: "Authentication error" });
       }
       if (!user) {
+        console.log(`[Auth] Login failed for ${req.body?.username}: ${info?.message}`);
         return res.status(401).json({ success: false, message: info?.message || "Invalid credentials" });
       }
       req.logIn(user, (err) => {
         if (err) {
+          console.error("[Auth] Session creation error:", err.message);
           return res.status(500).json({ success: false, message: "Login failed" });
         }
+        console.log(`[Auth] Login success: ${user.username} (admin: ${user.isAdmin})`);
         return res.json({
           success: true,
           user: {
