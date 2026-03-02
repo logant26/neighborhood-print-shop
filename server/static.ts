@@ -33,8 +33,13 @@ export function serveStatic(app: Express) {
   } catch {}
 
   app.use("*", (req, res) => {
-    res.setHeader('Cache-Control', 'no-cache');
     const urlPath = req.originalUrl.split("?")[0];
+
+    if (urlPath.startsWith('/assets/')) {
+      return res.status(404).end();
+    }
+
+    res.setHeader('Cache-Control', 'no-cache');
     if (cachedHtml) {
       const html = injectMetaTags(cachedHtml, urlPath);
       res.status(200).set({ "Content-Type": "text/html" }).end(html);

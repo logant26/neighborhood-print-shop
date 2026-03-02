@@ -1,9 +1,8 @@
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const STATIC_CACHE = 'nps-static-' + CACHE_VERSION;
 const DYNAMIC_CACHE = 'nps-dynamic-' + CACHE_VERSION;
 
 const APP_SHELL = [
-  '/',
   '/manifest.json',
   '/favicon.png'
 ];
@@ -87,8 +86,6 @@ async function networkFirst(request) {
     if (cached) return cached;
 
     if (request.headers.get('accept')?.includes('text/html')) {
-      const shell = await caches.match('/');
-      if (shell) return shell;
       return new Response('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Offline</title></head><body style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui"><p>You appear to be offline. Please check your connection and try again.</p></body></html>', {
         status: 503,
         headers: { 'Content-Type': 'text/html' }
