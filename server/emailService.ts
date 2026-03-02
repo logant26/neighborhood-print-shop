@@ -444,3 +444,43 @@ export function getEmailPreview(template: string, data: {
     body: `Dear ${data.customerName || 'Customer'},\n\nYour order ${data.orderNumber} has been updated.\n\nThank you!\nNeighborhood Print Shop`,
   };
 }
+
+interface StoreRequestData {
+  storeName: string;
+  storeSlug: string;
+  contactEmail: string;
+  description: string;
+  endDate: string;
+}
+
+export async function sendStoreRequestNotification(data: StoreRequestData) {
+  const siteUrl = getSiteUrl();
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: #1a1a2e; color: white; padding: 20px; text-align: center;">
+        <h1 style="margin: 0; font-size: 24px;">New Custom Store Request</h1>
+      </div>
+      <div style="padding: 24px; background: #f9f9f9;">
+        <p style="margin: 0 0 16px;">A new custom store request has been submitted:</p>
+        <table style="width: 100%; border-collapse: collapse;">
+          <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Store Name</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">${data.storeName}</td></tr>
+          <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Store URL</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">${siteUrl}/store/${data.storeSlug}</td></tr>
+          <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Contact Email</td><td style="padding: 8px; border-bottom: 1px solid #ddd;"><a href="mailto:${data.contactEmail}">${data.contactEmail}</a></td></tr>
+          <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Closing Date</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">${data.endDate}</td></tr>
+          ${data.description ? `<tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Description</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">${data.description}</td></tr>` : ''}
+        </table>
+        <p style="margin: 16px 0 0; color: #666; font-size: 14px;">Log in to the admin dashboard to review and configure this store.</p>
+      </div>
+      <div style="padding: 16px; text-align: center; color: #999; font-size: 12px;">
+        <p>Neighborhood Print Shop | support@neighborhoodclt.com</p>
+      </div>
+    </div>
+  `;
+
+  await resend.emails.send({
+    from: FROM_EMAIL,
+    to: ADMIN_EMAIL,
+    subject: `New Custom Store Request: ${data.storeName}`,
+    html,
+  });
+}

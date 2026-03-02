@@ -634,6 +634,20 @@ export async function registerRoutes(
     try {
       const data = insertCustomStoreSchema.parse(req.body);
       const store = await storage.createCustomStore(data);
+
+      try {
+        const { sendStoreRequestNotification } = await import("./emailService.js");
+        await sendStoreRequestNotification({
+          storeName: store.name,
+          storeSlug: store.slug,
+          contactEmail: store.contactEmail || "",
+          description: store.description || "",
+          endDate: store.endDate ? new Date(store.endDate).toLocaleDateString() : "",
+        });
+      } catch (emailErr) {
+        console.error("[Email] Failed to send store request notification:", emailErr);
+      }
+
       res.json({ success: true, store });
     } catch (error) {
       if (error instanceof z.ZodError) {
