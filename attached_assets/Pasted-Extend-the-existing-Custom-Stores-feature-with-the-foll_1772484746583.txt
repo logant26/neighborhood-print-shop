@@ -1,0 +1,22 @@
+Extend the existing Custom Stores feature with the following additions:
+On the existing store creation form, add to Step 1 (Store Info):
+
+Logo upload field
+Banner image upload field
+Primary and secondary brand color pickers (these will theme the customer-facing store page)
+Organization type selector (Sports Team, School, Church/Nonprofit, Fundraising Campaign, Other)
+Fundraising goal field (optional, dollar amount)
+Phone number field
+
+Customer-Facing Store Pages (/store/[slug]):
+Each approved store should have a public page that displays: the banner image at the top, logo prominently placed, brand colors applied to buttons and accents, store name and description, open/closed status with countdown timer to closing date, fundraising goal progress bar showing amount raised vs. goal (if applicable), product listings with size selector, quantity, and add to cart, Stripe checkout, and a clear message that orders are fulfilled after the store closes. Stores should automatically stop accepting orders when the closing date passes.
+Admin Dashboard - Custom Stores Section:
+Add a dedicated Custom Stores management section to the existing admin dashboard with the ability to: view all stores with status (pending approval, active, closed, fulfilled), approve or reject new store requests, edit any store (name, slug, colors, logo, banner, dates, fundraising goal, products, pricing), toggle any store live or offline independent of dates, add/remove/edit products on a store including name, description, mockup image, available sizes (S–3XL), and price, view all orders per store with customer name, email, items, sizes, quantities, and payment status, export store orders as CSV for fulfillment, mark stores as fulfilled, and delete stores.
+Notifications:
+
+Email to admin when a new store is submitted
+Email to store organizer when their store is approved and goes live
+Email to admin when a store closes with order summary and total revenue
+Email to store organizer when their orders are marked as fulfilled
+
+Do not rebuild or replace anything that already exists. Extend the current multi-step form, database schema, and routing. Use existing Stripe, email, and authentication integrations already in the app.
