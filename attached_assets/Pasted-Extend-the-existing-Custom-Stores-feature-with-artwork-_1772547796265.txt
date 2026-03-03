@@ -1,0 +1,25 @@
+Extend the existing Custom Stores feature with artwork upload, store templates, and admin controls. Do not rebuild anything that already exists.
+Step 2 — Artwork Upload (add to existing product selection step):
+After a customer selects products from the curated list, add an artwork upload section where they can: upload one or more art files (PNG, JPG, PDF, AI, SVG — max 25MB each), assign each uploaded file a name/label (e.g. "Front Logo", "Back Design"), select decoration type per file (screen printing or embroidery), select placement per file from a dropdown (Left Chest, Full Front, Full Back, Sleeve, Hat Front, Hat Side), and add notes for each placement. Display a summary of uploaded artwork before proceeding to the next step. Store all uploaded files and metadata in the database linked to the store request. In the admin dashboard, show all uploaded artwork files per store with download links so you can access files for production.
+Store Templates — Customer-Facing Store Pages:
+Create 3 store page templates that customers can choose from during store setup. All 3 templates must support: banner image, logo, store name and description, fundraising goal progress bar (if applicable), countdown timer to closing date, product grid with size selector and add to cart, Stripe checkout, and a "orders fulfilled after closing date" notice. The 3 templates should have meaningfully different layouts: Template 1 ("Classic") — centered layout, hero banner at top, product grid below. Template 2 ("Bold") — full-width banner with logo overlay, side-by-side product layout. Template 3 ("Minimal") — clean, text-forward layout with small banner, compact product list. On all templates, apply the store's chosen primary and secondary brand colors to buttons, accents, and headers. Allow customers to switch between templates during setup and see a preview before confirming.
+Add to existing Step 1 (Store Info):
+
+Template selector with visual preview of all 3 options
+Logo upload
+Banner image upload
+Primary and secondary color pickers
+Fundraising goal (optional)
+Organization type (Sports Team, School, Church/Nonprofit, Fundraising, Other)
+Phone number
+
+Admin Dashboard — Custom Stores Section:
+Add a Custom Stores tab to the existing admin dashboard with: list of all stores with status (pending, active, closed, fulfilled), ability to approve/reject store requests, full edit access to any store (all fields, template, colors, logo, banner, products, artwork, dates), toggle stores live/offline independent of dates, add/remove/edit products per store (name, description, mockup image, sizes S–3XL, price), view all orders per store (customer name, email, items, sizes, quantities, payment status), download all artwork files for a store, export orders as CSV for fulfillment, mark store as fulfilled, delete store.
+Notifications:
+
+Admin email when new store is submitted (include store details and artwork files)
+Organizer email when store is approved and live (include their store URL)
+Admin email when store closes (include order count and total revenue)
+Organizer email when orders are marked fulfilled
+
+Technical: Use existing auth, Stripe, database, email, and file upload infrastructure. Auto-generate store slug from store name. All /store/[slug] pages must be publicly accessible without login and use the existing SEOHead component with store name and description as meta tags.

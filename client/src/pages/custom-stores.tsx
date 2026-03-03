@@ -17,7 +17,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { 
   Store, Calendar, DollarSign, Package, ArrowRight, ArrowLeft, 
   Check, Users, Clock, Shirt, Plus, Trash2, Settings, Loader2, Search, X,
-  Upload, Image, Palette, Phone, Target
+  Upload, Image, Palette, Phone, Target, FileText, LayoutTemplate
 } from "lucide-react";
 import SEOHead from "@/components/SEOHead";
 import type { ProductCategory, SupplierProduct } from "@shared/schema";
@@ -107,8 +107,10 @@ export default function CustomStores() {
     secondaryColor: "#1e40af",
     organizationType: "",
     fundraisingGoal: "",
+    template: "classic",
   });
   const [selectedProducts, setSelectedProducts] = useState<SelectedStoreProduct[]>([]);
+  const [artworkFiles, setArtworkFiles] = useState<{ url: string; fileName: string; label: string; decorationType: string; placement: string; notes: string }[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [productSearch, setProductSearch] = useState("");
 
@@ -131,6 +133,43 @@ export default function CustomStores() {
       toast({ title: "Upload failed", description: "Failed to upload banner. Please try again.", variant: "destructive" });
     },
   });
+
+  const artworkUpload = useUpload({
+    onSuccess: (response) => {
+      setArtworkFiles(prev => [...prev, {
+        url: response.objectPath,
+        fileName: response.metadata.name,
+        label: "",
+        decorationType: "",
+        placement: "",
+        notes: "",
+      }]);
+      toast({ title: "Artwork uploaded", description: "Your artwork file has been uploaded successfully." });
+    },
+    onError: () => {
+      toast({ title: "Upload failed", description: "Failed to upload artwork file. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const handleArtworkChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 25 * 1024 * 1024) {
+        toast({ title: "File too large", description: "Maximum file size is 25MB.", variant: "destructive" });
+        return;
+      }
+      await artworkUpload.uploadFile(file);
+    }
+    e.target.value = "";
+  };
+
+  const removeArtworkFile = (index: number) => {
+    setArtworkFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const updateArtworkFile = (index: number, field: string, value: string) => {
+    setArtworkFiles(prev => prev.map((f, i) => i === index ? { ...f, [field]: value } : f));
+  };
 
   const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -222,9 +261,11 @@ export default function CustomStores() {
         secondaryColor: storeData.secondaryColor || undefined,
         organizationType: storeData.organizationType || undefined,
         fundraisingGoal: storeData.fundraisingGoal ? storeData.fundraisingGoal : undefined,
+        template: storeData.template || "classic",
         startDate: today.toISOString(),
         endDate: endDate.toISOString(),
         isActive: true,
+        artworkFiles: artworkFiles.length > 0 ? artworkFiles : undefined,
       });
       
       const storeResult = await storeResponse.json();
@@ -251,8 +292,9 @@ export default function CustomStores() {
         description: `Your store "${store.name}" is now live! Share the link with your customers.`,
       });
       setStep(1);
-      setStoreData({ storeName: "", storeUrl: "", description: "", endDate: "", contactEmail: "", contactPhone: "", logoUrl: "", bannerUrl: "", primaryColor: "#2563eb", secondaryColor: "#1e40af", organizationType: "", fundraisingGoal: "" });
+      setStoreData({ storeName: "", storeUrl: "", description: "", endDate: "", contactEmail: "", contactPhone: "", logoUrl: "", bannerUrl: "", primaryColor: "#2563eb", secondaryColor: "#1e40af", organizationType: "", fundraisingGoal: "", template: "classic" });
       setSelectedProducts([]);
+      setArtworkFiles([]);
       setSelectedCategory("");
     },
     onError: () => {
@@ -295,6 +337,103 @@ export default function CustomStores() {
       case 1:
         return (
           <div className="space-y-6">
+            <div>
+              <Label className="text-base font-medium flex items-center gap-2">
+                <LayoutTemplate className="h-4 w-4" />
+                Choose Your Store Template
+              </Label>
+              <p className="text-sm text-muted-foreground mb-4">Select a layout style for your custom store</p>
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-4">
+              {[
+                {
+                  value: "classic",
+                  name: "Classic",
+                  description: "Centered layout with hero banner at top, product grid below. Clean and traditional.",
+                  preview: (
+                    <div className="flex flex-col items-center gap-1.5 p-3 h-[120px]">
+                      <div className="w-full h-5 rounded-sm bg-primary/20" />
+                      <div className="w-3/5 h-2 rounded-sm bg-muted-foreground/20" />
+                      <div className="w-2/5 h-1.5 rounded-sm bg-muted-foreground/10" />
+                      <div className="grid grid-cols-3 gap-1.5 w-full flex-1 mt-1">
+                        <div className="rounded-sm bg-muted-foreground/15" />
+                        <div className="rounded-sm bg-muted-foreground/15" />
+                        <div className="rounded-sm bg-muted-foreground/15" />
+                        <div className="rounded-sm bg-muted-foreground/15" />
+                        <div className="rounded-sm bg-muted-foreground/15" />
+                        <div className="rounded-sm bg-muted-foreground/15" />
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  value: "modern",
+                  name: "Modern",
+                  description: "Sidebar navigation with full-width product cards and larger images. Sleek and contemporary.",
+                  preview: (
+                    <div className="flex gap-1.5 p-3 h-[120px]">
+                      <div className="w-1/4 flex flex-col gap-1">
+                        <div className="h-2 rounded-sm bg-primary/20" />
+                        <div className="h-1.5 rounded-sm bg-muted-foreground/15 w-4/5" />
+                        <div className="h-1.5 rounded-sm bg-muted-foreground/15 w-3/5" />
+                        <div className="h-1.5 rounded-sm bg-muted-foreground/15 w-4/5" />
+                        <div className="h-1.5 rounded-sm bg-muted-foreground/15 w-2/3" />
+                      </div>
+                      <div className="flex-1 flex flex-col gap-1.5">
+                        <div className="h-8 rounded-sm bg-muted-foreground/15" />
+                        <div className="h-8 rounded-sm bg-muted-foreground/15" />
+                        <div className="h-8 rounded-sm bg-muted-foreground/15" />
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  value: "bold",
+                  name: "Bold",
+                  description: "Large hero with dark overlay, overlapping product cards with shadows. Eye-catching and dramatic.",
+                  preview: (
+                    <div className="flex flex-col p-3 h-[120px] relative">
+                      <div className="w-full h-[60%] rounded-sm bg-foreground/20 flex items-center justify-center">
+                        <div className="w-2/3 h-2 rounded-sm bg-background/40" />
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 px-2 -mt-3 relative z-10">
+                        <div className="h-12 rounded-sm bg-background border shadow-sm" />
+                        <div className="h-12 rounded-sm bg-background border shadow-sm" />
+                        <div className="h-12 rounded-sm bg-background border shadow-sm" />
+                      </div>
+                    </div>
+                  ),
+                },
+              ].map((tmpl) => (
+                <div
+                  key={tmpl.value}
+                  data-testid={`template-card-${tmpl.value}`}
+                  onClick={() => setStoreData(prev => ({ ...prev, template: tmpl.value }))}
+                  className={`relative cursor-pointer rounded-md border-2 transition-colors ${
+                    storeData.template === tmpl.value
+                      ? "border-primary"
+                      : "border-border hover-elevate"
+                  }`}
+                >
+                  {storeData.template === tmpl.value && (
+                    <div className="absolute top-2 right-2 z-10 h-5 w-5 rounded-full bg-primary flex items-center justify-center">
+                      <Check className="h-3 w-3 text-primary-foreground" />
+                    </div>
+                  )}
+                  <div className="bg-muted/30 rounded-t-md">
+                    {tmpl.preview}
+                  </div>
+                  <div className="p-3">
+                    <p className="font-medium text-sm">{tmpl.name}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{tmpl.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <Separator />
+
             <div>
               <Label className="text-base font-medium">Store Details</Label>
               <p className="text-sm text-muted-foreground mb-4">Set up the basics for your custom store</p>
@@ -769,6 +908,150 @@ export default function CustomStores() {
                 )}
               </div>
             )}
+
+            <Separator />
+
+            <div>
+              <Label className="text-base font-medium flex items-center gap-2">
+                <Palette className="h-4 w-4" />
+                Artwork & Design Files
+              </Label>
+              <p className="text-sm text-muted-foreground mb-4">Upload your logos, designs, or artwork files for decoration</p>
+
+              <div className="border rounded-lg p-4 flex flex-col items-center gap-3 mb-4">
+                <div className="h-16 w-16 rounded-md border border-dashed flex items-center justify-center bg-muted/50">
+                  <Upload className="h-6 w-6 text-muted-foreground" />
+                </div>
+                <p className="text-sm text-muted-foreground text-center">PNG, JPG, PDF, AI, SVG - Max 25MB each</p>
+                <label className="cursor-pointer">
+                  <input
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.pdf,.ai,.svg,image/png,image/jpeg,application/pdf,application/postscript,image/svg+xml"
+                    className="hidden"
+                    onChange={handleArtworkChange}
+                    disabled={artworkUpload.isUploading}
+                    data-testid="input-artwork-upload"
+                  />
+                  <Button
+                    variant="outline"
+                    disabled={artworkUpload.isUploading}
+                    asChild
+                  >
+                    <span data-testid="button-upload-artwork">
+                      {artworkUpload.isUploading ? (
+                        <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Uploading...</>
+                      ) : (
+                        <><Upload className="h-4 w-4 mr-2" /> Upload Artwork</>
+                      )}
+                    </span>
+                  </Button>
+                </label>
+              </div>
+
+              {artworkFiles.length > 0 && (
+                <div className="space-y-4">
+                  {artworkFiles.map((file, index) => {
+                    const isImage = /\.(png|jpg|jpeg)$/i.test(file.fileName);
+                    return (
+                      <Card key={index} data-testid={`card-artwork-${index}`}>
+                        <CardContent className="p-4 space-y-3">
+                          <div className="flex items-start gap-3">
+                            {isImage ? (
+                              <img
+                                src={`/api/uploads/${file.url}`}
+                                alt={file.fileName}
+                                className="h-16 w-16 object-contain rounded-md border flex-shrink-0"
+                                data-testid={`img-artwork-${index}`}
+                              />
+                            ) : (
+                              <div className="h-16 w-16 rounded-md border flex items-center justify-center bg-muted/50 flex-shrink-0">
+                                <FileText className="h-8 w-8 text-muted-foreground" />
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate" data-testid={`text-artwork-filename-${index}`}>{file.fileName}</p>
+                            </div>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => removeArtworkFile(index)}
+                              data-testid={`button-remove-artwork-${index}`}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+
+                          <div className="space-y-2">
+                            <div className="space-y-1">
+                              <Label className="text-xs">Label</Label>
+                              <Input
+                                placeholder='e.g., "Front Logo", "Back Design"'
+                                value={file.label}
+                                onChange={(e) => updateArtworkFile(index, "label", e.target.value)}
+                                data-testid={`input-artwork-label-${index}`}
+                              />
+                            </div>
+
+                            <div className="grid sm:grid-cols-2 gap-2">
+                              <div className="space-y-1">
+                                <Label className="text-xs">Decoration Type</Label>
+                                <Select
+                                  value={file.decorationType}
+                                  onValueChange={(value) => updateArtworkFile(index, "decorationType", value)}
+                                >
+                                  <SelectTrigger data-testid={`select-artwork-decoration-${index}`}>
+                                    <SelectValue placeholder="Select type" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="Screen Printing">Screen Printing</SelectItem>
+                                    <SelectItem value="Embroidery">Embroidery</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              <div className="space-y-1">
+                                <Label className="text-xs">Placement</Label>
+                                <Select
+                                  value={file.placement}
+                                  onValueChange={(value) => updateArtworkFile(index, "placement", value)}
+                                >
+                                  <SelectTrigger data-testid={`select-artwork-placement-${index}`}>
+                                    <SelectValue placeholder="Select placement" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="Left Chest">Left Chest</SelectItem>
+                                    <SelectItem value="Full Front">Full Front</SelectItem>
+                                    <SelectItem value="Full Back">Full Back</SelectItem>
+                                    <SelectItem value="Sleeve">Sleeve</SelectItem>
+                                    <SelectItem value="Hat Front">Hat Front</SelectItem>
+                                    <SelectItem value="Hat Side">Hat Side</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-xs">Notes</Label>
+                              <Textarea
+                                placeholder="Any special instructions for this artwork..."
+                                value={file.notes}
+                                onChange={(e) => updateArtworkFile(index, "notes", e.target.value)}
+                                rows={2}
+                                data-testid={`textarea-artwork-notes-${index}`}
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+
+                  <div className="text-sm text-muted-foreground" data-testid="text-artwork-count">
+                    {artworkFiles.length} file{artworkFiles.length !== 1 ? 's' : ''} uploaded
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         );
 

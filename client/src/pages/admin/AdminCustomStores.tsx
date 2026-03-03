@@ -34,6 +34,7 @@ import {
   Calendar,
   Mail,
   Phone,
+  FileText,
 } from "lucide-react";
 import type { CustomStore, CustomStoreProduct, CustomStoreOrder } from "@shared/schema";
 
@@ -280,6 +281,7 @@ export default function AdminCustomStores() {
       secondaryColor: store.secondaryColor || "#1e40af",
       organizationType: store.organizationType || "",
       fundraisingGoal: store.fundraisingGoal || "",
+      template: (store as any).template || "classic",
       contactEmail: store.contactEmail,
       phone: store.phone || "",
       startDate: store.startDate ? new Date(store.startDate).toISOString().slice(0, 10) : "",
@@ -499,6 +501,12 @@ export default function AdminCustomStores() {
                         </div>
                       </div>
                     )}
+                    <div>
+                      <p className="text-sm text-muted-foreground">Template</p>
+                      <Badge variant="outline" data-testid="badge-store-template">
+                        {((selectedStore as any).template || "classic").charAt(0).toUpperCase() + ((selectedStore as any).template || "classic").slice(1)}
+                      </Badge>
+                    </div>
                   </div>
                   {selectedStore.description && (
                     <div>
@@ -506,6 +514,61 @@ export default function AdminCustomStores() {
                       <p className="text-sm mt-1">{selectedStore.description}</p>
                     </div>
                   )}
+                  <div className="pt-4 border-t" data-testid="section-artwork-files">
+                    <h4 className="font-semibold text-sm mb-3">Artwork Files</h4>
+                    {(() => {
+                      const artworkFiles = (selectedStore as any).artworkFiles as Array<{ url: string; fileName: string; label: string; decorationType: string; placement: string; notes?: string }> | null;
+                      if (!artworkFiles || artworkFiles.length === 0) {
+                        return <p className="text-sm text-muted-foreground" data-testid="text-no-artwork">No artwork uploaded</p>;
+                      }
+                      return (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {artworkFiles.map((file, idx) => {
+                            const isVector = /\.(svg|eps|ai|pdf)$/i.test(file.fileName || file.url);
+                            return (
+                              <div key={idx} className="flex items-start gap-3 p-3 border rounded-md" data-testid={`artwork-file-${idx}`}>
+                                <a href={`/api/uploads/${file.url}`} target="_blank" rel="noopener noreferrer" className="flex-shrink-0">
+                                  {isVector ? (
+                                    <div className="h-14 w-14 rounded-md border bg-muted flex items-center justify-center">
+                                      <FileText className="h-6 w-6 text-muted-foreground" />
+                                    </div>
+                                  ) : (
+                                    <img src={`/api/uploads/${file.url}`} alt={file.label || file.fileName} className="h-14 w-14 rounded-md border object-cover" />
+                                  )}
+                                </a>
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-medium text-sm truncate" data-testid={`text-artwork-label-${idx}`}>{file.label || file.fileName}</p>
+                                  <div className="flex items-center gap-1 flex-wrap mt-1">
+                                    {file.decorationType && (
+                                      <Badge variant="secondary" className="text-xs" data-testid={`badge-decoration-type-${idx}`}>{file.decorationType}</Badge>
+                                    )}
+                                    {file.placement && (
+                                      <Badge variant="outline" className="text-xs" data-testid={`badge-placement-${idx}`}>{file.placement}</Badge>
+                                    )}
+                                  </div>
+                                  {file.notes && (
+                                    <p className="text-xs text-muted-foreground mt-1" data-testid={`text-artwork-notes-${idx}`}>{file.notes}</p>
+                                  )}
+                                </div>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 flex-shrink-0"
+                                  data-testid={`button-remove-artwork-${idx}`}
+                                  onClick={() => {
+                                    const updated = artworkFiles.filter((_, i) => i !== idx);
+                                    updateStoreMutation.mutate({ id: selectedStore.id, updates: { artworkFiles: updated } });
+                                  }}
+                                >
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+                  </div>
                   <div className="pt-4 border-t flex gap-2">
                     <Button
                       variant="destructive"
@@ -879,6 +942,20 @@ export default function AdminCustomStores() {
                   />
                 </div>
               </div>
+              <div className="space-y-2">
+                <Label>Template</Label>
+                <Select
+                  value={storeEditForm.template || "classic"}
+                  onValueChange={val => setStoreEditForm(prev => ({ ...prev, template: val }))}
+                >
+                  <SelectTrigger data-testid="select-edit-template"><SelectValue placeholder="Select template" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="classic">Classic</SelectItem>
+                    <SelectItem value="modern">Modern</SelectItem>
+                    <SelectItem value="bold">Bold</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Primary Color</Label>
@@ -1016,9 +1093,14 @@ export default function AdminCustomStores() {
                     {statusConfig[store.status || "pending"]?.label || store.status}
                   </Badge>
                 </div>
-                {store.organizationType && (
-                  <Badge variant="outline" className="text-xs mb-2">{store.organizationType}</Badge>
-                )}
+                <div className="flex items-center gap-1 flex-wrap mb-2">
+                  {store.organizationType && (
+                    <Badge variant="outline" className="text-xs">{store.organizationType}</Badge>
+                  )}
+                  <Badge variant="secondary" className="text-xs" data-testid={`badge-template-${store.id}`}>
+                    {((store as any).template || "classic").charAt(0).toUpperCase() + ((store as any).template || "classic").slice(1)}
+                  </Badge>
+                </div>
                 <div className="grid grid-cols-3 gap-2 mt-3 text-center">
                   <div>
                     <p className="text-lg font-bold" data-testid={`text-revenue-${store.id}`}>${store.totalRevenue.toFixed(0)}</p>

@@ -445,12 +445,23 @@ export function getEmailPreview(template: string, data: {
   };
 }
 
+interface ArtworkFile {
+  url: string;
+  fileName: string;
+  label: string;
+  decorationType: string;
+  placement: string;
+  notes: string;
+}
+
 interface StoreRequestData {
   storeName: string;
   storeSlug: string;
   contactEmail: string;
   description: string;
   endDate: string;
+  template?: string;
+  artworkFiles?: ArtworkFile[];
 }
 
 interface StoreData {
@@ -588,8 +599,31 @@ export async function sendStoreRequestNotification(data: StoreRequestData) {
           <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Store URL</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">${siteUrl}/store/${data.storeSlug}</td></tr>
           <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Contact Email</td><td style="padding: 8px; border-bottom: 1px solid #ddd;"><a href="mailto:${data.contactEmail}">${data.contactEmail}</a></td></tr>
           <tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Closing Date</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">${data.endDate}</td></tr>
+          ${data.template ? `<tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Template</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">${data.template.charAt(0).toUpperCase() + data.template.slice(1)}</td></tr>` : ''}
           ${data.description ? `<tr><td style="padding: 8px; font-weight: bold; border-bottom: 1px solid #ddd;">Description</td><td style="padding: 8px; border-bottom: 1px solid #ddd;">${data.description}</td></tr>` : ''}
         </table>
+        ${data.artworkFiles && data.artworkFiles.length > 0 ? `
+        <div style="margin-top: 16px;">
+          <h3 style="margin: 0 0 8px; font-size: 16px;">Artwork Files (${data.artworkFiles.length})</h3>
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr style="background: #eee;">
+              <th style="padding: 8px; text-align: left; border-bottom: 1px solid #ddd;">Label</th>
+              <th style="padding: 8px; text-align: left; border-bottom: 1px solid #ddd;">Type</th>
+              <th style="padding: 8px; text-align: left; border-bottom: 1px solid #ddd;">Placement</th>
+              <th style="padding: 8px; text-align: left; border-bottom: 1px solid #ddd;">File</th>
+            </tr>
+            ${data.artworkFiles.map(f => `
+            <tr>
+              <td style="padding: 8px; border-bottom: 1px solid #ddd;">${f.label || 'Untitled'}</td>
+              <td style="padding: 8px; border-bottom: 1px solid #ddd;">${f.decorationType || '-'}</td>
+              <td style="padding: 8px; border-bottom: 1px solid #ddd;">${f.placement || '-'}</td>
+              <td style="padding: 8px; border-bottom: 1px solid #ddd;"><a href="${siteUrl}/api/uploads/${f.url}">${f.fileName || 'View'}</a></td>
+            </tr>
+            ${f.notes ? `<tr><td colspan="4" style="padding: 4px 8px 8px; color: #666; font-size: 13px; border-bottom: 1px solid #ddd;">Notes: ${f.notes}</td></tr>` : ''}
+            `).join('')}
+          </table>
+        </div>
+        ` : ''}
         <p style="margin: 16px 0 0; color: #666; font-size: 14px;">Log in to the admin dashboard to review and configure this store.</p>
       </div>
       <div style="padding: 16px; text-align: center; color: #999; font-size: 12px;">

@@ -272,6 +272,8 @@ export const customStores = pgTable("custom_stores", {
   fundraisingGoal: decimal("fundraising_goal", { precision: 10, scale: 2 }),
   amountRaised: decimal("amount_raised", { precision: 10, scale: 2 }).default("0"),
   status: text("status").default("pending"),
+  template: text("template").default("classic"),
+  artworkFiles: jsonb("artwork_files"),
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date").notNull(),
   isActive: boolean("is_active").default(true),

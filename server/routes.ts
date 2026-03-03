@@ -641,6 +641,8 @@ export async function registerRoutes(
         contactEmail: store.contactEmail || "",
         description: store.description || "",
         endDate: store.endDate ? new Date(store.endDate).toLocaleDateString() : "",
+        template: store.template || "classic",
+        artworkFiles: (store.artworkFiles as any[]) || [],
       }).catch(err => console.error("[Email] Failed to send store request notification:", err));
 
       res.json({ success: true, store });
