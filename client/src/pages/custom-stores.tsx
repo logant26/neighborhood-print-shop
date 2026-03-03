@@ -56,6 +56,8 @@ const categoryCustomImages: Record<string, string> = {
 const defaultCustomImage = tshirtIcon;
 const getCategoryCustomImage = (slug: string): string => categoryCustomImages[slug] || defaultCustomImage;
 
+const HANDLING_FEE_PER_ITEM = 1.00;
+
 const categoryPopularity: Record<string, number> = {
   "t-shirts": 1, "hoodies": 2, "long-sleeves": 3, "sweatshirts": 4,
   "youth": 5, "activewear": 6, "polos": 7, "tank-tops": 8,
@@ -223,7 +225,8 @@ export default function CustomStores() {
     if (isProductSelected(product.id)) {
       setSelectedProducts(prev => prev.filter(p => p.catalogId !== product.id));
     } else {
-      const basePrice = price * 1.30;
+      const garmentCost = price * 1.30;
+      const basePrice = garmentCost + HANDLING_FEE_PER_ITEM;
       setSelectedProducts(prev => [...prev, {
         catalogId: product.id,
         name: `${product.brandName || ""} ${product.styleName || ""}`.trim(),
@@ -894,7 +897,7 @@ export default function CustomStores() {
                               {parseFloat(product.basePrice || "0") > 0 ? (
                                 <div className="text-sm font-semibold text-primary">
                                   ${(parseFloat(product.basePrice || "0") * 1.30).toFixed(2)}
-                                  <span className="text-xs text-muted-foreground font-normal">/ea base</span>
+                                  <span className="text-xs text-muted-foreground font-normal">/ea garment</span>
                                 </div>
                               ) : (
                                 <div className="text-xs text-muted-foreground">Price on request</div>
@@ -1095,8 +1098,11 @@ export default function CustomStores() {
                   
                   <div className="grid grid-cols-3 gap-4 items-end">
                     <div>
-                      <Label className="text-xs text-muted-foreground">Base Cost</Label>
-                      <div className="text-lg font-semibold">${product.basePrice.toFixed(2)}</div>
+                      <Label className="text-xs text-muted-foreground">Your Cost</Label>
+                      <div className="text-lg font-semibold" data-testid={`text-base-cost-${product.catalogId}`}>${product.basePrice.toFixed(2)}</div>
+                      <div className="text-xs text-muted-foreground">
+                        ${(product.basePrice - HANDLING_FEE_PER_ITEM).toFixed(2)} garment + ${HANDLING_FEE_PER_ITEM.toFixed(2)} handling
+                      </div>
                     </div>
                     <div>
                       <Label htmlFor={`price-${product.catalogId}`} className="text-xs">Your Price</Label>
@@ -1132,8 +1138,9 @@ export default function CustomStores() {
                 <span className="font-medium text-sm">How Pricing Works</span>
               </div>
               <p className="text-sm text-muted-foreground">
-                You set the price your customers pay. We handle printing, packing, and shipping after 
-                your store closes. Your profit is the difference between your price and the base cost.
+                You set the price your customers pay. Your cost includes the garment plus a ${HANDLING_FEE_PER_ITEM.toFixed(2)} per-item 
+                handling fee for packaging and shipping. Your profit is the difference between 
+                your price and your total cost. Decoration costs will be determined after we review your artwork.
               </p>
             </div>
           </div>
@@ -1218,7 +1225,7 @@ export default function CustomStores() {
                       </div>
                       <div className="flex items-center gap-4 flex-shrink-0">
                         <span>${product.yourPrice.toFixed(2)}</span>
-                        <Badge variant="secondary" className="text-xs">
+                        <Badge variant="secondary" className="text-xs" data-testid={`badge-profit-${product.catalogId}`}>
                           +${(product.yourPrice - product.basePrice).toFixed(2)} profit
                         </Badge>
                       </div>
