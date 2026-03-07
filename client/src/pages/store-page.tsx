@@ -75,6 +75,8 @@ interface TemplateProps {
   setCartOpen: (open: boolean) => void;
   selectedSizes: Record<string, string>;
   setSelectedSizes: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  selectedColors: Record<string, string>;
+  setSelectedColors: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   quantities: Record<string, number>;
   setQuantities: React.Dispatch<React.SetStateAction<Record<string, number>>>;
   addToCart: (product: CustomStoreProduct) => void;
@@ -175,53 +177,76 @@ function StoreClosedNotice({ store }: { store: CustomStore }) {
   );
 }
 
-function SizeQuantitySelector({ product, selectedSizes, setSelectedSizes, quantities, setQuantities }: {
+function SizeQuantitySelector({ product, selectedSizes, setSelectedSizes, selectedColors, setSelectedColors, quantities, setQuantities }: {
   product: CustomStoreProduct;
   selectedSizes: Record<string, string>;
   setSelectedSizes: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  selectedColors: Record<string, string>;
+  setSelectedColors: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   quantities: Record<string, number>;
   setQuantities: React.Dispatch<React.SetStateAction<Record<string, number>>>;
 }) {
+  const hasColors = product.colors && product.colors.length > 0;
   return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1">
-        <Label className="text-xs">Size</Label>
-        <Select
-          value={selectedSizes[product.id] || "M"}
-          onValueChange={(val) => setSelectedSizes((prev) => ({ ...prev, [product.id]: val }))}
-        >
-          <SelectTrigger data-testid={`select-size-${product.id}`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(product.sizes && product.sizes.length > 0 ? product.sizes : SIZES).map((size) => (
-              <SelectItem key={size} value={size}>{size}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="w-20">
-        <Label className="text-xs">Qty</Label>
-        <div className="flex items-center border rounded-md">
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => setQuantities((prev) => ({ ...prev, [product.id]: Math.max(1, (prev[product.id] || 1) - 1) }))}
-            data-testid={`button-qty-minus-${product.id}`}
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <div className="flex-1">
+          <Label className="text-xs">Size</Label>
+          <Select
+            value={selectedSizes[product.id] || "M"}
+            onValueChange={(val) => setSelectedSizes((prev) => ({ ...prev, [product.id]: val }))}
           >
-            <Minus className="h-3 w-3" />
-          </Button>
-          <span className="flex-1 text-center text-sm" data-testid={`text-qty-${product.id}`}>
-            {quantities[product.id] || 1}
-          </span>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => setQuantities((prev) => ({ ...prev, [product.id]: (prev[product.id] || 1) + 1 }))}
-            data-testid={`button-qty-plus-${product.id}`}
-          >
-            <Plus className="h-3 w-3" />
-          </Button>
+            <SelectTrigger data-testid={`select-size-${product.id}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(product.sizes && product.sizes.length > 0 ? product.sizes : SIZES).map((size) => (
+                <SelectItem key={size} value={size}>{size}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {hasColors && (
+          <div className="flex-1">
+            <Label className="text-xs">Color</Label>
+            <Select
+              value={selectedColors[product.id] || product.colors![0]}
+              onValueChange={(val) => setSelectedColors((prev) => ({ ...prev, [product.id]: val }))}
+            >
+              <SelectTrigger data-testid={`select-color-${product.id}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {product.colors!.map((color) => (
+                  <SelectItem key={color} value={color}>{color}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <div className="w-20">
+          <Label className="text-xs">Qty</Label>
+          <div className="flex items-center border rounded-md">
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => setQuantities((prev) => ({ ...prev, [product.id]: Math.max(1, (prev[product.id] || 1) - 1) }))}
+              data-testid={`button-qty-minus-${product.id}`}
+            >
+              <Minus className="h-3 w-3" />
+            </Button>
+            <span className="flex-1 text-center text-sm" data-testid={`text-qty-${product.id}`}>
+              {quantities[product.id] || 1}
+            </span>
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => setQuantities((prev) => ({ ...prev, [product.id]: (prev[product.id] || 1) + 1 }))}
+              data-testid={`button-qty-plus-${product.id}`}
+            >
+              <Plus className="h-3 w-3" />
+            </Button>
+          </div>
         </div>
       </div>
     </div>
@@ -277,7 +302,9 @@ function CartSheet({ cart, cartCount, cartTotal, cartOpen, setCartOpen, primaryC
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{item.productName}</p>
-                      <p className="text-xs text-muted-foreground">Size: {item.size}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Size: {item.size}{item.color ? ` / ${item.color}` : ""}
+                      </p>
                       <p className="text-sm font-semibold" style={{ color: primaryColor }}>
                         ${(item.price * item.quantity).toFixed(2)}
                       </p>
@@ -341,7 +368,7 @@ function CartSheet({ cart, cartCount, cartTotal, cartOpen, setCartOpen, primaryC
 }
 
 function ClassicTemplate(props: TemplateProps) {
-  const { store, products, isStoreOpen, primaryColor, countdown, fundraisingGoal, amountRaised, fundraisingProgress, cartCount, setCartOpen, selectedSizes, setSelectedSizes, quantities, setQuantities, addToCart } = props;
+  const { store, products, isStoreOpen, primaryColor, countdown, fundraisingGoal, amountRaised, fundraisingProgress, cartCount, setCartOpen, selectedSizes, setSelectedSizes, selectedColors, setSelectedColors, quantities, setQuantities, addToCart } = props;
   return (
     <div className="min-h-screen bg-background">
       <SEOHead
@@ -438,7 +465,7 @@ function ClassicTemplate(props: TemplateProps) {
                     </div>
                     {isStoreOpen && (
                       <div className="space-y-2">
-                        <SizeQuantitySelector product={product} selectedSizes={selectedSizes} setSelectedSizes={setSelectedSizes} quantities={quantities} setQuantities={setQuantities} />
+                        <SizeQuantitySelector product={product} selectedSizes={selectedSizes} setSelectedSizes={setSelectedSizes} selectedColors={selectedColors} setSelectedColors={setSelectedColors} quantities={quantities} setQuantities={setQuantities} />
                         <Button className="w-full" style={{ backgroundColor: primaryColor, borderColor: primaryColor, color: "#fff" }} onClick={() => addToCart(product)} data-testid={`button-add-to-cart-${product.id}`}>
                           <ShoppingCart className="h-4 w-4 mr-1" /> Add to Cart
                         </Button>
@@ -457,7 +484,7 @@ function ClassicTemplate(props: TemplateProps) {
 }
 
 function ModernTemplate(props: TemplateProps) {
-  const { store, products, isStoreOpen, primaryColor, countdown, fundraisingGoal, amountRaised, fundraisingProgress, cart, cartCount, cartTotal, cartOpen, setCartOpen, selectedSizes, setSelectedSizes, quantities, setQuantities, addToCart, customerName, setCustomerName, customerEmail, setCustomerEmail, handleCheckout, checkoutPending } = props;
+  const { store, products, isStoreOpen, primaryColor, countdown, fundraisingGoal, amountRaised, fundraisingProgress, cart, cartCount, cartTotal, cartOpen, setCartOpen, selectedSizes, setSelectedSizes, selectedColors, setSelectedColors, quantities, setQuantities, addToCart, customerName, setCustomerName, customerEmail, setCustomerEmail, handleCheckout, checkoutPending } = props;
   return (
     <div className="min-h-screen bg-background">
       <SEOHead
@@ -556,7 +583,7 @@ function ModernTemplate(props: TemplateProps) {
                             </div>
                             {isStoreOpen && (
                               <div className="sm:w-52 flex-shrink-0 space-y-2">
-                                <SizeQuantitySelector product={product} selectedSizes={selectedSizes} setSelectedSizes={setSelectedSizes} quantities={quantities} setQuantities={setQuantities} />
+                                <SizeQuantitySelector product={product} selectedSizes={selectedSizes} setSelectedSizes={setSelectedSizes} selectedColors={selectedColors} setSelectedColors={setSelectedColors} quantities={quantities} setQuantities={setQuantities} />
                                 <Button className="w-full" style={{ backgroundColor: primaryColor, borderColor: primaryColor, color: "#fff" }} onClick={() => addToCart(product)} data-testid={`button-add-to-cart-${product.id}`}>
                                   <ShoppingCart className="h-4 w-4 mr-1" /> Add to Cart
                                 </Button>
@@ -614,7 +641,7 @@ function ModernTemplate(props: TemplateProps) {
 }
 
 function BoldTemplate(props: TemplateProps) {
-  const { store, products, isStoreOpen, primaryColor, secondaryColor, countdown, fundraisingGoal, amountRaised, fundraisingProgress, cartCount, setCartOpen, selectedSizes, setSelectedSizes, quantities, setQuantities, addToCart } = props;
+  const { store, products, isStoreOpen, primaryColor, secondaryColor, countdown, fundraisingGoal, amountRaised, fundraisingProgress, cartCount, setCartOpen, selectedSizes, setSelectedSizes, selectedColors, setSelectedColors, quantities, setQuantities, addToCart } = props;
   const bannerSrc = getImageUrl(store.bannerUrl);
   const logoSrc = getImageUrl(store.logoUrl);
 
@@ -752,7 +779,7 @@ function BoldTemplate(props: TemplateProps) {
                     </div>
                     {isStoreOpen && (
                       <div className="space-y-3">
-                        <SizeQuantitySelector product={product} selectedSizes={selectedSizes} setSelectedSizes={setSelectedSizes} quantities={quantities} setQuantities={setQuantities} />
+                        <SizeQuantitySelector product={product} selectedSizes={selectedSizes} setSelectedSizes={setSelectedSizes} selectedColors={selectedColors} setSelectedColors={setSelectedColors} quantities={quantities} setQuantities={setQuantities} />
                         <Button className="w-full" style={{ backgroundColor: primaryColor, borderColor: primaryColor, color: "#fff" }} onClick={() => addToCart(product)} data-testid={`button-add-to-cart-${product.id}`}>
                           <ShoppingCart className="h-4 w-4 mr-1" /> Add to Cart
                         </Button>
@@ -789,6 +816,7 @@ export default function StorePage() {
   const [cart, setCart] = useState<StoreCartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
+  const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
@@ -849,15 +877,19 @@ export default function StorePage() {
 
   const addToCart = (product: CustomStoreProduct) => {
     const size = selectedSizes[product.id] || "M";
+    const color = (product.colors && product.colors.length > 0) 
+      ? (selectedColors[product.id] || product.colors[0]) 
+      : "";
     const qty = quantities[product.id] || 1;
     const price = parseFloat(product.sellingPrice);
-    const existingIdx = cart.findIndex((item) => item.productId === product.id && item.size === size);
+    const existingIdx = cart.findIndex((item) => item.productId === product.id && item.size === size && item.color === color);
     if (existingIdx >= 0) {
       setCart((prev) => prev.map((item, i) => i === existingIdx ? { ...item, quantity: item.quantity + qty } : item));
     } else {
-      setCart((prev) => [...prev, { productId: product.id, productName: product.productName, size, color: "", quantity: qty, price, imageUrl: product.imageUrl }]);
+      setCart((prev) => [...prev, { productId: product.id, productName: product.productName, size, color, quantity: qty, price, imageUrl: product.imageUrl }]);
     }
-    toast({ title: "Added to cart", description: `${product.productName} (${size}) x${qty}` });
+    const colorLabel = color ? ` / ${color}` : "";
+    toast({ title: "Added to cart", description: `${product.productName} (${size}${colorLabel}) x${qty}` });
     setCartOpen(true);
   };
 
@@ -986,6 +1018,8 @@ export default function StorePage() {
     setCartOpen,
     selectedSizes,
     setSelectedSizes,
+    selectedColors,
+    setSelectedColors,
     quantities,
     setQuantities,
     addToCart,

@@ -83,6 +83,11 @@ const getBrandPopularity = (brandName: string | null | undefined): number => {
 interface CategoriesResponse { success: boolean; categories: ProductCategory[]; }
 interface ProductsResponse { success: boolean; products: SupplierProduct[]; }
 
+interface ColorOption {
+  name: string;
+  image?: string;
+}
+
 interface SelectedStoreProduct {
   catalogId: string;
   name: string;
@@ -91,6 +96,8 @@ interface SelectedStoreProduct {
   imageUrl: string | null;
   basePrice: number;
   yourPrice: number;
+  availableColors: ColorOption[];
+  selectedColors: string[];
 }
 
 export default function CustomStores() {
@@ -227,6 +234,12 @@ export default function CustomStores() {
     } else {
       const garmentCost = price * 1.30;
       const basePrice = garmentCost + HANDLING_FEE_PER_ITEM;
+      const colors: ColorOption[] = Array.isArray(product.availableColors) 
+        ? (product.availableColors as any[]).map((c: any) => {
+            if (typeof c === "string") return { name: c, image: "" };
+            return { name: c.name || c.colorName || "", image: c.image || c.imageUrl || "" };
+          }).filter((c: ColorOption) => c.name)
+        : [];
       setSelectedProducts(prev => [...prev, {
         catalogId: product.id,
         name: `${product.brandName || ""} ${product.styleName || ""}`.trim(),
@@ -235,6 +248,8 @@ export default function CustomStores() {
         imageUrl: product.imageUrl,
         basePrice: Math.round(basePrice * 100) / 100,
         yourPrice: Math.round((basePrice + 5) * 100) / 100,
+        availableColors: colors,
+        selectedColors: colors.map(c => c.name),
       }]);
     }
   };
@@ -245,6 +260,20 @@ export default function CustomStores() {
 
   const updateProductPrice = (catalogId: string, price: number) => {
     setSelectedProducts(prev => prev.map(p => p.catalogId === catalogId ? { ...p, yourPrice: price } : p));
+  };
+
+  const toggleColor = (catalogId: string, colorName: string) => {
+    setSelectedProducts(prev => prev.map(p => {
+      if (p.catalogId !== catalogId) return p;
+      const isSelected = p.selectedColors.includes(colorName);
+      if (isSelected && p.selectedColors.length <= 1) return p;
+      return {
+        ...p,
+        selectedColors: isSelected
+          ? p.selectedColors.filter(c => c !== colorName)
+          : [...p.selectedColors, colorName],
+      };
+    }));
   };
 
   const createStoreMutation = useMutation({
@@ -284,6 +313,8 @@ export default function CustomStores() {
           baseCost: String(product.basePrice),
           sellingPrice: String(product.yourPrice),
           catalogProductId: product.catalogId,
+          colors: product.selectedColors.length > 0 ? product.selectedColors : null,
+          imageUrl: product.imageUrl || null,
         });
       }
       
@@ -903,6 +934,45 @@ export default function CustomStores() {
                                 <div className="text-xs text-muted-foreground">Price on request</div>
                               )}
                             </div>
+                            {selected && (() => {
+                              const selectedProduct = selectedProducts.find(p => p.catalogId === product.id);
+                              if (!selectedProduct || selectedProduct.availableColors.length === 0) return null;
+                              return (
+                                <div className="mt-2 border-t pt-2" onClick={(e) => e.stopPropagation()}>
+                                  <div className="text-xs text-muted-foreground mb-1">
+                                    Colors ({selectedProduct.selectedColors.length}/{selectedProduct.availableColors.length})
+                                  </div>
+                                  <div className="flex flex-wrap gap-1">
+                                    {selectedProduct.availableColors.slice(0, 12).map((color) => {
+                                      const isColorSelected = selectedProduct.selectedColors.includes(color.name);
+                                      return (
+                                        <button
+                                          key={color.name}
+                                          type="button"
+                                          title={color.name}
+                                          className={`h-6 w-6 rounded-full border-2 overflow-hidden transition-all ${
+                                            isColorSelected ? 'border-primary ring-1 ring-primary scale-110' : 'border-muted opacity-40'
+                                          }`}
+                                          onClick={() => toggleColor(product.id, color.name)}
+                                          data-testid={`color-toggle-${product.id}-${color.name}`}
+                                        >
+                                          {color.image ? (
+                                            <img src={color.image} alt={color.name} className="h-full w-full object-cover" />
+                                          ) : (
+                                            <div className="h-full w-full bg-muted" />
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                    {selectedProduct.availableColors.length > 12 && (
+                                      <span className="text-xs text-muted-foreground self-center ml-1">
+                                        +{selectedProduct.availableColors.length - 12}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       );
@@ -1128,6 +1198,37 @@ export default function CustomStores() {
                   {product.yourPrice < product.basePrice && (
                     <p className="text-xs text-red-600">Price must be at least ${product.basePrice.toFixed(2)}</p>
                   )}
+
+                  {product.availableColors.length > 0 && (
+                    <div className="border-t pt-3 mt-1">
+                      <Label className="text-xs text-muted-foreground">
+                        Colors included ({product.selectedColors.length})
+                      </Label>
+                      <div className="flex flex-wrap gap-1.5 mt-1.5">
+                        {product.availableColors.map((color) => {
+                          const isColorSelected = product.selectedColors.includes(color.name);
+                          return (
+                            <button
+                              key={color.name}
+                              type="button"
+                              title={color.name}
+                              className={`h-7 w-7 rounded-full border-2 overflow-hidden transition-all ${
+                                isColorSelected ? 'border-primary ring-1 ring-primary' : 'border-muted opacity-30'
+                              }`}
+                              onClick={() => toggleColor(product.catalogId, color.name)}
+                              data-testid={`color-pricing-${product.catalogId}-${color.name}`}
+                            >
+                              {color.image ? (
+                                <img src={color.image} alt={color.name} className="h-full w-full object-cover" />
+                              ) : (
+                                <div className="h-full w-full bg-muted" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -1214,21 +1315,29 @@ export default function CustomStores() {
                   <Package className="h-4 w-4 text-primary" />
                   <span className="font-medium">Products ({selectedProducts.length})</span>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {selectedProducts.map((product) => (
-                    <div key={product.catalogId} className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {product.imageUrl && (
-                          <img src={getProductImageSrc(product.imageUrl)!} alt="" className="h-8 w-8 object-contain rounded bg-white border flex-shrink-0" />
-                        )}
-                        <span className="truncate">{product.name}</span>
+                    <div key={product.catalogId} className="space-y-1">
+                      <div className="flex items-center justify-between text-sm">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {product.imageUrl && (
+                            <img src={getProductImageSrc(product.imageUrl)!} alt="" className="h-8 w-8 object-contain rounded bg-white border flex-shrink-0" />
+                          )}
+                          <span className="truncate">{product.name}</span>
+                        </div>
+                        <div className="flex items-center gap-4 flex-shrink-0">
+                          <span>${product.yourPrice.toFixed(2)}</span>
+                          <Badge variant="secondary" className="text-xs" data-testid={`badge-profit-${product.catalogId}`}>
+                            +${(product.yourPrice - product.basePrice).toFixed(2)} profit
+                          </Badge>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-4 flex-shrink-0">
-                        <span>${product.yourPrice.toFixed(2)}</span>
-                        <Badge variant="secondary" className="text-xs" data-testid={`badge-profit-${product.catalogId}`}>
-                          +${(product.yourPrice - product.basePrice).toFixed(2)} profit
-                        </Badge>
-                      </div>
+                      {product.selectedColors.length > 0 && (
+                        <div className="flex items-center gap-1 ml-10">
+                          <span className="text-xs text-muted-foreground">{product.selectedColors.length} colors:</span>
+                          <span className="text-xs text-muted-foreground truncate">{product.selectedColors.slice(0, 5).join(", ")}{product.selectedColors.length > 5 ? ` +${product.selectedColors.length - 5} more` : ""}</span>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
