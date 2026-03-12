@@ -732,20 +732,20 @@ function StatusTimeline({ currentStatus }: { currentStatus: string }) {
     <div className="mb-6">
       <h4 className="text-sm font-semibold text-muted-foreground mb-4">Order Progress</h4>
       <div className="overflow-x-auto -mx-4 px-4 pb-2">
-        <div className="flex items-center min-w-[600px]">
+        <div className="flex items-start min-w-[720px]">
           {statusSteps.map((step, index) => {
             const isCompleted = index < currentIndex;
             const isCurrent = index === currentIndex;
             const Icon = step.icon;
             
             return (
-              <div key={step.status} className="flex flex-col items-center flex-1">
+              <div key={step.status} className="flex flex-col items-center flex-1 min-w-0">
                 <div className="flex items-center w-full">
                   {index > 0 && (
-                    <div className={`flex-1 h-0.5 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
+                    <div className={`flex-1 h-0.5 mt-0 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
                   )}
                   <div
-                    className={`flex items-center justify-center w-6 h-6 sm:w-8 sm:h-8 rounded-full border-2 transition-colors shrink-0 ${
+                    className={`flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 transition-colors shrink-0 ${
                       isCompleted
                         ? 'bg-primary border-primary text-primary-foreground'
                         : isCurrent
@@ -753,13 +753,13 @@ function StatusTimeline({ currentStatus }: { currentStatus: string }) {
                         : 'border-muted bg-background text-muted-foreground'
                     }`}
                   >
-                    <Icon className="h-3 w-3 sm:h-4 sm:w-4" />
+                    <Icon className="h-3 w-3" />
                   </div>
                   {index < statusSteps.length - 1 && (
                     <div className={`flex-1 h-0.5 ${isCompleted ? 'bg-primary' : 'bg-muted'}`} />
                   )}
                 </div>
-                <span className={`text-[10px] sm:text-xs mt-1 text-center whitespace-nowrap ${isCurrent ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
+                <span className={`text-[9px] mt-1.5 text-center leading-tight px-0.5 ${isCurrent ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
                   {step.label}
                 </span>
               </div>
