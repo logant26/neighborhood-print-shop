@@ -1739,37 +1739,50 @@ function OrdersTable({ orders, expandedOrderId, onToggle, emptyMessage }: {
 
 // ── Kanban Detail Panel ───────────────────────────────────────────────────────
 
-function PanelActionButtons({ order, onOpenFullDetail }: { order: WholesaleOrder; onOpenFullDetail: () => void }) {
+function PanelActionButtons({
+  order,
+  proofs,
+  onOpenFullDetail,
+}: {
+  order: WholesaleOrder;
+  proofs: Proof[];
+  onOpenFullDetail: () => void;
+}) {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
-  const nextStepMutation = useMutation({
+  const updateStatus = useMutation({
     mutationFn: async (newStatus: string) => {
       const res = await apiRequest("PATCH", `/api/admin/orders/${order.id}`, { status: newStatus });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || "Failed to update");
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (_, newStatus) => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
       toast({ title: "Status updated" });
     },
     onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
 
-  const nextStatus: Record<string, string> = {
-    pending_proof: "proof_sent",
-    proof_approved: "in_production",
-    in_production: "quality_check",
-    quality_check: "shipped",
-    shipped: "delivered",
-  };
+  const resendProof = useMutation({
+    mutationFn: async (proofId: string) => {
+      const res = await apiRequest("POST", `/api/proofs/${proofId}/send`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/proofs/order", order.id] });
+      toast({ title: "Proof Resent", description: "Proof email sent to customer." });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to resend proof.", variant: "destructive" }),
+  });
 
-  const next = nextStatus[order.status];
+  const latestProof = proofs[proofs.length - 1];
 
   return (
     <div className="flex flex-wrap gap-2">
-      {(order.status === "quote" || order.status === "quote_sent") && (
+      {/* Quote stage */}
+      {order.status === "quote" && (
         <>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setLocation(`/admin/quote/${order.id}`)}>
             <Pencil className="h-3.5 w-3.5" /> Edit Quote
@@ -1778,34 +1791,74 @@ function PanelActionButtons({ order, onOpenFullDetail }: { order: WholesaleOrder
         </>
       )}
 
+      {/* Quote sent — resend */}
+      {order.status === "quote_sent" && (
+        <>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setLocation(`/admin/quote/${order.id}`)}>
+            <Pencil className="h-3.5 w-3.5" /> Edit Quote
+          </Button>
+          <SendQuoteButton order={order} />
+        </>
+      )}
+
+      {/* Pending art — open full detail to upload */}
       {order.status === "pending_proof" && (
         <Button size="sm" className="gap-1.5" onClick={onOpenFullDetail}>
-          <ImageIcon className="h-3.5 w-3.5" /> Upload Proof
+          <ImageIcon className="h-3.5 w-3.5" /> Upload &amp; Send Proof
         </Button>
       )}
 
-      {order.status === "proof_sent" && (
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={onOpenFullDetail}>
-          <FileCheck className="h-3.5 w-3.5" /> View Proof
+      {/* Proof sent — resend */}
+      {order.status === "proof_sent" && latestProof && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={() => resendProof.mutate(latestProof.id)}
+          disabled={resendProof.isPending}
+        >
+          <Send className="h-3.5 w-3.5" />
+          {resendProof.isPending ? "Sending…" : "Resend Proof"}
         </Button>
       )}
 
+      {/* Invoice sent — open full detail for invoice actions */}
       {order.status === "invoice_sent" && (
         <Button variant="outline" size="sm" className="gap-1.5" onClick={onOpenFullDetail}>
-          <CreditCard className="h-3.5 w-3.5" /> View Invoice
+          <CreditCard className="h-3.5 w-3.5" /> Resend Invoice
         </Button>
       )}
 
-      {next && (
+      {/* Payment received — move to production */}
+      {(order.status === "paid" || order.status === "proof_approved") && (
         <Button
           size="sm"
-          variant={order.status === "pending_proof" ? "outline" : "default"}
           className="gap-1.5"
-          onClick={() => nextStepMutation.mutate(next)}
-          disabled={nextStepMutation.isPending}
+          onClick={() => updateStatus.mutate("in_production")}
+          disabled={updateStatus.isPending}
         >
-          <MoveRight className="h-3.5 w-3.5" />
-          {nextStepMutation.isPending ? "Updating…" : `Mark ${ORDER_STATUS_CONFIG[next as keyof typeof ORDER_STATUS_CONFIG]?.label ?? next}`}
+          <Package className="h-3.5 w-3.5" />
+          {updateStatus.isPending ? "Updating…" : "Move to Production"}
+        </Button>
+      )}
+
+      {/* Mid-production steps */}
+      {order.status === "in_production" && (
+        <Button size="sm" className="gap-1.5" onClick={() => updateStatus.mutate("quality_check")} disabled={updateStatus.isPending}>
+          <ClipboardCheck className="h-3.5 w-3.5" />
+          {updateStatus.isPending ? "Updating…" : "Mark QC Complete"}
+        </Button>
+      )}
+      {order.status === "quality_check" && (
+        <Button size="sm" className="gap-1.5" onClick={() => updateStatus.mutate("shipped")} disabled={updateStatus.isPending}>
+          <Truck className="h-3.5 w-3.5" />
+          {updateStatus.isPending ? "Updating…" : "Mark Shipped"}
+        </Button>
+      )}
+      {order.status === "shipped" && (
+        <Button size="sm" className="gap-1.5" onClick={() => updateStatus.mutate("delivered")} disabled={updateStatus.isPending}>
+          <CheckCircle2 className="h-3.5 w-3.5" />
+          {updateStatus.isPending ? "Updating…" : "Mark Delivered"}
         </Button>
       )}
     </div>
@@ -1823,6 +1876,7 @@ function KanbanDetailPanel({
 }) {
   const isOpen = order !== null;
 
+  // Escape key to close
   useEffect(() => {
     if (!isOpen) return;
     const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -1830,15 +1884,46 @@ function KanbanDetailPanel({
     return () => document.removeEventListener("keydown", handler);
   }, [isOpen, onClose]);
 
-  const printLocations = order?.printLocations as Array<{ location: string; colors: number }> | null;
+  // Fetch proofs for this order
+  const { data: proofsData } = useQuery<{ success: boolean; proofs: Proof[] }>({
+    queryKey: ["/api/proofs/order", order?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/proofs/order/${order!.id}`, { credentials: "include" });
+      return res.json();
+    },
+    enabled: !!order?.id,
+  });
+  const proofs = proofsData?.proofs || [];
 
+  // ── Derived data ──────────────────────────────────────────────────────────
+
+  // Print locations: admin quotes use `colorCount`, customer form uses `colors`
+  const printLocations = (order?.printLocations as Array<{ location: string; colors?: number; colorCount?: number; method?: string }> | null) ?? [];
+
+  // Garment color: strip from garmentStyle if placeholder
   const garmentColor = (() => {
     if (!order) return "";
     if (!order.garmentColor || order.garmentColor === "To be discussed" || order.garmentColor === "") {
-      const colorMatch = order.garmentStyle?.match(/\s-\s+(.+?)$/i);
-      if (colorMatch) return colorMatch[1].trim();
+      const m = order.garmentStyle?.match(/\s-\s+(.+?)$/i);
+      if (m) return m[1].trim();
     }
     return order.garmentColor;
+  })();
+
+  // Notes: extract customerNotes + productionNotes from JSON, fall back to raw string
+  const parsedNotes = (() => {
+    if (!order?.notes) return null;
+    try {
+      const p = JSON.parse(order.notes as string);
+      if (p && typeof p === "object") {
+        const parts: { label: string; text: string }[] = [];
+        if (p.customerNotes) parts.push({ label: "Customer", text: p.customerNotes });
+        if (p.productionNotes) parts.push({ label: "Production", text: p.productionNotes });
+        return parts.length > 0 ? parts : null;
+      }
+    } catch { /* not JSON */ }
+    // Raw string — treat as customer note
+    return [{ label: "Notes", text: order.notes as string }];
   })();
 
   return (
@@ -1858,7 +1943,7 @@ function KanbanDetailPanel({
       >
         {order && (
           <>
-            {/* Header */}
+            {/* ── Header ── */}
             <div className="flex items-start justify-between gap-3 px-5 py-4 border-b shrink-0">
               <div className="min-w-0">
                 <h2 className="font-semibold text-base truncate">{order.nickname || order.orderNumber}</h2>
@@ -1871,92 +1956,160 @@ function KanbanDetailPanel({
               </Button>
             </div>
 
-            {/* Scrollable body */}
-            <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+            {/* ── Scrollable body ── */}
+            <div className="flex-1 overflow-y-auto">
 
               {/* Status progress */}
-              <StatusTimeline currentStatus={order.status} />
+              <div className="px-5 pt-4 pb-2">
+                <StatusTimeline currentStatus={order.status} />
+              </div>
 
               {/* Action buttons */}
-              <PanelActionButtons order={order} onOpenFullDetail={() => onOpenFullDetail(order)} />
+              <div className="px-5 pb-4">
+                <PanelActionButtons
+                  order={order}
+                  proofs={proofs}
+                  onOpenFullDetail={() => onOpenFullDetail(order)}
+                />
+              </div>
 
               <Separator />
 
-              {/* Contact */}
-              <div className="space-y-2">
-                <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Contact</p>
-                <div className="space-y-1 text-sm">
-                  <p className="font-medium">{order.contactName}</p>
-                  <p className="text-muted-foreground">{order.contactEmail}</p>
-                  {order.contactPhone && <p className="text-muted-foreground">{order.contactPhone}</p>}
-                  {order.organizationName && <p className="text-muted-foreground">{order.organizationName}</p>}
-                </div>
-              </div>
+              <div className="px-5 py-5 space-y-5">
 
-              {/* Order details */}
-              <div className="space-y-2">
-                <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Order Details</p>
-                <div className="space-y-1.5 text-sm">
-                  <div className="flex gap-2">
-                    <span className="text-muted-foreground shrink-0 w-24">Garment</span>
-                    <span className="font-medium">{order.garmentStyle}</span>
+                {/* ── Contact ── */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Contact</p>
+                  <div className="space-y-1 text-sm">
+                    <p className="font-medium">{order.contactName}</p>
+                    <p className="text-muted-foreground">{order.contactEmail}</p>
+                    {order.contactPhone && <p className="text-muted-foreground">{order.contactPhone}</p>}
+                    {order.organizationName && <p className="text-muted-foreground">{order.organizationName}</p>}
                   </div>
-                  {garmentColor && (
+                </div>
+
+                {/* ── Order details ── */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Order Details</p>
+                  <div className="space-y-1.5 text-sm">
                     <div className="flex gap-2">
-                      <span className="text-muted-foreground shrink-0 w-24">Color</span>
-                      <span>{garmentColor}</span>
+                      <span className="text-muted-foreground shrink-0 w-24">Garment</span>
+                      <span className="font-medium">{order.garmentStyle}</span>
                     </div>
-                  )}
-                  <div className="flex gap-2">
-                    <span className="text-muted-foreground shrink-0 w-24">Quantity</span>
-                    <span>{order.quantity} pcs</span>
-                  </div>
-                  {printLocations && printLocations.length > 0 && (
+                    {garmentColor && (
+                      <div className="flex gap-2">
+                        <span className="text-muted-foreground shrink-0 w-24">Color</span>
+                        <span>{garmentColor}</span>
+                      </div>
+                    )}
                     <div className="flex gap-2">
-                      <span className="text-muted-foreground shrink-0 w-24">Locations</span>
-                      <span>{printLocations.map(l => `${l.location} (${l.colors}c)`).join(", ")}</span>
+                      <span className="text-muted-foreground shrink-0 w-24">Quantity</span>
+                      <span>{order.quantity} pcs</span>
                     </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Pricing */}
-              <div className="space-y-2">
-                <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Pricing</p>
-                <div className="rounded-md border divide-y text-sm">
-                  {[
-                    { label: "Garment cost", value: order.garmentCost },
-                    { label: "Labor cost", value: order.laborCost },
-                    { label: "Per item", value: order.pricePerItem },
-                  ].map(({ label, value }) => (
-                    <div key={label} className="flex justify-between px-3 py-2">
-                      <span className="text-muted-foreground">{label}</span>
-                      <span>{formatCurrency(value)}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between px-3 py-2 font-semibold">
-                    <span>Total</span>
-                    <span>{formatCurrency(order.totalPrice)}</span>
+                    {printLocations.length > 0 && (
+                      <div className="space-y-1">
+                        <span className="text-muted-foreground">Print Locations</span>
+                        <div className="pl-2 space-y-0.5">
+                          {printLocations.map((loc, i) => {
+                            const colorCount = loc.colorCount ?? loc.colors ?? 1;
+                            const method = loc.method ? ` — ${loc.method.charAt(0).toUpperCase() + loc.method.slice(1)}` : "";
+                            return (
+                              <p key={i} className="text-sm">
+                                {loc.location}{method}, {colorCount} color{colorCount !== 1 ? "s" : ""}
+                              </p>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
 
-              {order.notes && (
-                <div className="space-y-1.5">
+                {/* ── Pricing ── */}
+                <div className="space-y-2">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Pricing</p>
+                  <div className="rounded-md border divide-y text-sm">
+                    {[
+                      { label: "Garment cost", value: order.garmentCost },
+                      { label: "Labor cost", value: order.laborCost },
+                      { label: "Per item", value: order.pricePerItem },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="flex justify-between px-3 py-2">
+                        <span className="text-muted-foreground">{label}</span>
+                        <span>{formatCurrency(value)}</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between px-3 py-2 font-semibold">
+                      <span>Total</span>
+                      <span>{formatCurrency(order.totalPrice)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ── Notes ── */}
+                <div className="space-y-2">
                   <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Notes</p>
-                  <p className="text-sm text-muted-foreground whitespace-pre-wrap">{
-                    (() => {
-                      try {
-                        const parsed = JSON.parse(order.notes as string);
-                        return parsed.customerNotes || parsed.notes || order.notes;
-                      } catch { return order.notes; }
-                    })()
-                  }</p>
+                  {parsedNotes ? (
+                    <div className="space-y-2">
+                      {parsedNotes.map((n) => (
+                        <div key={n.label}>
+                          {parsedNotes.length > 1 && (
+                            <p className="text-xs font-medium text-muted-foreground mb-0.5">{n.label}</p>
+                          )}
+                          <p className="text-sm whitespace-pre-wrap">{n.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No notes added.</p>
+                  )}
                 </div>
-              )}
+
+                {/* ── Proofs ── */}
+                {proofs.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">
+                      Proofs ({proofs.length})
+                    </p>
+                    <div className="space-y-3">
+                      {proofs.map((proof) => (
+                        <div key={proof.id} className="rounded-md border overflow-hidden">
+                          <div className="flex items-center justify-between px-3 py-2 bg-muted/40">
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium truncate">{proof.title || "Proof"}</p>
+                              <p className="text-[10px] text-muted-foreground capitalize">{proof.status}</p>
+                            </div>
+                          </div>
+                          {proof.items && proof.items.length > 0 && (
+                            <div className="flex flex-wrap gap-2 p-2">
+                              {proof.items.map((item) => (
+                                <a
+                                  key={item.id}
+                                  href={item.imageUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block"
+                                  data-testid={`proof-image-${item.id}`}
+                                >
+                                  <img
+                                    src={item.imageUrl}
+                                    alt={item.name || "Proof"}
+                                    className="h-24 w-24 object-contain rounded border bg-white hover:opacity-90 transition-opacity"
+                                  />
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+              </div>
             </div>
 
-            {/* Footer */}
+            {/* ── Footer ── */}
             <div className="border-t px-5 py-3 shrink-0">
               <Button
                 variant="ghost"
