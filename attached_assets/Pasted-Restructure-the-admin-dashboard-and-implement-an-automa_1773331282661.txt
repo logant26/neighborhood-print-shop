@@ -1,0 +1,38 @@
+Restructure the admin dashboard and implement an automated customer approval workflow. Do not change any existing functionality unless explicitly stated.
+1. Update the order lifecycle stages to the following sequence:
+New Lead → Quote → Quote Approved → Pending Art/Proof → Proof Sent → Proof Approved → Invoice Sent → Payment Received → In Production → Quality Check → Shipped/Pickup → Delivered
+2. Replace the current Orders & Quotes page with a Kanban Pipeline view as the primary orders page. Each job is a card showing: order name, customer name, total amount, and due date. Columns map to the lifecycle stages above. Cards should be draggable between columns. Clicking a card opens the full order detail. Add a toggle to switch between Kanban view and the existing list view.
+3. Restructure the left sidebar navigation into three labeled sections:
+
+Sales: Leads, Quotes, Customers, Coupons
+Production: Pipeline/Orders, Calendar, Artwork, Catalog
+Store & Settings: Retail Shop, Custom Stores, Pricing, Analytics
+
+4. Redesign the Dashboard homepage to focus only on what needs attention now. Remove the mixed recent orders list. Replace with: Action Items (quotes not yet sent, proofs waiting to be uploaded, payments overdue, orders due within 7 days), Today's Production (orders currently In Production), and a simple revenue summary (this week, this month).
+5. Customer-Facing Quote Approval Page:
+When an admin clicks "Send Quote" on any order, generate a unique secure URL (e.g. /approve/quote/[token]) and send it to the customer via email. This page should display: order name, itemized quote breakdown (products, quantities, sizes, pricing), total amount, your logo and branding, a prominent green "Approve Quote" button, and a red "Request Changes" button that reveals a text box for the customer to leave notes. When the customer clicks "Approve Quote" the order status automatically updates to "Pending Art/Proof" and the admin receives an email notification that the quote was approved and the job is ready for art/proof. When the customer clicks "Request Changes" the order status updates to "Quote" and the admin receives an email with the customer's notes.
+6. Customer-Facing Art/Proof Approval Page:
+When an admin uploads a proof file and clicks "Send Proof" on any order, generate a unique secure URL (e.g. /approve/proof/[token]) and send it to the customer via email. This page should display: order name, the proof image(s) or PDF displayed clearly, a prominent green "Approve Proof" button, and a red "Request Changes" button that reveals a text box. When the customer clicks "Approve Proof" two things happen automatically: the order status updates to "Invoice Sent" AND a Stripe invoice is automatically generated and emailed to the customer using the order total and line items already in the system. The admin receives an email notification that the proof was approved and an invoice has been sent. When the customer clicks "Request Changes" the order status updates back to "Pending Art/Proof" and the admin receives an email with the customer's revision notes.
+7. Automatic status transitions summary:
+
+Admin sends quote → status becomes "Quote Sent"
+Customer approves quote → status becomes "Pending Art/Proof" + admin notified
+Customer requests quote changes → status becomes "Quote" + admin notified with notes
+Admin uploads proof and sends → status becomes "Proof Sent"
+Customer approves proof → status becomes "Invoice Sent" + Stripe invoice auto-generated and sent to customer + admin notified
+Customer requests proof changes → status becomes "Pending Art/Proof" + admin notified with notes
+Stripe payment received (webhook) → status automatically becomes "Payment Received" + admin notified
+Admin moves to production → status becomes "In Production"
+Admin completes quality check → status becomes "Quality Check"
+Admin marks shipped or ready for pickup → status becomes "Shipped/Pickup" + customer notified via email
+Admin marks delivered → status becomes "Delivered"
+
+8. All customer approval pages must:
+
+Be publicly accessible without login via a unique token URL
+Be fully mobile responsive
+Display your logo and branding
+Expire after 90 days
+Show a confirmation screen after the customer takes any action
+
+Do not change the database schema structure beyond what is necessary to support tokens and status transitions. Use existing Stripe, email, and authentication integrations.

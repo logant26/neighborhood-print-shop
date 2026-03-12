@@ -320,6 +320,119 @@ export async function registerRoutes(
     }
   });
 
+  // Customer portal: get single order detail (auth required, email-matched)
+  app.get("/api/my-orders/:orderId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const user = req.user as any;
+      const order = await storage.getWholesaleOrder(req.params.orderId);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      if (order.contactEmail.toLowerCase() !== user.email.toLowerCase()) {
+        return res.status(403).json({ success: false, error: "Not authorized" });
+      }
+      const history = await storage.getOrderStatusHistory(order.id);
+      res.json({ success: true, order, history });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch order" });
+    }
+  });
+
+  // Customer portal: get proofs for an order
+  app.get("/api/my-orders/:orderId/proofs", async (req, res) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const user = req.user as any;
+      const order = await storage.getWholesaleOrder(req.params.orderId);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      if (order.contactEmail.toLowerCase() !== user.email.toLowerCase()) {
+        return res.status(403).json({ success: false, error: "Not authorized" });
+      }
+      const proofs = await storage.getProofs(order.id);
+      const proofsWithItems = await Promise.all(
+        proofs.map(async (proof) => ({ ...proof, items: await storage.getProofItems(proof.id) }))
+      );
+      res.json({ success: true, proofs: proofsWithItems });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch proofs" });
+    }
+  });
+
+  // Customer portal: approve proof (logged in)
+  app.post("/api/my-orders/:orderId/proofs/:proofId/approve", async (req, res) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const user = req.user as any;
+      const order = await storage.getWholesaleOrder(req.params.orderId);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      if (order.contactEmail.toLowerCase() !== user.email.toLowerCase()) {
+        return res.status(403).json({ success: false, error: "Not authorized" });
+      }
+      const proof = await storage.getProof(req.params.proofId);
+      if (!proof || proof.orderId !== order.id) return res.status(404).json({ success: false, error: "Proof not found" });
+      if (proof.status !== 'pending') return res.status(400).json({ success: false, error: "Proof already processed" });
+
+      const approvedByName = user.firstName ? `${user.firstName} ${user.lastName || ""}`.trim() : user.username;
+      await storage.updateProof(proof.id, {
+        status: 'approved',
+        approvedByName,
+        approvedByEmail: user.email,
+        approvedAt: new Date()
+      });
+      await storage.updateWholesaleOrder(order.id, { status: 'proof_approved' });
+      await storage.addOrderStatusHistoryEntry(order.id, 'proof_approved', `Proof approved by ${approvedByName} via customer portal`);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to approve proof" });
+    }
+  });
+
+  // Customer portal: reject proof (logged in)
+  app.post("/api/my-orders/:orderId/proofs/:proofId/reject", async (req, res) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const user = req.user as any;
+      const order = await storage.getWholesaleOrder(req.params.orderId);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      if (order.contactEmail.toLowerCase() !== user.email.toLowerCase()) {
+        return res.status(403).json({ success: false, error: "Not authorized" });
+      }
+      const proof = await storage.getProof(req.params.proofId);
+      if (!proof || proof.orderId !== order.id) return res.status(404).json({ success: false, error: "Proof not found" });
+      if (proof.status !== 'pending') return res.status(400).json({ success: false, error: "Proof already processed" });
+
+      const { rejectionReason } = req.body;
+      await storage.updateProof(proof.id, { status: 'rejected', rejectedAt: new Date(), rejectionReason });
+      await storage.updateWholesaleOrder(order.id, { status: 'pending_proof' });
+      await storage.addOrderStatusHistoryEntry(order.id, 'pending_proof', `Revision requested: ${rejectionReason || 'No reason'}`);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to reject proof" });
+    }
+  });
+
+  // Customer portal: update account info
+  app.patch("/api/my-account", async (req, res) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const user = req.user as any;
+      const { firstName, lastName, phone } = req.body;
+      const updated = await storage.updateUser(user.id, { firstName, lastName, phone });
+      res.json({ success: true, user: updated });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to update account" });
+    }
+  });
+
   app.post("/api/wholesale/checkout", async (req, res) => {
     try {
       const data = quoteRequestSchema.parse(req.body);
