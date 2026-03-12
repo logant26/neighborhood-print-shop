@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle, Pencil, Link2, Check } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle, Pencil, Link2, Check, KanbanSquare, List, GripVertical } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,12 +53,13 @@ interface OrdersResponse {
 const orderStatuses = orderStatusEnum.filter(s => s !== "cancelled");
 
 const statusSteps = [
-  { status: "quote", label: "Quote", icon: Circle },
-  { status: "pending_payment", label: "Payment", icon: CreditCard },
-  { status: "paid", label: "Paid", icon: CircleDollarSign },
-  { status: "pending_proof", label: "Proof", icon: Clock },
-  { status: "proof_sent", label: "Sent", icon: Send },
+  { status: "quote", label: "New Lead", icon: Circle },
+  { status: "quote_sent", label: "Quote Sent", icon: Send },
+  { status: "pending_proof", label: "Pending Art", icon: Clock },
+  { status: "proof_sent", label: "Proof Sent", icon: FileCheck },
   { status: "proof_approved", label: "Approved", icon: CheckCircle2 },
+  { status: "invoice_sent", label: "Invoice Sent", icon: CreditCard },
+  { status: "paid", label: "Paid", icon: CircleDollarSign },
   { status: "in_production", label: "Production", icon: Package },
   { status: "quality_check", label: "QC", icon: ClipboardCheck },
   { status: "shipped", label: "Shipped", icon: Truck },
@@ -67,7 +68,9 @@ const statusSteps = [
 
 const statusColors: Record<string, string> = {
   quote: "bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-200",
+  quote_sent: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
   pending_payment: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
+  invoice_sent: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
   paid: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
   pending_proof: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
   proof_sent: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
@@ -149,6 +152,166 @@ function EditQuoteButton({ order }: { order: WholesaleOrder }) {
       <Pencil className="h-4 w-4" />
       Edit Quote
     </Button>
+  );
+}
+
+function SendQuoteButton({ order }: { order: WholesaleOrder }) {
+  const { toast } = useToast();
+  const sendQuoteMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/wholesale/orders/${order.id}/send-quote`);
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || "Failed to send quote");
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+      toast({ title: "Quote Sent!", description: `Approval link sent to ${order.contactEmail}` });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+  const alreadySent = order.status === "quote_sent";
+  return (
+    <Button
+      size="sm"
+      className="gap-2"
+      variant={alreadySent ? "outline" : "default"}
+      onClick={() => sendQuoteMutation.mutate()}
+      disabled={sendQuoteMutation.isPending}
+      data-testid="button-send-quote"
+    >
+      <Send className="h-4 w-4" />
+      {sendQuoteMutation.isPending ? "Sending…" : alreadySent ? "Resend Quote" : "Send Quote"}
+    </Button>
+  );
+}
+
+// ── Kanban Pipeline View ─────────────────────────────────────────────────────
+
+const KANBAN_COLUMNS: { status: string; label: string; dotColor: string }[] = [
+  { status: "quote", label: "New Lead", dotColor: "bg-slate-400" },
+  { status: "quote_sent", label: "Quote Sent", dotColor: "bg-yellow-400" },
+  { status: "pending_proof", label: "Pending Art", dotColor: "bg-blue-400" },
+  { status: "proof_sent", label: "Proof Sent", dotColor: "bg-purple-400" },
+  { status: "proof_approved", label: "Proof Approved", dotColor: "bg-indigo-400" },
+  { status: "invoice_sent", label: "Invoice Sent", dotColor: "bg-amber-400" },
+  { status: "paid", label: "Payment Received", dotColor: "bg-green-500" },
+  { status: "in_production", label: "In Production", dotColor: "bg-cyan-500" },
+  { status: "quality_check", label: "Quality Check", dotColor: "bg-teal-500" },
+  { status: "shipped", label: "Shipped/Pickup", dotColor: "bg-emerald-500" },
+  { status: "delivered", label: "Delivered", dotColor: "bg-green-600" },
+];
+
+function KanbanView({ orders, onCardClick }: { orders: WholesaleOrder[]; onCardClick: (orderId: string) => void }) {
+  const { toast } = useToast();
+  const [draggedOrderId, setDraggedOrderId] = useState<string | null>(null);
+  const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
+
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ orderId, status }: { orderId: string; status: string }) => {
+      const res = await apiRequest("PATCH", `/api/admin/orders/${orderId}`, { status });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || "Failed to update status");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  function formatDate(date: string | Date | null) {
+    if (!date) return null;
+    return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+
+  const handleDrop = (targetStatus: string) => {
+    if (!draggedOrderId || draggedOrderId === targetStatus) return;
+    const order = orders.find(o => o.id === draggedOrderId);
+    if (!order || order.status === targetStatus) return;
+    updateStatusMutation.mutate({ orderId: draggedOrderId, status: targetStatus });
+    setDraggedOrderId(null);
+    setDragOverColumn(null);
+  };
+
+  return (
+    <div className="overflow-x-auto pb-4">
+      <div className="flex gap-3 min-w-max">
+        {KANBAN_COLUMNS.map((col) => {
+          const colOrders = orders.filter(o =>
+            col.status === "paid"
+              ? (o.status === "paid" || o.status === "pending_payment")
+              : o.status === col.status
+          );
+          const isOver = dragOverColumn === col.status;
+          return (
+            <div
+              key={col.status}
+              className={`flex flex-col w-56 min-h-[400px] rounded-lg border bg-muted/30 transition-colors ${isOver ? "border-primary bg-primary/5" : ""}`}
+              onDragOver={(e) => { e.preventDefault(); setDragOverColumn(col.status); }}
+              onDragLeave={() => setDragOverColumn(null)}
+              onDrop={() => handleDrop(col.status)}
+              data-testid={`kanban-column-${col.status}`}
+            >
+              {/* Column header */}
+              <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-b bg-muted/50 rounded-t-lg">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className={`h-2 w-2 rounded-full shrink-0 ${col.dotColor}`} />
+                  <span className="text-xs font-semibold truncate">{col.label}</span>
+                </div>
+                <Badge variant="secondary" className="font-mono text-xs shrink-0 h-5 px-1.5">{colOrders.length}</Badge>
+              </div>
+
+              {/* Cards */}
+              <div className="flex flex-col gap-2 p-2 flex-1">
+                {colOrders.map((order) => {
+                  const dueDate = order.estimatedDelivery ? formatDate(order.estimatedDelivery) : null;
+                  const daysLeft = order.estimatedDelivery ? Math.ceil((new Date(order.estimatedDelivery).getTime() - Date.now()) / 86400000) : null;
+                  const isOverdue = daysLeft !== null && daysLeft < 0;
+                  const isDueSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 3;
+                  return (
+                    <div
+                      key={order.id}
+                      draggable
+                      onDragStart={() => setDraggedOrderId(order.id)}
+                      onDragEnd={() => { setDraggedOrderId(null); setDragOverColumn(null); }}
+                      onClick={() => onCardClick(order.id)}
+                      className={`bg-background border rounded-md p-3 cursor-grab active:cursor-grabbing hover:shadow-sm hover:border-primary/50 transition-all ${draggedOrderId === order.id ? "opacity-50" : ""}`}
+                      data-testid={`kanban-card-${order.id}`}
+                    >
+                      <div className="flex items-start gap-1.5">
+                        <GripVertical className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-semibold truncate">{order.nickname || order.orderNumber}</p>
+                          <p className="text-xs text-muted-foreground truncate mt-0.5">{order.contactName}</p>
+                          <div className="flex items-center justify-between gap-1 mt-1.5">
+                            <span className="text-xs font-medium">${Number(order.totalPrice).toFixed(0)}</span>
+                            {dueDate && (
+                              <span className={`text-xs px-1 py-0.5 rounded ${isOverdue ? "bg-red-100 text-red-700" : isDueSoon ? "bg-amber-100 text-amber-700" : "bg-muted text-muted-foreground"}`}>
+                                {dueDate}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {colOrders.length === 0 && (
+                  <div className="flex-1 flex items-center justify-center">
+                    <p className="text-xs text-muted-foreground">Drop here</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -893,9 +1056,10 @@ function OrderDetails({ order }: { order: WholesaleOrder }) {
       
       <Separator />
       
-      {order.status === 'quote' && (
-        <div className="flex justify-end">
+      {(order.status === 'quote' || order.status === 'quote_sent') && (
+        <div className="flex flex-wrap gap-2 justify-end">
           <EditQuoteButton order={order} />
+          <SendQuoteButton order={order} />
         </div>
       )}
       
@@ -1575,160 +1739,218 @@ function OrdersTable({ orders, expandedOrderId, onToggle, emptyMessage }: {
 export default function AdminOrders() {
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("quotes");
+  const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
 
   const { data, isLoading } = useQuery<OrdersResponse>({
     queryKey: ["/api/admin/orders"],
   });
 
   const allOrders = data?.orders || [];
-  
-  // Separate quotes from actual orders
-  const quotes = allOrders.filter(o => o.status === 'quote' || o.status === 'pending_payment');
-  const activeOrders = allOrders.filter(o => 
-    o.status !== 'quote' && 
-    o.status !== 'pending_payment' && 
-    o.status !== 'delivered' && 
-    o.status !== 'shipped' &&
-    o.status !== 'cancelled'
+
+  // Quotes: new leads and quote_sent
+  const quotes = allOrders.filter(o =>
+    o.status === "quote" ||
+    o.status === "quote_sent" ||
+    o.status === "pending_payment"
   );
-  const completedOrders = allOrders.filter(o => o.status === 'delivered' || o.status === 'shipped');
-  const cancelledOrders = allOrders.filter(o => o.status === 'cancelled');
+  // Active: everything between proof and production
+  const activeOrders = allOrders.filter(o =>
+    o.status !== "quote" &&
+    o.status !== "quote_sent" &&
+    o.status !== "pending_payment" &&
+    o.status !== "delivered" &&
+    o.status !== "shipped" &&
+    o.status !== "cancelled"
+  );
+  const completedOrders = allOrders.filter(o => o.status === "delivered" || o.status === "shipped");
+  const cancelledOrders = allOrders.filter(o => o.status === "cancelled");
 
   const handleToggle = (orderId: string) => {
     setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
+  };
+
+  const handleKanbanCardClick = (orderId: string) => {
+    // Switch to list view and expand the clicked order
+    setViewMode("list");
+    const order = allOrders.find(o => o.id === orderId);
+    if (order) {
+      if (order.status === "quote" || order.status === "quote_sent" || order.status === "pending_payment") {
+        setActiveTab("quotes");
+      } else if (order.status === "delivered" || order.status === "shipped") {
+        setActiveTab("completed");
+      } else if (order.status === "cancelled") {
+        setActiveTab("cancelled");
+      } else {
+        setActiveTab("active");
+      }
+    }
+    setExpandedOrderId(orderId);
   };
 
   return (
     <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
         <h1 className="text-xl sm:text-2xl font-bold">Orders & Quotes</h1>
-        <Button asChild data-testid="button-create-quote" className="w-full sm:w-auto">
-          <a href="/admin/create-quote">
-            <Plus className="h-4 w-4 mr-2" />
-            Create Quote
-          </a>
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* View toggle */}
+          <div className="flex items-center border rounded-md overflow-hidden">
+            <button
+              onClick={() => setViewMode("list")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "list" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+              data-testid="button-view-list"
+            >
+              <List className="h-3.5 w-3.5" /> List
+            </button>
+            <button
+              onClick={() => setViewMode("kanban")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${viewMode === "kanban" ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+              data-testid="button-view-kanban"
+            >
+              <KanbanSquare className="h-3.5 w-3.5" /> Kanban
+            </button>
+          </div>
+          <Button asChild data-testid="button-create-quote" size="sm">
+            <a href="/admin/create-quote">
+              <Plus className="h-4 w-4 mr-1" /> Create Quote
+            </a>
+          </Button>
+        </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto gap-1">
-          <TabsTrigger value="quotes" data-testid="tab-quotes" className="text-xs sm:text-sm py-2">
-            <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
-            <span className="truncate">Quotes ({quotes.length})</span>
-          </TabsTrigger>
-          <TabsTrigger value="active" data-testid="tab-active" className="text-xs sm:text-sm py-2">
-            <Package className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
-            <span className="truncate">Active ({activeOrders.length})</span>
-          </TabsTrigger>
-          <TabsTrigger value="completed" data-testid="tab-completed" className="text-xs sm:text-sm py-2">
-            <CheckCircle2 className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
-            <span className="truncate">Done ({completedOrders.length})</span>
-          </TabsTrigger>
-          <TabsTrigger value="cancelled" data-testid="tab-cancelled" className="text-xs sm:text-sm py-2">
-            <XCircle className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
-            <span className="truncate">Cancel ({cancelledOrders.length})</span>
-          </TabsTrigger>
-        </TabsList>
-
-        {isLoading ? (
-          <Card className="mt-4">
-            <CardContent className="pt-6">
-              <div className="space-y-3">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <Skeleton key={i} className="h-14 w-full" />
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+      {/* Kanban view */}
+      {viewMode === "kanban" ? (
+        isLoading ? (
+          <div className="space-y-2">
+            {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full" />)}
+          </div>
         ) : (
-          <>
-            <TabsContent value="quotes" className="mt-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <FileText className="h-5 w-5" />
-                    Quote Requests
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    Pending quotes awaiting follow-up or payment
-                  </p>
-                </CardHeader>
-                <CardContent>
-                  <OrdersTable 
-                    orders={quotes} 
-                    expandedOrderId={expandedOrderId}
-                    onToggle={handleToggle}
-                    emptyMessage="No pending quotes"
-                  />
-                </CardContent>
-              </Card>
-            </TabsContent>
+          <KanbanView
+            orders={allOrders.filter(o => o.status !== "cancelled")}
+            onCardClick={handleKanbanCardClick}
+          />
+        )
+      ) : (
+        /* List view */
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto gap-1">
+            <TabsTrigger value="quotes" data-testid="tab-quotes" className="text-xs sm:text-sm py-2">
+              <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
+              <span className="truncate">Quotes ({quotes.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="active" data-testid="tab-active" className="text-xs sm:text-sm py-2">
+              <Package className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
+              <span className="truncate">Active ({activeOrders.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="completed" data-testid="tab-completed" className="text-xs sm:text-sm py-2">
+              <CheckCircle2 className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
+              <span className="truncate">Done ({completedOrders.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="cancelled" data-testid="tab-cancelled" className="text-xs sm:text-sm py-2">
+              <XCircle className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2 shrink-0" />
+              <span className="truncate">Cancel ({cancelledOrders.length})</span>
+            </TabsTrigger>
+          </TabsList>
 
-            <TabsContent value="active" className="mt-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Package className="h-5 w-5" />
-                    Active Orders
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    Paid orders in progress
-                  </p>
-                </CardHeader>
-                <CardContent>
-                  <OrdersTable 
-                    orders={activeOrders} 
-                    expandedOrderId={expandedOrderId}
-                    onToggle={handleToggle}
-                    emptyMessage="No active orders"
-                  />
-                </CardContent>
-              </Card>
-            </TabsContent>
+          {isLoading ? (
+            <Card className="mt-4">
+              <CardContent className="pt-6">
+                <div className="space-y-3">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <Skeleton key={i} className="h-14 w-full" />
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              <TabsContent value="quotes" className="mt-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <FileText className="h-5 w-5" />
+                      Quote Requests
+                    </CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      New leads and quotes awaiting customer approval
+                    </p>
+                  </CardHeader>
+                  <CardContent>
+                    <OrdersTable
+                      orders={quotes}
+                      expandedOrderId={expandedOrderId}
+                      onToggle={handleToggle}
+                      emptyMessage="No pending quotes"
+                    />
+                  </CardContent>
+                </Card>
+              </TabsContent>
 
-            <TabsContent value="completed" className="mt-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <CheckCircle2 className="h-5 w-5" />
-                    Completed Orders
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    Successfully delivered orders
-                  </p>
-                </CardHeader>
-                <CardContent>
-                  <OrdersTable 
-                    orders={completedOrders} 
-                    expandedOrderId={expandedOrderId}
-                    onToggle={handleToggle}
-                    emptyMessage="No completed orders"
-                  />
-                </CardContent>
-              </Card>
-            </TabsContent>
+              <TabsContent value="active" className="mt-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Package className="h-5 w-5" />
+                      Active Orders
+                    </CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      Orders from proof stage through production
+                    </p>
+                  </CardHeader>
+                  <CardContent>
+                    <OrdersTable
+                      orders={activeOrders}
+                      expandedOrderId={expandedOrderId}
+                      onToggle={handleToggle}
+                      emptyMessage="No active orders"
+                    />
+                  </CardContent>
+                </Card>
+              </TabsContent>
 
-            <TabsContent value="cancelled" className="mt-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <XCircle className="h-5 w-5" />
-                    Cancelled Orders
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <OrdersTable 
-                    orders={cancelledOrders} 
-                    expandedOrderId={expandedOrderId}
-                    onToggle={handleToggle}
-                    emptyMessage="No cancelled orders"
-                  />
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </>
-        )}
-      </Tabs>
+              <TabsContent value="completed" className="mt-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <CheckCircle2 className="h-5 w-5" />
+                      Completed Orders
+                    </CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      Successfully delivered orders
+                    </p>
+                  </CardHeader>
+                  <CardContent>
+                    <OrdersTable
+                      orders={completedOrders}
+                      expandedOrderId={expandedOrderId}
+                      onToggle={handleToggle}
+                      emptyMessage="No completed orders"
+                    />
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="cancelled" className="mt-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <XCircle className="h-5 w-5" />
+                      Cancelled Orders
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <OrdersTable
+                      orders={cancelledOrders}
+                      expandedOrderId={expandedOrderId}
+                      onToggle={handleToggle}
+                      emptyMessage="No cancelled orders"
+                    />
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </>
+          )}
+        </Tabs>
+      )}
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  KanbanSquare,
 } from "lucide-react";
 import {
   Sidebar,
@@ -68,20 +69,35 @@ interface AdminStatusResponse {
   user?: AdminUser;
 }
 
-const navItems = [
-  { title: "Dashboard", url: "/admin", icon: LayoutDashboard },
-  { title: "Orders", url: "/admin/orders", icon: Package },
-  { title: "Catalog", url: "/admin/catalog", icon: ShoppingBag },
-  { title: "Retail Shop", url: "/admin/retail", icon: Store },
-  { title: "Pricing", url: "/admin/pricing", icon: DollarSign },
-  { title: "Customers", url: "/admin/customers", icon: Users },
-  { title: "Leads", url: "/admin/leads", icon: UserPlus },
-  { title: "Custom Stores", url: "/admin/stores", icon: ShoppingCart },
-  { title: "Coupons", url: "/admin/coupons", icon: Tag },
-  { title: "Artwork", url: "/admin/artwork", icon: Image },
-  { title: "Calendar", url: "/admin/calendar", icon: Calendar },
-  { title: "Messages", url: "/admin/messages", icon: Mail },
-  { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
+const navSections = [
+  {
+    label: "Sales",
+    items: [
+      { title: "Dashboard", url: "/admin", icon: LayoutDashboard },
+      { title: "Leads", url: "/admin/leads", icon: UserPlus },
+      { title: "Quotes", url: "/admin/orders", icon: KanbanSquare },
+      { title: "Customers", url: "/admin/customers", icon: Users },
+      { title: "Coupons", url: "/admin/coupons", icon: Tag },
+    ],
+  },
+  {
+    label: "Production",
+    items: [
+      { title: "Pipeline", url: "/admin/orders", icon: Package },
+      { title: "Calendar", url: "/admin/calendar", icon: Calendar },
+      { title: "Artwork", url: "/admin/artwork", icon: Image },
+      { title: "Catalog", url: "/admin/catalog", icon: ShoppingBag },
+    ],
+  },
+  {
+    label: "Store & Settings",
+    items: [
+      { title: "Retail Shop", url: "/admin/retail", icon: Store },
+      { title: "Custom Stores", url: "/admin/stores", icon: ShoppingCart },
+      { title: "Pricing", url: "/admin/pricing", icon: DollarSign },
+      { title: "Analytics", url: "/admin/analytics", icon: BarChart3 },
+    ],
+  },
 ];
 
 function AdminSidebar({ user }: { user?: AdminUser }) {
@@ -98,27 +114,29 @@ function AdminSidebar({ user }: { user?: AdminUser }) {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {navItems.map((item) => {
-                const isActive = location === item.url || 
-                  (item.url !== "/admin" && location.startsWith(item.url));
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild isActive={isActive}>
-                      <Link href={item.url} data-testid={`link-admin-${item.title.toLowerCase()}`}>
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {navSections.map((section) => (
+          <SidebarGroup key={section.label}>
+            <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {section.items.map((item) => {
+                  const isActive = location === item.url ||
+                    (item.url !== "/admin" && location.startsWith(item.url));
+                  return (
+                    <SidebarMenuItem key={`${section.label}-${item.title}`}>
+                      <SidebarMenuButton asChild isActive={isActive}>
+                        <Link href={item.url} data-testid={`link-admin-${item.title.toLowerCase().replace(/\s+/g, "-")}`}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarFooter className="border-t p-4">
         {user ? (

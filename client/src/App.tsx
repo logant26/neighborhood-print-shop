@@ -31,6 +31,7 @@ import SizeGuide from "@/pages/size-guide";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import ProofApproval from "@/pages/ProofApproval";
+import ApproveQuote from "@/pages/ApproveQuote";
 import Mission from "@/pages/mission";
 import StorePage from "@/pages/store-page";
 import PaymentComplete from "@/pages/payment-complete";
@@ -94,6 +95,7 @@ function Router({ onAddToCart }: { onAddToCart: () => void }) {
       <Route path="/terms" component={Terms} />
       <Route path="/mission" component={Mission} />
       <Route path="/proof/:token" component={ProofApproval} />
+      <Route path="/approve/quote/:token" component={ApproveQuote} />
       <Route path="/payment-complete" component={PaymentComplete} />
       <Route path="/store/:slug/success" component={StorePage} />
       <Route path="/store/:slug" component={StorePage} />

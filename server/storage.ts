@@ -87,6 +87,7 @@ export interface IStorage {
   getWholesaleOrdersByEmail(email: string): Promise<WholesaleOrder[]>;
   getWholesaleOrder(id: string): Promise<WholesaleOrder | undefined>;
   getWholesaleOrderByNumber(orderNumber: string): Promise<WholesaleOrder | undefined>;
+  getWholesaleOrderByQuoteToken(token: string): Promise<WholesaleOrder | undefined>;
   createWholesaleOrder(order: InsertWholesaleOrder): Promise<WholesaleOrder>;
   updateWholesaleOrderStatus(id: string, status: string): Promise<WholesaleOrder | undefined>;
   updateOrderStatus(id: string, status: string, note?: string): Promise<WholesaleOrder | undefined>;
@@ -306,6 +307,11 @@ export class DatabaseStorage implements IStorage {
 
   async getWholesaleOrderByNumber(orderNumber: string): Promise<WholesaleOrder | undefined> {
     const [order] = await db.select().from(wholesaleOrders).where(eq(wholesaleOrders.orderNumber, orderNumber));
+    return order;
+  }
+
+  async getWholesaleOrderByQuoteToken(token: string): Promise<WholesaleOrder | undefined> {
+    const [order] = await db.select().from(wholesaleOrders).where(eq(wholesaleOrders.quoteToken, token));
     return order;
   }
 

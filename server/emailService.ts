@@ -585,6 +585,141 @@ export async function sendStoreFulfilledNotification(store: StoreData): Promise<
   return sendHtmlEmail(store.contactEmail, `Orders Fulfilled - ${store.name} - Neighborhood Print Shop`, html, text);
 }
 
+// Quote approval emails
+export async function sendQuoteForApproval(
+  email: string,
+  customerName: string,
+  orderNumber: string,
+  approvalUrl: string,
+  totalAmount: number,
+  orderDetails?: string
+): Promise<boolean> {
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: #1a1a2e; color: white; padding: 24px; text-align: center;">
+        <h1 style="margin: 0 0 4px; font-size: 24px;">Your Quote is Ready</h1>
+        <p style="margin: 0; opacity: 0.8; font-size: 14px;">Neighborhood Print Shop</p>
+      </div>
+      <div style="padding: 32px 24px; background: #fff;">
+        <p style="margin: 0 0 20px; font-size: 16px;">Hi ${customerName || 'there'},</p>
+        <p style="margin: 0 0 20px;">Your custom apparel quote for order <strong>${orderNumber}</strong> is ready for review.</p>
+        <div style="background: #f8f9fa; border-radius: 8px; padding: 20px; margin: 0 0 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: bold; font-size: 18px;">Order Total</span>
+            <span style="font-size: 24px; font-weight: bold; color: #1a1a2e;">$${totalAmount.toFixed(2)}</span>
+          </div>
+          ${orderDetails ? `<p style="margin: 12px 0 0; font-size: 14px; color: #666;">${orderDetails}</p>` : ''}
+        </div>
+        <p style="margin: 0 0 24px; color: #555;">Please review the full itemized quote and click Approve to confirm your order, or Request Changes if you need anything adjusted.</p>
+        <div style="text-align: center; margin: 0 0 16px;">
+          <a href="${approvalUrl}" style="display: inline-block; background: #16a34a; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-size: 16px; font-weight: bold;">Review &amp; Approve Quote</a>
+        </div>
+        <p style="margin: 0; text-align: center; font-size: 13px; color: #999;">This link expires in 90 days.</p>
+      </div>
+      <div style="padding: 16px; text-align: center; color: #999; font-size: 12px; background: #f8f9fa;">
+        <p style="margin: 0;">Neighborhood Print Shop | support@neighborhoodclt.com</p>
+      </div>
+    </div>
+  `;
+  const text = `Hi ${customerName || 'there'},\n\nYour quote for order ${orderNumber} is ready.\nTotal: $${totalAmount.toFixed(2)}\n\nReview and approve here:\n${approvalUrl}\n\nThis link expires in 90 days.\n\nNeighborhood Print Shop`;
+  return sendHtmlEmail(email, `Quote Ready for Approval – Order ${orderNumber}`, html, text);
+}
+
+export async function sendAdminQuoteApproved(
+  orderNumber: string,
+  customerName: string,
+  customerEmail: string
+): Promise<boolean> {
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: #16a34a; color: white; padding: 20px; text-align: center;">
+        <h1 style="margin: 0; font-size: 22px;">✓ Quote Approved</h1>
+      </div>
+      <div style="padding: 24px; background: #fff;">
+        <p><strong>Order:</strong> ${orderNumber}</p>
+        <p><strong>Customer:</strong> ${customerName} &lt;${customerEmail}&gt;</p>
+        <p>The customer has approved the quote. The order is now in the <strong>Pending Art/Proof</strong> stage.</p>
+        <p>Log in to the admin dashboard to upload the art proof when ready.</p>
+      </div>
+      <div style="padding: 16px; text-align: center; color: #999; font-size: 12px;"><p>Neighborhood Print Shop Admin Notification</p></div>
+    </div>
+  `;
+  return sendHtmlEmail(ADMIN_EMAIL, `✓ Quote Approved – Order ${orderNumber}`, html);
+}
+
+export async function sendAdminQuoteChangesRequested(
+  orderNumber: string,
+  customerName: string,
+  customerEmail: string,
+  notes: string
+): Promise<boolean> {
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: #dc2626; color: white; padding: 20px; text-align: center;">
+        <h1 style="margin: 0; font-size: 22px;">Changes Requested on Quote</h1>
+      </div>
+      <div style="padding: 24px; background: #fff;">
+        <p><strong>Order:</strong> ${orderNumber}</p>
+        <p><strong>Customer:</strong> ${customerName} &lt;${customerEmail}&gt;</p>
+        <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; border-radius: 4px; margin: 16px 0;">
+          <p style="margin: 0; font-weight: bold;">Customer notes:</p>
+          <p style="margin: 8px 0 0;">${notes}</p>
+        </div>
+        <p>Log in to the admin dashboard to update the quote.</p>
+      </div>
+      <div style="padding: 16px; text-align: center; color: #999; font-size: 12px;"><p>Neighborhood Print Shop Admin Notification</p></div>
+    </div>
+  `;
+  return sendHtmlEmail(ADMIN_EMAIL, `Changes Requested – Order ${orderNumber}`, html);
+}
+
+export async function sendAdminProofApproved(
+  orderNumber: string,
+  customerName: string,
+  customerEmail: string
+): Promise<boolean> {
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: #16a34a; color: white; padding: 20px; text-align: center;">
+        <h1 style="margin: 0; font-size: 22px;">✓ Proof Approved – Invoice Sent</h1>
+      </div>
+      <div style="padding: 24px; background: #fff;">
+        <p><strong>Order:</strong> ${orderNumber}</p>
+        <p><strong>Customer:</strong> ${customerName} &lt;${customerEmail}&gt;</p>
+        <p>The customer approved the proof. A Stripe invoice has been automatically sent to the customer.</p>
+        <p>Once payment is received the order will automatically advance to <strong>Payment Received</strong>.</p>
+      </div>
+      <div style="padding: 16px; text-align: center; color: #999; font-size: 12px;"><p>Neighborhood Print Shop Admin Notification</p></div>
+    </div>
+  `;
+  return sendHtmlEmail(ADMIN_EMAIL, `✓ Proof Approved – Invoice Sent for Order ${orderNumber}`, html);
+}
+
+export async function sendAdminProofChangesRequested(
+  orderNumber: string,
+  customerName: string,
+  notes: string
+): Promise<boolean> {
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <div style="background: #dc2626; color: white; padding: 20px; text-align: center;">
+        <h1 style="margin: 0; font-size: 22px;">Proof Changes Requested</h1>
+      </div>
+      <div style="padding: 24px; background: #fff;">
+        <p><strong>Order:</strong> ${orderNumber}</p>
+        <p><strong>Customer:</strong> ${customerName}</p>
+        <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; border-radius: 4px; margin: 16px 0;">
+          <p style="margin: 0; font-weight: bold;">Customer notes:</p>
+          <p style="margin: 8px 0 0;">${notes}</p>
+        </div>
+        <p>Log in to the admin dashboard to revise the proof.</p>
+      </div>
+      <div style="padding: 16px; text-align: center; color: #999; font-size: 12px;"><p>Neighborhood Print Shop Admin Notification</p></div>
+    </div>
+  `;
+  return sendHtmlEmail(ADMIN_EMAIL, `Proof Changes Requested – Order ${orderNumber}`, html);
+}
+
 export async function sendStoreRequestNotification(data: StoreRequestData) {
   const siteUrl = getSiteUrl();
   const html = `

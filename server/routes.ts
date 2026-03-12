@@ -6,7 +6,7 @@ import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { syncSSCatalog } from "./ssActivewear";
-import { sendAdminOrderNotification, sendOrderConfirmation, sendQuoteConfirmation, sendAbandonedCartEmail, getEmailPreview, sendStoreRequestNotification, sendStoreApprovedNotification, sendStoreClosedNotification, sendStoreFulfilledNotification } from "./emailService";
+import { sendAdminOrderNotification, sendOrderConfirmation, sendQuoteConfirmation, sendAbandonedCartEmail, getEmailPreview, sendStoreRequestNotification, sendStoreApprovedNotification, sendStoreClosedNotification, sendStoreFulfilledNotification, sendQuoteForApproval, sendAdminQuoteApproved, sendAdminQuoteChangesRequested, sendAdminProofApproved, sendAdminProofChangesRequested } from "./emailService";
 import { calculateDecorationPricing, calculateShippingCost } from "@shared/pricing";
 import multer from "multer";
 import { exec } from "child_process";
@@ -5025,11 +5025,51 @@ Neighborhood Print Shop Team`,
         signatureDataUrl,
         approvedAt: new Date()
       });
-      
-      // Update order status to proof_approved (valid status from orderStatusEnum)
-      await storage.updateWholesaleOrder(proof.orderId, { status: 'proof_approved' });
-      await storage.addOrderStatusHistoryEntry(proof.orderId, 'proof_approved', `Proof approved by ${approvedByName}`);
-      
+
+      const order = await storage.getWholesaleOrder(proof.orderId);
+
+      // Update order status to invoice_sent and auto-generate Stripe invoice
+      await storage.updateWholesaleOrder(proof.orderId, { status: 'invoice_sent' });
+      await storage.addOrderStatusHistoryEntry(proof.orderId, 'invoice_sent', `Proof approved by ${approvedByName} — Stripe invoice auto-generated`);
+
+      // Auto-generate and send Stripe invoice
+      if (order) {
+        try {
+          const stripe = await getUncachableStripeClient();
+          const amountCents = Math.round(Number(order.totalPrice) * 100);
+          // Find or create Stripe customer
+          const existingCustomers = await stripe.customers.list({ email: order.contactEmail, limit: 1 });
+          const customer = existingCustomers.data.length > 0
+            ? existingCustomers.data[0]
+            : await stripe.customers.create({ email: order.contactEmail, name: order.contactName });
+
+          // Create invoice item then invoice
+          await stripe.invoiceItems.create({
+            customer: customer.id,
+            amount: amountCents,
+            currency: 'usd',
+            description: `Order ${order.orderNumber} – ${order.garmentStyle} (${order.quantity} pcs)`,
+          });
+          const invoice = await stripe.invoices.create({
+            customer: customer.id,
+            auto_advance: false,
+            metadata: { orderNumber: order.orderNumber, orderId: order.id },
+          });
+          const finalizedInvoice = await stripe.invoices.finalizeInvoice(invoice.id);
+          await stripe.invoices.sendInvoice(finalizedInvoice.id);
+
+          // Store invoice URL on the order
+          if (finalizedInvoice.hosted_invoice_url) {
+            await storage.updateWholesaleOrder(order.id, { stripePaymentIntentId: finalizedInvoice.id });
+          }
+          sendAdminProofApproved(order.orderNumber, order.contactName, order.contactEmail).catch(() => {});
+        } catch (invoiceErr) {
+          console.error('[Stripe] Failed to create invoice after proof approval:', invoiceErr);
+          // Don't fail the approval — notify admin fallback
+          sendAdminProofApproved(order.orderNumber, order.contactName, order.contactEmail).catch(() => {});
+        }
+      }
+
       res.json({ success: true, proof: updatedProof });
     } catch (error) {
       console.error("Proof approval error:", error);
@@ -5057,9 +5097,14 @@ Neighborhood Print Shop Team`,
       });
       
       // Update order status back to pending_proof (revision needed)
+      const order = await storage.getWholesaleOrder(proof.orderId);
       await storage.updateWholesaleOrder(proof.orderId, { status: 'pending_proof' });
       await storage.addOrderStatusHistoryEntry(proof.orderId, 'pending_proof', `Revision requested: ${rejectionReason || 'No reason provided'}`);
-      
+
+      if (order) {
+        sendAdminProofChangesRequested(order.orderNumber, order.contactName, rejectionReason || 'No reason provided').catch(() => {});
+      }
+
       res.json({ success: true, proof: updatedProof });
     } catch (error) {
       console.error("Proof rejection error:", error);
@@ -5177,6 +5222,130 @@ Neighborhood Print Shop Team`,
       res.json({ success: true, status: store.status });
     } catch (error) {
       res.status(500).json({ success: false, error: "Failed to check store status" });
+    }
+  });
+
+  // ── Quote approval workflow ──────────────────────────────────────────────
+
+  // Admin: send quote to customer for approval
+  app.post("/api/wholesale/orders/:id/send-quote", requireAdmin, async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+
+      const token = randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000); // 90 days
+      await storage.updateWholesaleOrder(order.id, {
+        quoteToken: token,
+        quoteTokenExpiresAt: expiresAt,
+        status: "quote_sent",
+      });
+      await storage.addOrderStatusHistoryEntry(order.id, "quote_sent", "Quote sent to customer for approval");
+
+      const siteUrl = process.env.REPLIT_DOMAINS?.split(",")[0]
+        ? `https://${process.env.REPLIT_DOMAINS.split(",")[0]}`
+        : "http://localhost:5000";
+      const approvalUrl = `${siteUrl}/approve/quote/${token}`;
+
+      await sendQuoteForApproval(
+        order.contactEmail,
+        order.contactName,
+        order.orderNumber,
+        approvalUrl,
+        Number(order.totalPrice)
+      ).catch((err) => console.error("[Email] Failed to send quote approval email:", err));
+
+      res.json({ success: true, approvalUrl });
+    } catch (error) {
+      console.error("Send quote error:", error);
+      res.status(500).json({ success: false, error: "Failed to send quote" });
+    }
+  });
+
+  // Public: get order info by quote token
+  app.get("/api/approve/quote/:token", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrderByQuoteToken(req.params.token);
+      if (!order) return res.status(404).json({ success: false, error: "Quote not found" });
+      if (order.quoteTokenExpiresAt && new Date(order.quoteTokenExpiresAt) < new Date()) {
+        return res.status(410).json({ success: false, error: "This quote link has expired" });
+      }
+      // Return safe subset of order data for the approval page
+      const printLocations = (order.printLocations as any[]) || [];
+      res.json({
+        success: true,
+        order: {
+          orderNumber: order.orderNumber,
+          contactName: order.contactName,
+          organizationName: order.organizationName,
+          garmentStyle: order.garmentStyle,
+          garmentColor: order.garmentColor,
+          quantity: order.quantity,
+          sizeBreakdown: order.sizeBreakdown,
+          printLocations,
+          totalPrintColors: order.totalPrintColors,
+          isRushOrder: order.isRushOrder,
+          rushFee: order.rushFee,
+          laborCost: order.laborCost,
+          subtotal: order.subtotal,
+          totalPrice: order.totalPrice,
+          pricePerItem: order.pricePerItem,
+          depositAmount: order.depositAmount,
+          estimatedDelivery: order.estimatedDelivery,
+          notes: order.notes,
+          status: order.status,
+          nickname: order.nickname,
+        },
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to fetch quote" });
+    }
+  });
+
+  // Public: customer approves quote
+  app.post("/api/approve/quote/:token/approve", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrderByQuoteToken(req.params.token);
+      if (!order) return res.status(404).json({ success: false, error: "Quote not found" });
+      if (order.quoteTokenExpiresAt && new Date(order.quoteTokenExpiresAt) < new Date()) {
+        return res.status(410).json({ success: false, error: "This quote link has expired" });
+      }
+      if (order.status !== "quote_sent") {
+        return res.status(400).json({ success: false, error: "This quote has already been processed" });
+      }
+
+      await storage.updateWholesaleOrder(order.id, { status: "pending_proof" });
+      await storage.addOrderStatusHistoryEntry(order.id, "pending_proof", "Quote approved by customer");
+
+      sendAdminQuoteApproved(order.orderNumber, order.contactName, order.contactEmail).catch(() => {});
+
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to approve quote" });
+    }
+  });
+
+  // Public: customer requests changes on quote
+  app.post("/api/approve/quote/:token/reject", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrderByQuoteToken(req.params.token);
+      if (!order) return res.status(404).json({ success: false, error: "Quote not found" });
+      if (order.quoteTokenExpiresAt && new Date(order.quoteTokenExpiresAt) < new Date()) {
+        return res.status(410).json({ success: false, error: "This quote link has expired" });
+      }
+      if (order.status !== "quote_sent") {
+        return res.status(400).json({ success: false, error: "This quote has already been processed" });
+      }
+
+      const { notes } = req.body;
+      await storage.updateWholesaleOrder(order.id, { status: "quote" });
+      await storage.addOrderStatusHistoryEntry(order.id, "quote", `Customer requested changes: ${notes || "No notes"}`);
+
+      sendAdminQuoteChangesRequested(order.orderNumber, order.contactName, order.contactEmail, notes || "No notes provided").catch(() => {});
+
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ success: false, error: "Failed to submit changes request" });
     }
   });
 

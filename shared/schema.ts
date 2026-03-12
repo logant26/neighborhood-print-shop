@@ -6,33 +6,37 @@ import { z } from "zod";
 export { users, sessions } from "./models/auth";
 
 export const orderStatusEnum = [
-  "quote",           // Initial quote request submitted
-  "pending_payment", // Awaiting payment/deposit
-  "paid",            // Payment received
-  "pending_proof",   // Awaiting design proof creation
-  "proof_sent",      // Proof sent to customer
+  "quote",           // Initial quote request / new lead
+  "quote_sent",      // Quote sent to customer for approval
+  "pending_proof",   // Customer approved quote; awaiting proof creation
+  "proof_sent",      // Proof sent to customer for review
   "proof_approved",  // Customer approved proof
+  "invoice_sent",    // Stripe invoice auto-sent after proof approval
+  "paid",            // Payment received
   "in_production",   // Order is being produced
   "quality_check",   // Production complete, quality review
-  "shipped",         // Order shipped
+  "shipped",         // Order shipped / ready for pickup
   "delivered",       // Order delivered
-  "cancelled"        // Order cancelled
+  "cancelled",       // Order cancelled
+  "pending_payment", // Legacy: Awaiting payment/deposit
 ] as const;
 export type OrderStatus = typeof orderStatusEnum[number];
 
 // Status configuration for UI display
 export const ORDER_STATUS_CONFIG: Record<OrderStatus, { label: string; description: string; color: string }> = {
-  quote: { label: "Quote Requested", description: "Your quote request is being reviewed", color: "bg-slate-500" },
-  pending_payment: { label: "Awaiting Payment", description: "Payment or deposit required to proceed", color: "bg-amber-500" },
-  paid: { label: "Payment Received", description: "Your payment has been confirmed", color: "bg-green-500" },
-  pending_proof: { label: "Creating Proof", description: "Our design team is preparing your proof", color: "bg-blue-500" },
-  proof_sent: { label: "Proof Ready", description: "Please review and approve your proof", color: "bg-purple-500" },
-  proof_approved: { label: "Proof Approved", description: "Your design is ready for production", color: "bg-indigo-500" },
+  quote: { label: "New Lead", description: "Quote request received and being reviewed", color: "bg-slate-500" },
+  quote_sent: { label: "Quote Sent", description: "Quote has been sent to the customer for approval", color: "bg-yellow-500" },
+  pending_proof: { label: "Pending Art/Proof", description: "Quote approved — our design team is preparing your proof", color: "bg-blue-500" },
+  proof_sent: { label: "Proof Sent", description: "Proof sent to customer for review", color: "bg-purple-500" },
+  proof_approved: { label: "Proof Approved", description: "Customer approved the design proof", color: "bg-indigo-500" },
+  invoice_sent: { label: "Invoice Sent", description: "Invoice has been sent — awaiting payment", color: "bg-amber-500" },
+  paid: { label: "Payment Received", description: "Payment confirmed — ready for production", color: "bg-green-500" },
   in_production: { label: "In Production", description: "Your order is being printed", color: "bg-cyan-500" },
   quality_check: { label: "Quality Check", description: "Final inspection before shipping", color: "bg-teal-500" },
-  shipped: { label: "Shipped", description: "Your order is on its way", color: "bg-emerald-500" },
+  shipped: { label: "Shipped/Pickup", description: "Your order is on its way or ready for pickup", color: "bg-emerald-500" },
   delivered: { label: "Delivered", description: "Order has been delivered", color: "bg-green-600" },
   cancelled: { label: "Cancelled", description: "Order has been cancelled", color: "bg-red-500" },
+  pending_payment: { label: "Awaiting Payment", description: "Payment or deposit required to proceed", color: "bg-amber-400" },
 };
 
 export const retailProducts = pgTable("retail_products", {
@@ -95,6 +99,8 @@ export const wholesaleOrders = pgTable("wholesale_orders", {
   estimatedDelivery: timestamp("estimated_delivery"),
   scheduledProductionDate: timestamp("scheduled_production_date"),
   notes: text("notes"),
+  quoteToken: varchar("quote_token").unique(),
+  quoteTokenExpiresAt: timestamp("quote_token_expires_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
