@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
-import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle, Pencil, Link2, Check, KanbanSquare, List, GripVertical } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle, Pencil, Link2, Check, KanbanSquare, List, GripVertical, X, ArrowUpRight, MoveRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1737,6 +1737,244 @@ function OrdersTable({ orders, expandedOrderId, onToggle, emptyMessage }: {
   );
 }
 
+// ── Kanban Detail Panel ───────────────────────────────────────────────────────
+
+function PanelActionButtons({ order, onOpenFullDetail }: { order: WholesaleOrder; onOpenFullDetail: () => void }) {
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+
+  const nextStepMutation = useMutation({
+    mutationFn: async (newStatus: string) => {
+      const res = await apiRequest("PATCH", `/api/admin/orders/${order.id}`, { status: newStatus });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || "Failed to update");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+      toast({ title: "Status updated" });
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  const nextStatus: Record<string, string> = {
+    pending_proof: "proof_sent",
+    proof_approved: "in_production",
+    in_production: "quality_check",
+    quality_check: "shipped",
+    shipped: "delivered",
+  };
+
+  const next = nextStatus[order.status];
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {(order.status === "quote" || order.status === "quote_sent") && (
+        <>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setLocation(`/admin/quote/${order.id}`)}>
+            <Pencil className="h-3.5 w-3.5" /> Edit Quote
+          </Button>
+          <SendQuoteButton order={order} />
+        </>
+      )}
+
+      {order.status === "pending_proof" && (
+        <Button size="sm" className="gap-1.5" onClick={onOpenFullDetail}>
+          <ImageIcon className="h-3.5 w-3.5" /> Upload Proof
+        </Button>
+      )}
+
+      {order.status === "proof_sent" && (
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={onOpenFullDetail}>
+          <FileCheck className="h-3.5 w-3.5" /> View Proof
+        </Button>
+      )}
+
+      {order.status === "invoice_sent" && (
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={onOpenFullDetail}>
+          <CreditCard className="h-3.5 w-3.5" /> View Invoice
+        </Button>
+      )}
+
+      {next && (
+        <Button
+          size="sm"
+          variant={order.status === "pending_proof" ? "outline" : "default"}
+          className="gap-1.5"
+          onClick={() => nextStepMutation.mutate(next)}
+          disabled={nextStepMutation.isPending}
+        >
+          <MoveRight className="h-3.5 w-3.5" />
+          {nextStepMutation.isPending ? "Updating…" : `Mark ${ORDER_STATUS_CONFIG[next as keyof typeof ORDER_STATUS_CONFIG]?.label ?? next}`}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function KanbanDetailPanel({
+  order,
+  onClose,
+  onOpenFullDetail,
+}: {
+  order: WholesaleOrder | null;
+  onClose: () => void;
+  onOpenFullDetail: (order: WholesaleOrder) => void;
+}) {
+  const isOpen = order !== null;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [isOpen, onClose]);
+
+  const printLocations = order?.printLocations as Array<{ location: string; colors: number }> | null;
+
+  const garmentColor = (() => {
+    if (!order) return "";
+    if (!order.garmentColor || order.garmentColor === "To be discussed" || order.garmentColor === "") {
+      const colorMatch = order.garmentStyle?.match(/\s-\s+(.+?)$/i);
+      if (colorMatch) return colorMatch[1].trim();
+    }
+    return order.garmentColor;
+  })();
+
+  return (
+    <>
+      {/* Dimmed backdrop */}
+      <div
+        className={`fixed inset-0 bg-black/40 z-40 transition-opacity duration-300 ${isOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      {/* Slide-out panel */}
+      <div
+        className={`fixed top-0 right-0 h-full w-full sm:w-[480px] bg-background shadow-2xl z-50 flex flex-col transition-transform duration-300 ease-in-out ${isOpen ? "translate-x-0" : "translate-x-full"}`}
+        aria-modal="true"
+        role="dialog"
+      >
+        {order && (
+          <>
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b shrink-0">
+              <div className="min-w-0">
+                <h2 className="font-semibold text-base truncate">{order.nickname || order.orderNumber}</h2>
+                <p className="text-sm text-muted-foreground mt-0.5 truncate">
+                  {order.contactName}{order.organizationName ? ` · ${order.organizationName}` : ""}
+                </p>
+              </div>
+              <Button variant="ghost" size="icon" onClick={onClose} className="shrink-0 -mr-1" data-testid="button-close-panel">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+
+            {/* Scrollable body */}
+            <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+
+              {/* Status progress */}
+              <StatusTimeline currentStatus={order.status} />
+
+              {/* Action buttons */}
+              <PanelActionButtons order={order} onOpenFullDetail={() => onOpenFullDetail(order)} />
+
+              <Separator />
+
+              {/* Contact */}
+              <div className="space-y-2">
+                <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Contact</p>
+                <div className="space-y-1 text-sm">
+                  <p className="font-medium">{order.contactName}</p>
+                  <p className="text-muted-foreground">{order.contactEmail}</p>
+                  {order.contactPhone && <p className="text-muted-foreground">{order.contactPhone}</p>}
+                  {order.organizationName && <p className="text-muted-foreground">{order.organizationName}</p>}
+                </div>
+              </div>
+
+              {/* Order details */}
+              <div className="space-y-2">
+                <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Order Details</p>
+                <div className="space-y-1.5 text-sm">
+                  <div className="flex gap-2">
+                    <span className="text-muted-foreground shrink-0 w-24">Garment</span>
+                    <span className="font-medium">{order.garmentStyle}</span>
+                  </div>
+                  {garmentColor && (
+                    <div className="flex gap-2">
+                      <span className="text-muted-foreground shrink-0 w-24">Color</span>
+                      <span>{garmentColor}</span>
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <span className="text-muted-foreground shrink-0 w-24">Quantity</span>
+                    <span>{order.quantity} pcs</span>
+                  </div>
+                  {printLocations && printLocations.length > 0 && (
+                    <div className="flex gap-2">
+                      <span className="text-muted-foreground shrink-0 w-24">Locations</span>
+                      <span>{printLocations.map(l => `${l.location} (${l.colors}c)`).join(", ")}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Pricing */}
+              <div className="space-y-2">
+                <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Pricing</p>
+                <div className="rounded-md border divide-y text-sm">
+                  {[
+                    { label: "Garment cost", value: order.garmentCost },
+                    { label: "Labor cost", value: order.laborCost },
+                    { label: "Per item", value: order.pricePerItem },
+                  ].map(({ label, value }) => (
+                    <div key={label} className="flex justify-between px-3 py-2">
+                      <span className="text-muted-foreground">{label}</span>
+                      <span>{formatCurrency(value)}</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between px-3 py-2 font-semibold">
+                    <span>Total</span>
+                    <span>{formatCurrency(order.totalPrice)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {order.notes && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">Notes</p>
+                  <p className="text-sm text-muted-foreground whitespace-pre-wrap">{
+                    (() => {
+                      try {
+                        const parsed = JSON.parse(order.notes as string);
+                        return parsed.customerNotes || parsed.notes || order.notes;
+                      } catch { return order.notes; }
+                    })()
+                  }</p>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="border-t px-5 py-3 shrink-0">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full gap-1.5 text-muted-foreground hover:text-foreground"
+                onClick={() => onOpenFullDetail(order)}
+                data-testid="button-open-full-detail"
+              >
+                <ArrowUpRight className="h-3.5 w-3.5" /> Open full detail
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
 function tabForOrder(order: WholesaleOrder): string {
   if (order.status === "quote" || order.status === "quote_sent" || order.status === "pending_payment") return "quotes";
   if (order.status === "delivered" || order.status === "shipped") return "completed";
@@ -1748,6 +1986,7 @@ export default function AdminOrders() {
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("quotes");
   const [viewMode, setViewMode] = useState<"list" | "kanban">("kanban");
+  const [panelOrder, setPanelOrder] = useState<WholesaleOrder | null>(null);
   const search = useSearch();
   const appliedRef = useRef(false);
   const expandedRef = useRef<HTMLDivElement | null>(null);
@@ -1758,7 +1997,14 @@ export default function AdminOrders() {
 
   const allOrders = data?.orders || [];
 
-  // When orders load and we have a ?id= param, auto-open that order
+  // Keep panel order in sync if data refreshes (e.g. after status mutation)
+  useEffect(() => {
+    if (!panelOrder) return;
+    const updated = allOrders.find(o => o.id === panelOrder.id);
+    if (updated) setPanelOrder(updated);
+  }, [allOrders]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // When orders load and we have a ?id= param, open the slide-out panel
   useEffect(() => {
     if (appliedRef.current || allOrders.length === 0) return;
     const params = new URLSearchParams(search);
@@ -1767,12 +2013,11 @@ export default function AdminOrders() {
     const order = allOrders.find(o => o.id === targetId);
     if (!order) return;
     appliedRef.current = true;
-    setViewMode("list");
-    setActiveTab(tabForOrder(order));
-    setExpandedOrderId(targetId);
+    // Open the panel over the Kanban view (default)
+    setPanelOrder(order);
   }, [allOrders, search]);
 
-  // Scroll the expanded row into view after it opens
+  // Scroll expanded list row into view when opened in list mode
   useEffect(() => {
     if (!expandedOrderId) return;
     const timer = setTimeout(() => {
@@ -1804,25 +2049,27 @@ export default function AdminOrders() {
     setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
   };
 
+  // Kanban card click → open slide-out panel (no view change)
   const handleKanbanCardClick = (orderId: string) => {
-    // Switch to list view and expand the clicked order
-    setViewMode("list");
     const order = allOrders.find(o => o.id === orderId);
-    if (order) {
-      if (order.status === "quote" || order.status === "quote_sent" || order.status === "pending_payment") {
-        setActiveTab("quotes");
-      } else if (order.status === "delivered" || order.status === "shipped") {
-        setActiveTab("completed");
-      } else if (order.status === "cancelled") {
-        setActiveTab("cancelled");
-      } else {
-        setActiveTab("active");
-      }
-    }
-    setExpandedOrderId(orderId);
+    if (order) setPanelOrder(order);
+  };
+
+  // "Open full detail" from the panel → switch to list view and expand
+  const handleOpenFullDetail = (order: WholesaleOrder) => {
+    setPanelOrder(null);
+    setViewMode("list");
+    setActiveTab(tabForOrder(order));
+    setExpandedOrderId(order.id);
   };
 
   return (
+    <>
+    <KanbanDetailPanel
+      order={panelOrder}
+      onClose={() => setPanelOrder(null)}
+      onOpenFullDetail={handleOpenFullDetail}
+    />
     <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
         <h1 className="text-xl sm:text-2xl font-bold">Orders & Quotes</h1>
@@ -1987,5 +2234,6 @@ export default function AdminOrders() {
         </Tabs>
       )}
     </div>
+    </>
   );
 }
