@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { ChevronDown, ChevronUp, Clock, CheckCircle2, Package, Truck, FileCheck, Send, Circle, Mail, ClipboardCheck, XCircle, CreditCard, CircleDollarSign, Trash2, RefreshCcw, Plus, FileText, ImageIcon, AlertCircle, ExternalLink, HelpCircle, Pencil, Link2, Check, KanbanSquare, List, GripVertical } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -1540,6 +1540,7 @@ function OrderRow({
   return (
     <>
       <TableRow
+        id={`order-row-${order.id}`}
         className="cursor-pointer hover-elevate"
         onClick={onToggle}
         data-testid={`row-order-${order.id}`}
@@ -1736,16 +1737,50 @@ function OrdersTable({ orders, expandedOrderId, onToggle, emptyMessage }: {
   );
 }
 
+function tabForOrder(order: WholesaleOrder): string {
+  if (order.status === "quote" || order.status === "quote_sent" || order.status === "pending_payment") return "quotes";
+  if (order.status === "delivered" || order.status === "shipped") return "completed";
+  if (order.status === "cancelled") return "cancelled";
+  return "active";
+}
+
 export default function AdminOrders() {
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("quotes");
   const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
+  const search = useSearch();
+  const appliedRef = useRef(false);
+  const expandedRef = useRef<HTMLDivElement | null>(null);
 
   const { data, isLoading } = useQuery<OrdersResponse>({
     queryKey: ["/api/admin/orders"],
   });
 
   const allOrders = data?.orders || [];
+
+  // When orders load and we have a ?id= param, auto-open that order
+  useEffect(() => {
+    if (appliedRef.current || allOrders.length === 0) return;
+    const params = new URLSearchParams(search);
+    const targetId = params.get("id");
+    if (!targetId) return;
+    const order = allOrders.find(o => o.id === targetId);
+    if (!order) return;
+    appliedRef.current = true;
+    setViewMode("list");
+    setActiveTab(tabForOrder(order));
+    setExpandedOrderId(targetId);
+  }, [allOrders, search]);
+
+  // Scroll the expanded row into view after it opens
+  useEffect(() => {
+    if (!expandedOrderId) return;
+    const timer = setTimeout(() => {
+      const el = document.getElementById(`order-row-${expandedOrderId}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [expandedOrderId]);
 
   // Quotes: new leads and quote_sent
   const quotes = allOrders.filter(o =>
