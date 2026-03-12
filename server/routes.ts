@@ -870,6 +870,79 @@ export async function registerRoutes(
     }
   });
 
+  // Custom store: create PaymentIntent (embedded Stripe Payment Element)
+  app.post("/api/stores/:slug/payment-intent", async (req, res) => {
+    try {
+      const store = await storage.getCustomStoreBySlug(req.params.slug);
+      if (!store) return res.status(404).json({ success: false, error: "Store not found" });
+      if (store.status !== "active") return res.status(400).json({ success: false, error: "Store is not accepting orders" });
+
+      const { customerName, customerEmail, items } = req.body;
+      if (!customerName || !customerEmail || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ success: false, error: "Missing required fields" });
+      }
+
+      const products = await storage.getCustomStoreProducts(store.id);
+      const productMap = new Map(products.map(p => [p.id, p]));
+
+      let subtotal = 0;
+      const validatedItems: any[] = [];
+
+      for (const item of items) {
+        const product = productMap.get(item.productId);
+        if (!product) return res.status(400).json({ success: false, error: `Product not found: ${item.productId}` });
+        const price = parseFloat(product.sellingPrice);
+        const itemTotal = price * item.quantity;
+        subtotal += itemTotal;
+        validatedItems.push({
+          productId: item.productId,
+          productName: product.productName,
+          size: item.size,
+          color: item.color,
+          quantity: item.quantity,
+          unitPrice: price,
+          totalPrice: itemTotal,
+        });
+      }
+
+      const orderNumber = `CS-${Date.now().toString(36).toUpperCase()}`;
+      const order = await storage.createCustomStoreOrder({
+        storeId: store.id,
+        orderNumber,
+        customerName,
+        customerEmail,
+        items: validatedItems,
+        subtotal: subtotal.toFixed(2),
+        totalPrice: subtotal.toFixed(2),
+        paymentStatus: "pending",
+      });
+
+      const amount = Math.round(subtotal * 100);
+      const stripe = await getUncachableStripeClient();
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount,
+        currency: "usd",
+        description: `Order ${orderNumber} – ${store.storeName}`,
+        receipt_email: customerEmail,
+        metadata: {
+          orderType: "custom_store",
+          storeOrderId: order.id,
+          storeId: store.id,
+          storeSlug: store.slug,
+          orderNumber,
+          customerEmail,
+          customerName,
+        },
+      });
+
+      await storage.updateCustomStoreOrder(order.id, { stripeSessionId: paymentIntent.id } as any);
+      res.json({ success: true, clientSecret: paymentIntent.client_secret, amount, orderNumber, description: `${store.storeName} – ${validatedItems.length} item(s)` });
+    } catch (error) {
+      console.error("[PaymentIntent/store] Error:", error);
+      res.status(500).json({ success: false, error: "Failed to create payment intent" });
+    }
+  });
+
   app.get("/api/stores/:slug/verify-payment", async (req, res) => {
     try {
       const { session_id } = req.query;
@@ -1593,6 +1666,68 @@ export async function registerRoutes(
     } catch (error) {
       console.error('Checkout error:', error);
       res.status(500).json({ success: false, error: "Failed to create checkout session" });
+    }
+  });
+
+  // Wholesale: create PaymentIntent (embedded Stripe Payment Element)
+  app.post("/api/wholesale/orders/:id/payment-intent", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrder(req.params.id);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      if (order.status === "cancelled") return res.status(400).json({ success: false, error: "Cannot pay for a cancelled order." });
+
+      const { depositType = "remaining" } = req.body;
+      const totalPrice = parseFloat(order.totalPrice);
+      const paidAmount = parseFloat(order.paidAmount || "0");
+      const remainingBalance = totalPrice - paidAmount;
+      if (remainingBalance <= 0.01) return res.status(400).json({ success: false, error: "Order already fully paid." });
+
+      let amount: number;
+      let description: string;
+      if (depositType === "full") {
+        amount = Math.round(totalPrice * 100);
+        description = `Full payment – Order ${order.orderNumber}`;
+      } else if (depositType === "deposit") {
+        amount = Math.round(totalPrice * 0.5 * 100);
+        description = `50% deposit – Order ${order.orderNumber}`;
+      } else {
+        amount = Math.round(remainingBalance * 100);
+        description = `Balance due – Order ${order.orderNumber}`;
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount,
+        currency: "usd",
+        description,
+        receipt_email: order.contactEmail,
+        metadata: {
+          orderType: "wholesale",
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          depositType,
+          amount: (amount / 100).toFixed(2),
+          customerEmail: order.contactEmail,
+          customerName: order.contactName,
+        },
+      });
+
+      await storage.updateOrderStripeSession(order.id, paymentIntent.id);
+      await storage.createPayment({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        stripeSessionId: paymentIntent.id,
+        amount: (amount / 100).toFixed(2),
+        paymentType: depositType,
+        status: "pending",
+        customerEmail: order.contactEmail,
+        customerName: order.contactName,
+      });
+
+      res.json({ success: true, clientSecret: paymentIntent.client_secret, amount, description });
+    } catch (error) {
+      console.error("[PaymentIntent/wholesale] Error:", error);
+      res.status(500).json({ success: false, error: "Failed to create payment intent" });
     }
   });
 
@@ -4234,6 +4369,49 @@ Neighborhood Print Shop Team`,
     } catch (error: any) {
       console.error("Checkout error:", error);
       res.status(500).json({ success: false, error: error.message || "Checkout failed" });
+    }
+  });
+
+  // Retail: create PaymentIntent (embedded Stripe Payment Element)
+  app.post("/api/retail/payment-intent", async (req, res) => {
+    try {
+      const { items } = req.body;
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ success: false, error: "Cart is empty" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const subtotal = items.reduce((sum: number, item: any) => sum + (item.price * item.quantity), 0);
+      const taxRate = await getSalesTaxRate("retail");
+      const taxAmount = subtotal * taxRate;
+      const total = Math.round((subtotal + taxAmount) * 100);
+
+      const itemsStr = JSON.stringify(items.map((i: any) => ({
+        productId: i.productId,
+        name: i.name,
+        size: i.size,
+        color: i.color,
+        quantity: i.quantity,
+      })));
+
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: total,
+        currency: "usd",
+        description: `Retail order – ${items.length} item(s)`,
+        metadata: {
+          orderType: "retail",
+          source: "retail_shop",
+          taxAmount: taxAmount.toFixed(2),
+          taxRate: (taxRate * 100).toFixed(2),
+          items: itemsStr.slice(0, 500),
+        },
+      });
+
+      const description = `${items.length} item(s)${taxRate > 0 ? ` + ${(taxRate * 100).toFixed(2)}% tax` : ""}`;
+      res.json({ success: true, clientSecret: paymentIntent.client_secret, amount: total, description });
+    } catch (error: any) {
+      console.error("[PaymentIntent/retail] Error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to create payment intent" });
     }
   });
 

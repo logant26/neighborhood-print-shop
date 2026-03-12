@@ -19,6 +19,7 @@ import {
   ShoppingCart, Minus, Plus, Trash2, Clock, Target,
   CheckCircle, XCircle, Loader2, Package, Calendar
 } from "lucide-react";
+import { EmbeddedPayment } from "@/components/EmbeddedPayment";
 
 interface StoreCartItem {
   productId: string;
@@ -820,6 +821,9 @@ export default function StorePage() {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
+  const [paymentState, setPaymentState] = useState<{
+    open: boolean; clientSecret: string | null; amount: number; description: string; orderNumber: string;
+  }>({ open: false, clientSecret: null, amount: 0, description: "", orderNumber: "" });
   const [countdown, setCountdown] = useState<{ days: number; hours: number; minutes: number } | null>(null);
 
   const { data, isLoading, error } = useQuery<StoreResponse>({
@@ -907,7 +911,7 @@ export default function StorePage() {
 
   const checkoutMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", `/api/stores/${slug}/checkout`, {
+      const res = await apiRequest("POST", `/api/stores/${slug}/payment-intent`, {
         customerName,
         customerEmail,
         items: cart.map((item) => ({
@@ -922,8 +926,17 @@ export default function StorePage() {
       return res.json();
     },
     onSuccess: (data) => {
-      if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
+      if (data.clientSecret) {
+        setPaymentState({
+          open: true,
+          clientSecret: data.clientSecret,
+          amount: data.amount,
+          description: data.description,
+          orderNumber: data.orderNumber,
+        });
+        setCartOpen(false);
+      } else {
+        toast({ title: "Checkout failed", description: data.error || "Could not start checkout.", variant: "destructive" });
       }
     },
     onError: (err: Error) => {
@@ -1035,12 +1048,33 @@ export default function StorePage() {
 
   const template = (store as any).template || "classic";
 
-  switch (template) {
-    case "modern":
-      return <ModernTemplate {...templateProps} />;
-    case "bold":
-      return <BoldTemplate {...templateProps} />;
-    default:
-      return <ClassicTemplate {...templateProps} />;
-  }
+  const templateEl = (() => {
+    switch (template) {
+      case "modern": return <ModernTemplate {...templateProps} />;
+      case "bold":   return <BoldTemplate {...templateProps} />;
+      default:       return <ClassicTemplate {...templateProps} />;
+    }
+  })();
+
+  return (
+    <>
+      {templateEl}
+      <EmbeddedPayment
+        open={paymentState.open}
+        onClose={() => setPaymentState(s => ({ ...s, open: false }))}
+        onSuccess={() => {
+          setPaymentState(s => ({ ...s, open: false }));
+          setCart([]);
+          toast({
+            title: "Order placed!",
+            description: `Order ${paymentState.orderNumber} confirmed. Check your email for details.`,
+          });
+        }}
+        clientSecret={paymentState.clientSecret}
+        amount={paymentState.amount}
+        description={paymentState.description}
+        title="Complete Your Order"
+      />
+    </>
+  );
 }

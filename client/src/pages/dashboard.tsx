@@ -20,6 +20,7 @@ import {
   MessageSquare, Home, LayoutList, CreditCard, ExternalLink, CheckCheck, X,
   Phone, Mail, MapPin, RefreshCw, ShieldCheck
 } from "lucide-react";
+import { EmbeddedPayment } from "@/components/EmbeddedPayment";
 import { format } from "date-fns";
 
 const ORDER_STEPS = [
@@ -522,6 +523,13 @@ function OrderDetailSheet({
 function MyOrdersTab() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [paymentState, setPaymentState] = useState<{
+    open: boolean;
+    orderId: string | null;
+    clientSecret: string | null;
+    amount: number;
+    description: string;
+  }>({ open: false, orderId: null, clientSecret: null, amount: 0, description: "" });
   const { toast } = useToast();
 
   const { data, isLoading } = useQuery<{ success: boolean; orders: Order[] }>({
@@ -530,12 +538,15 @@ function MyOrdersTab() {
 
   const payMutation = useMutation({
     mutationFn: async (orderId: string) => {
-      const r = await apiRequest("POST", `/api/wholesale/orders/${orderId}/checkout`, { depositType: "remaining" });
+      const r = await apiRequest("POST", `/api/wholesale/orders/${orderId}/payment-intent`, { depositType: "remaining" });
       return r.json();
     },
-    onSuccess: (data) => {
-      if (data.checkoutUrl) window.location.href = data.checkoutUrl;
-      else toast({ title: "Error", description: "Could not start checkout.", variant: "destructive" });
+    onSuccess: (data, orderId) => {
+      if (data.clientSecret) {
+        setPaymentState({ open: true, orderId, clientSecret: data.clientSecret, amount: data.amount, description: data.description });
+      } else {
+        toast({ title: "Error", description: data.error || "Could not start checkout.", variant: "destructive" });
+      }
     },
     onError: () => toast({ title: "Error", description: "Could not start checkout.", variant: "destructive" }),
   });
@@ -639,6 +650,21 @@ function MyOrdersTab() {
         open={detailOpen}
         onClose={() => { setDetailOpen(false); setSelectedOrderId(null); }}
         onPayInvoice={(orderId) => payMutation.mutate(orderId)}
+      />
+
+      <EmbeddedPayment
+        open={paymentState.open}
+        onClose={() => setPaymentState(s => ({ ...s, open: false }))}
+        onSuccess={() => {
+          setPaymentState(s => ({ ...s, open: false }));
+          setDetailOpen(false);
+          queryClient.invalidateQueries({ queryKey: ["/api/my-orders"] });
+          toast({ title: "Payment received!", description: "Your order is confirmed. Check your email for details." });
+        }}
+        clientSecret={paymentState.clientSecret}
+        amount={paymentState.amount}
+        description={paymentState.description}
+        title="Pay Invoice"
       />
     </>
   );

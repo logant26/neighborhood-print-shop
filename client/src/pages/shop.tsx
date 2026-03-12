@@ -11,6 +11,7 @@ import { Loader2, ShoppingCart, Shirt, X, Minus, Plus, Trash2, CreditCard, Chevr
 import { apiRequest } from "@/lib/queryClient";
 import type { RetailProduct } from "@shared/schema";
 import SEOHead from "@/components/SEOHead";
+import { EmbeddedPayment } from "@/components/EmbeddedPayment";
 
 interface RetailProductsResponse {
   success: boolean;
@@ -55,6 +56,9 @@ export default function Shop({ onAddToCart }: ShopProps) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showCart, setShowCart] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [paymentState, setPaymentState] = useState<{
+    open: boolean; clientSecret: string | null; amount: number; description: string;
+  }>({ open: false, clientSecret: null, amount: 0, description: "" });
   const colorSectionRef = useRef<HTMLDivElement>(null);
   const sizeSectionRef = useRef<HTMLDivElement>(null);
 
@@ -85,15 +89,16 @@ export default function Shop({ onAddToCart }: ShopProps) {
 
   const checkoutMutation = useMutation({
     mutationFn: async (items: CartItem[]) => {
-      const response = await apiRequest("POST", "/api/retail/checkout", { items });
+      const response = await apiRequest("POST", "/api/retail/payment-intent", { items });
       return response.json();
     },
     onSuccess: (data) => {
-      if (data.url) {
-        window.location.href = data.url;
-      } else if (data.error) {
-        toast({ title: "Checkout Error", description: data.error, variant: "destructive" });
-        setIsCheckingOut(false);
+      setIsCheckingOut(false);
+      if (data.clientSecret) {
+        setPaymentState({ open: true, clientSecret: data.clientSecret, amount: data.amount, description: data.description });
+        setShowCart(false);
+      } else {
+        toast({ title: "Checkout Error", description: data.error || "Could not start checkout.", variant: "destructive" });
       }
     },
     onError: (error: Error) => {
@@ -548,6 +553,21 @@ export default function Shop({ onAddToCart }: ShopProps) {
           )}
         </DialogContent>
       </Dialog>
+
+      <EmbeddedPayment
+        open={paymentState.open}
+        onClose={() => { setPaymentState(s => ({ ...s, open: false })); setIsCheckingOut(false); }}
+        onSuccess={() => {
+          setPaymentState(s => ({ ...s, open: false }));
+          setCart([]);
+          saveCart([]);
+          toast({ title: "Payment successful!", description: "Thank you for your order. Check your email for confirmation." });
+        }}
+        clientSecret={paymentState.clientSecret}
+        amount={paymentState.amount}
+        description={paymentState.description}
+        title="Complete Purchase"
+      />
     </div>
   );
 }
