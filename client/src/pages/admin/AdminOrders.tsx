@@ -1747,7 +1747,7 @@ function tabForOrder(order: WholesaleOrder): string {
 export default function AdminOrders() {
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("quotes");
-  const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
+  const [viewMode, setViewMode] = useState<"list" | "kanban">("kanban");
   const search = useSearch();
   const appliedRef = useRef(false);
   const expandedRef = useRef<HTMLDivElement | null>(null);
