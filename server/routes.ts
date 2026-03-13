@@ -1438,6 +1438,103 @@ export async function registerRoutes(
     }
   });
 
+  // ── Public order-tracking action endpoints (no auth – order number is the key) ──
+
+  app.get("/api/orders/track/:orderNumber/proofs", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrderByNumber(req.params.orderNumber);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      const proofs = await storage.getProofs(order.id);
+      const proofsWithItems = await Promise.all(proofs.map(async (p) => ({
+        ...p,
+        items: await storage.getProofItems(p.id),
+      })));
+      res.json({ success: true, proofs: proofsWithItems });
+    } catch {
+      res.status(500).json({ success: false, error: "Failed to fetch proofs" });
+    }
+  });
+
+  app.post("/api/orders/track/:orderNumber/approve-proof", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrderByNumber(req.params.orderNumber);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      const { customerName = order.contactName } = req.body;
+      const proofs = await storage.getProofs(order.id);
+      const pending = proofs.find(p => p.status === "pending");
+      if (!pending) return res.status(400).json({ success: false, error: "No pending proof found" });
+
+      await storage.updateProof(pending.id, { status: "approved", approvedByName: customerName, approvedAt: new Date() });
+      await storage.updateWholesaleOrder(order.id, { status: "invoice_sent" });
+      await storage.addOrderStatusHistoryEntry(order.id, "invoice_sent", `Proof approved by ${customerName} via order tracking`);
+
+      try {
+        const stripe = await getUncachableStripeClient();
+        const amountCents = Math.round(Number(order.totalPrice) * 100);
+        const existing = await stripe.customers.list({ email: order.contactEmail, limit: 1 });
+        const customer = existing.data.length > 0
+          ? existing.data[0]
+          : await stripe.customers.create({ email: order.contactEmail, name: order.contactName });
+        await stripe.invoiceItems.create({ customer: customer.id, amount: amountCents, currency: "usd", description: `Order ${order.orderNumber}` });
+        const invoice = await stripe.invoices.create({ customer: customer.id, auto_advance: false, metadata: { orderNumber: order.orderNumber, orderId: order.id } });
+        const finalized = await stripe.invoices.finalizeInvoice(invoice.id);
+        await stripe.invoices.sendInvoice(finalized.id);
+      } catch (invoiceErr) {
+        console.error("[Stripe] Invoice generation failed after tracking proof approval:", invoiceErr);
+      }
+      sendAdminProofApproved(order.orderNumber, order.contactName, order.contactEmail).catch(() => {});
+      res.json({ success: true });
+    } catch {
+      res.status(500).json({ success: false, error: "Failed to approve proof" });
+    }
+  });
+
+  app.post("/api/orders/track/:orderNumber/reject-proof", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrderByNumber(req.params.orderNumber);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      const { reason = "No reason provided" } = req.body;
+      const proofs = await storage.getProofs(order.id);
+      const pending = proofs.find(p => p.status === "pending");
+      if (!pending) return res.status(400).json({ success: false, error: "No pending proof found" });
+
+      await storage.updateProof(pending.id, { status: "rejected", rejectedAt: new Date(), rejectionReason: reason });
+      await storage.updateWholesaleOrder(order.id, { status: "pending_proof" });
+      await storage.addOrderStatusHistoryEntry(order.id, "pending_proof", `Revision requested: ${reason}`);
+      sendAdminProofChangesRequested(order.orderNumber, order.contactName, reason).catch(() => {});
+      res.json({ success: true });
+    } catch {
+      res.status(500).json({ success: false, error: "Failed to request changes" });
+    }
+  });
+
+  app.post("/api/orders/track/:orderNumber/approve-quote", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrderByNumber(req.params.orderNumber);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      await storage.updateWholesaleOrder(order.id, { status: "pending_proof" });
+      await storage.addOrderStatusHistoryEntry(order.id, "pending_proof", `Quote approved by customer via order tracking`);
+      sendAdminQuoteApproved(order.orderNumber, order.contactName, order.contactEmail).catch(() => {});
+      res.json({ success: true });
+    } catch {
+      res.status(500).json({ success: false, error: "Failed to approve quote" });
+    }
+  });
+
+  app.post("/api/orders/track/:orderNumber/reject-quote", async (req, res) => {
+    try {
+      const order = await storage.getWholesaleOrderByNumber(req.params.orderNumber);
+      if (!order) return res.status(404).json({ success: false, error: "Order not found" });
+      const { reason = "No reason provided" } = req.body;
+      await storage.updateWholesaleOrder(order.id, { status: "quote" });
+      await storage.addOrderStatusHistoryEntry(order.id, "quote", `Quote changes requested: ${reason}`);
+      sendAdminQuoteChangesRequested(order.orderNumber, order.contactName, order.contactEmail, reason).catch(() => {});
+      res.json({ success: true });
+    } catch {
+      res.status(500).json({ success: false, error: "Failed to request quote changes" });
+    }
+  });
+
   app.patch("/api/wholesale/orders/:id/status", async (req, res) => {
     try {
       const { status, note } = req.body;
