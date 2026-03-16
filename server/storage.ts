@@ -818,9 +818,21 @@ export class DatabaseStorage implements IStorage {
     let [product] = await db.select().from(supplierProducts)
       .where(eq(supplierProducts.styleNumber, styleNumber));
     if (!product) {
-      // Fall back to searching by styleName (the display style number)
+      // Fall back to searching by styleName exact match (e.g., "SS4500")
       [product] = await db.select().from(supplierProducts)
         .where(eq(supplierProducts.styleName, styleNumber));
+    }
+    if (!product) {
+      // Try ILIKE partial match on styleName (e.g., "4500" matches "SS4500")
+      const results = await db.select().from(supplierProducts)
+        .where(sql`${supplierProducts.styleName} ILIKE ${'%' + styleNumber}`);
+      if (results.length > 0) product = results[0];
+    }
+    if (!product) {
+      // Try ILIKE partial match on styleName with prefix wildcard (e.g., "SS4500" when given "4500")
+      const results = await db.select().from(supplierProducts)
+        .where(sql`${supplierProducts.styleName} ILIKE ${'%' + styleNumber + '%'}`);
+      if (results.length > 0) product = results[0];
     }
     return product;
   }
